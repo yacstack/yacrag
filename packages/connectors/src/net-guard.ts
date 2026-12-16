@@ -2,6 +2,7 @@ import { lookup as dnsLookup } from 'node:dns';
 import { lookup } from 'node:dns/promises';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { SourceUnreachableError } from '@yacrag/core';
+import { trimChars } from '@yacrag/shared';
 import { Agent, fetch as undiciFetch } from 'undici';
 
 /**
@@ -134,8 +135,11 @@ export const NO_DOMAIN_RULES: DomainRules = { allow: [], deny: [] };
 export function normalizeDomain(entry: string): string | null {
   let d = entry.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '');
   if (d.startsWith('[')) d = d.slice(1, d.indexOf(']') > 0 ? d.indexOf(']') : undefined);
-  else if (isIP(d) !== 6) d = d.replace(/[/?#].*$/, '').replace(/:\d+$/, '');
-  d = d.replace(/^\*\./, '').replace(/^\.+|\.+$/g, '');
+  else if (isIP(d) !== 6) {
+    const cut = d.search(/[/?#]/);
+    d = (cut < 0 ? d : d.slice(0, cut)).replace(/:\d+$/, '');
+  }
+  d = trimChars(d.replace(/^\*\./, ''), '.');
   return d || null;
 }
 

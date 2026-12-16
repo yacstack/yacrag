@@ -9,6 +9,7 @@ import {
   type RawDocument,
   type SourceRef,
 } from '@yacrag/core';
+import { withoutTrailingSlashes } from '@yacrag/shared';
 import { DEFAULT_EXCLUDE, included } from './folder.ts';
 import { ensureOk, fetchWithRetry, readBodyLimited } from './http.ts';
 import type { ConnectorLimits } from './limits.ts';
@@ -74,25 +75,57 @@ const MAX_XML_DEPTH = 64;
 export function parseXml(xml: string): XmlNode {
   const root: XmlNode = { name: '#root', children: [], text: '' };
   const stack = [root];
-  const re =
-    /<!\[CDATA\[([\s\S]*?)\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!([^>]*)>|<(\/?)(?:[A-Za-z_][\w.-]*:)?([A-Za-z_][\w.-]*)(?:[^>"']|"[^"]*"|'[^']*')*?(\/?)>|([^<]+)/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(xml))) {
+  // A scanner with indexOf instead of one big regex: the answer comes from a remote server, and lazy patterns like
+  // `<!\[CDATA\[[\s\S]*?\]\]>` retried at every `<` of an unterminated section are quadratic (ReDoS).
+  const n = xml.length;
+  const endOf = (marker: string, from: number) => {
+    const at = xml.indexOf(marker, from);
+    return at < 0 ? n : at;
+  };
+  let i = 0;
+  while (i < n) {
     const top = stack[stack.length - 1]!;
-    if (m[1] !== undefined) top.text += m[1];
-    else if (m[2] !== undefined) throw new Error('DOCTYPE in der Antwort ist nicht erlaubt');
-    else if (m[4] !== undefined) {
-      if (m[3]) {
+    if (xml[i] !== '<') {
+      const end = endOf('<', i);
+      top.text += decodeEntities(xml.slice(i, end));
+      i = end;
+    } else if (xml.startsWith('<![CDATA[', i)) {
+      const end = endOf(']]>', i + 9);
+      top.text += xml.slice(i + 9, end);
+      i = end + 3;
+    } else if (xml.startsWith('<!--', i)) {
+      i = endOf('-->', i + 4) + 3;
+    } else if (xml.startsWith('<?', i)) {
+      i = endOf('?>', i + 2) + 2;
+    } else if (xml.startsWith('<!', i)) {
+      throw new Error('DOCTYPE in der Antwort ist nicht erlaubt');
+    } else {
+      // Tag: up to the first `>` outside quoted attribute values.
+      let end = i + 1;
+      let quote = '';
+      for (; end < n; end++) {
+        const c = xml[end]!;
+        if (quote) {
+          if (c === quote) quote = '';
+        } else if (c === '"' || c === "'") quote = c;
+        else if (c === '>') break;
+      }
+      if (end >= n) break; // unterminated tag: nothing well-formed follows
+      const inner = xml.slice(i + 1, end);
+      i = end + 1; // every character is read once, also for a malformed tag
+      const m = /^(\/?)(?:[A-Za-z_][\w.-]*:)?([A-Za-z_][\w.-]*)/.exec(inner);
+      if (!m) continue; // not an element (e.g. `<1>`): skipped
+      if (m[1]) {
         if (stack.length > 1) stack.pop();
         continue;
       }
-      const node: XmlNode = { name: m[4], children: [], text: '' };
+      const node: XmlNode = { name: m[2]!, children: [], text: '' };
       top.children.push(node);
-      if (!m[5]) {
+      if (!inner.endsWith('/')) {
         if (stack.length > MAX_XML_DEPTH) throw new Error('Antwort zu tief verschachtelt');
         stack.push(node);
       }
-    } else if (m[6] !== undefined) top.text += decodeEntities(m[6]);
+    }
   }
   return root;
 }
@@ -432,7 +465,7 @@ export class WebdavConnector implements Connector {
   private citationUri(segs: string[], url: string, entry: DavEntry) {
     const remote = this.rootPath.indexOf('/remote.php/');
     if (entry.fileId && remote >= 0 && /^\d+$/.test(entry.fileId)) return `${this.origin}${this.rootPath.slice(0, remote)}/index.php/f/${entry.fileId}`;
-    if (this.cfg.uriBase) return `${this.cfg.uriBase.replace(/\/+$/, '')}/${segs.map(encodeURIComponent).join('/')}`;
+    if (this.cfg.uriBase) return `${withoutTrailingSlashes(this.cfg.uriBase)}/${segs.map(encodeURIComponent).join('/')}`;
     return url;
   }
 

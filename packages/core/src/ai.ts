@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { embedMany, generateText, isStepCount, streamText, tool, type EmbeddingModel, type LanguageModel, type ModelMessage } from 'ai';
-import { PROMPT_DEFAULTS } from '@yacrag/shared';
+import { PROMPT_DEFAULTS, withoutTrailingSlashes } from '@yacrag/shared';
 import { z } from 'zod';
 import type { Config } from './config.ts';
 import { log } from './log.ts';
@@ -184,7 +184,7 @@ export function createLlm(c: Config, model: string = c.LLM_MODEL): LlmProvider {
  */
 export async function listLlmModels(c: Config, fetcher: typeof fetch = fetch): Promise<string[]> {
   if (c.LLM_PROVIDER === 'none') return [];
-  const base = (c.LLM_BASE_URL ?? (c.LLM_PROVIDER === 'openai' ? 'https://api.openai.com/v1' : 'http://localhost:11434/v1')).replace(/\/+$/, '');
+  const base = withoutTrailingSlashes(c.LLM_BASE_URL ?? (c.LLM_PROVIDER === 'openai' ? 'https://api.openai.com/v1' : 'http://localhost:11434/v1'));
   const ids = new Set<string>([c.LLM_MODEL]);
   try {
     const res = await fetcher(`${base}/models`, {
@@ -507,7 +507,8 @@ export function parseCategories(text: string, categories: string[], count: numbe
   const result: string[] = Array.from({ length: count }, () => fallback);
   const byName = new Map(categories.map((c) => [c.toLowerCase(), c]));
   for (const line of text.split('\n')) {
-    const m = /^\s*(\d+)\s*[:.)-]\s*(.+?)\s*$/.exec(line);
+    // Trimmed first: `\s*(.+?)\s*$` is quadratic on long runs of blanks.
+    const m = /^(\d+)\s*[:.)-]\s*(\S.*)$/.exec(line.trim());
     if (!m) continue;
     const i = Number(m[1]) - 1;
     if (i < 0 || i >= count) continue;

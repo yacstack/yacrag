@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { log, safeEqual, sha256 } from '@yacrag/core';
+import { withoutTrailingSlashes } from '@yacrag/shared';
 import { QUEUES, type PushJob, type SyncJob } from '@yacrag/db-rag';
 import { ServiceError, notFound } from './errors.ts';
 import type { Runtime } from './runtime.ts';
 
-const base = (publicUrl: string) => publicUrl.replace(/\/+$/, '');
+const base = (publicUrl: string) => withoutTrailingSlashes(publicUrl);
 
 /** URL an external system calls to start a sync of the source (with the source's webhook token). */
 export const sourceHookUrl = (publicUrl: string, connectorId: string) => `${base(publicUrl)}/api/hooks/sources/${connectorId}`;

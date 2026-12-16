@@ -3,7 +3,7 @@ import { wikiConnectorId } from '@yacrag/connectors';
 import { parseFrontmatter, sha256, wikilinks, withFrontmatter } from '@yacrag/core';
 import type { WikiPageRow } from '@yacrag/db-app';
 import { QUEUES, type IngestJob } from '@yacrag/db-rag';
-import { WIKI_HOME_PATH, type WikiMoveInput, type WikiPage, type WikiPageInput, type WikiPageSummary, type WikiSpace, type WikiSpaceInput, type WikiVersion } from '@yacrag/shared';
+import { WIKI_HOME_PATH, trimChars, type WikiMoveInput, type WikiPage, type WikiPageInput, type WikiPageSummary, type WikiSpace, type WikiSpaceInput, type WikiVersion } from '@yacrag/shared';
 import { ServiceError, forbidden, notFound } from './errors.ts';
 import type { Runtime } from './runtime.ts';
 
@@ -29,10 +29,8 @@ function fileName(original: string, ext: string): string {
   const base = (original.split(/[\\/]/).pop() ?? '')
     .replace(/\.[^.]*$/, '')
     .normalize('NFC')
-    .replace(/[^\p{L}\p{N}_-]+/gu, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
-  return `${base || 'bild'}.${ext}`;
+    .replace(/[^\p{L}\p{N}_-]+/gu, '-');
+  return `${trimChars(base, '-').slice(0, 80) || 'bild'}.${ext}`;
 }
 /** `a/b/c` → [`a`, `a/b`]: the folders a path lies in. */
 const parentsOf = (path: string) => {

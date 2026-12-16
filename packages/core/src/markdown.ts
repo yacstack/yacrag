@@ -116,7 +116,8 @@ export function mdLinks(text: string): string[] {
 
 /** First `# Heading` of a Markdown text. */
 export function firstHeading(text: string): string | undefined {
-  return /^#\s+(.+)$/m.exec(text)?.[1]?.trim();
+  // `[ \t]+(\S.*)` instead of `\s+(.+)`: the parts cannot match the same blanks, so no ReDoS on long runs.
+  return /^#[ \t]+(\S.*)$/m.exec(text)?.[1]?.trim();
 }
 
 /** Inline `#tags` as used in Obsidian. */

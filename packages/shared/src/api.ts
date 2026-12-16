@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { DocumentAttributes } from './document.ts';
 import { cronProblem } from './schedule.ts';
+import { trimChars } from './text.ts';
 import {
   ChunkStrategy,
   DocumentStatus,
@@ -643,7 +644,7 @@ export type WikiMoveInput = z.infer<typeof WikiMoveInput>;
 
 /** `Urlaub & Reisen` → `urlaub-reisen`: the name a page gets in its path from its title. */
 export function wikiSlug(title: string): string {
-  return (
+  const slug = (
     title
       .toLowerCase()
       .replace(/ä/g, 'ae')
@@ -653,9 +654,8 @@ export function wikiSlug(title: string): string {
       .normalize('NFKD')
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 120) || 'seite'
   );
+  return trimChars(slug, '-').slice(0, 120) || 'seite';
 }
 
 export const WikiVersion = z.object({

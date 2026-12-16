@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { DEFAULT_MAX_DOCUMENT_BYTES, SourceUnreachableError, type ChangeEvent, type Connector, type RawDocument, type SourceRef } from '@yacrag/core';
+import { withoutTrailingSlashes } from '@yacrag/shared';
 import { ensureOk, fetchWithRetry, readBodyLimited, readJsonLimited } from './http.ts';
 import { rulesOnce, type DomainRules } from './net-guard.ts';
 
@@ -146,7 +147,7 @@ export class MoodleConnector implements Connector {
     private readonly token: string,
     private readonly opts: { maxDocumentBytes?: number; publicOnly?: boolean; domains?: () => Promise<DomainRules> } = {},
   ) {
-    this.base = cfg.baseUrl.replace(/\/+$/, '');
+    this.base = withoutTrailingSlashes(cfg.baseUrl);
     this.domains = rulesOnce(opts.domains);
   }
 

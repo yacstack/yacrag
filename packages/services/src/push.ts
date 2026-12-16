@@ -1,8 +1,8 @@
 import { canRead, hasScope, isWorkspaceAdmin, type Principal } from '@yacrag/auth';
 import { apiConnectorId, publicFetch, pushKeys, pushPrefix, readBodyLimited, uploadConnectorId, uploadPrefix, type StoredMeta } from '@yacrag/connectors';
-import { DocumentTooLargeError, SourceUnreachableError, mimeOf, parseFrontmatter, sha256, withFrontmatter } from '@yacrag/core';
+import { DocumentTooLargeError, SourceUnreachableError, firstHeading, mimeOf, parseFrontmatter, sha256, withFrontmatter } from '@yacrag/core';
 import { QUEUES, type IngestJob } from '@yacrag/db-rag';
-import { Filetype, PUSH_MAX_BYTES, type PushAccepted, type PushMetadata, type PushStatus, type PushTarget, type UploadJobState } from '@yacrag/shared';
+import { Filetype, PUSH_MAX_BYTES, trimChars, type PushAccepted, type PushMetadata, type PushStatus, type PushTarget, type UploadJobState } from '@yacrag/shared';
 import { AdminService } from './admin.ts';
 import { ServiceError, badRequest, forbidden, notFound } from './errors.ts';
 import type { Runtime } from './runtime.ts';
@@ -160,7 +160,7 @@ export class PushService {
     const path = wikiPath(externalId);
     const { data, body } = parseFrontmatter(file.body.toString('utf8'));
     const { title: fmTitle, ...fmAttrs } = data;
-    const heading = /^#\s+(.+?)\s*$/m.exec(body)?.[1];
+    const heading = firstHeading(body);
     const title = (meta.title ?? (typeof fmTitle === 'string' && fmTitle.trim() ? fmTitle : null) ?? heading ?? path.split('/').pop()!).slice(0, 500);
     const attributes = { ...fmAttrs, ...wikiAttributes(meta) };
 
@@ -268,7 +268,7 @@ export class PushService {
       throw new ServiceError(422, 'url_unreachable', `Download abgebrochen: ${(e as Error).message}`);
     }
     const base = name?.trim() || downloadName(url, contentType, res.headers.get('content-disposition'));
-    const file = folder ? `${folder.replace(/^\/+|\/+$/g, '')}/${base}` : base;
+    const file = folder ? `${trimChars(folder, '/')}/${base}` : base;
     const out = await this.upload(p, workspaceId, file, { body, contentType });
     await this.rt.app.audit.add({ actor: p.id, actorType: p.actorType, action: 'upload.url', target: `${workspaceId}/${file}`, details: { host: new URL(url).host } });
     return { ...out, name: file };

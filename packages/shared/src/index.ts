@@ -9,3 +9,4 @@ export * from './skills.ts';
 export * from './locale.ts';
 export * from './error-messages.ts';
 export * from './document-type-labels.ts';
+export * from './text.ts';

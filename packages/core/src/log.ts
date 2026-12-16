@@ -10,7 +10,10 @@ export function setLogLevel(l: Level) {
 /** Removes e-mail addresses and bearer tokens from free text before it reaches a log. */
 export const scrub = (s: string) =>
   s
-    .replace(/[^\s"'<>@]+@[^\s"'<>@]+\.[a-z]{2,}/gi, '<address>')
+    // Starts only at a word boundary and keeps the dots out of the domain labels: without that, a long word without `@`
+    // is rescanned from every character (quadratic, ReDoS).
+    // Every match starts at a separator and parts exclude separators, so matching stays linear.
+    .replace(/(?<![^\s"'<>@,;&?=|/()[\]{}:])[^\s"'<>@,;&?=|/()[\]{}:]+@[^\s"'<>@,;&?=|/()[\]{}:.]+(?:\.[^\s"'<>@,;&?=|/()[\]{}:.]+)*\.[a-z]{2,}/gi, '<address>')
     .replace(/(kb_sk_)[A-Za-z0-9_-]+/g, '$1…')
     .replace(/Bearer\s+[A-Za-z0-9._-]+/g, 'Bearer …');
 
