@@ -458,7 +458,24 @@ Both files are served by the web app (`/yacrag-logo.svg`, `/yacstack-logo.svg`).
 Source-available under the [yacRag License](LICENSE) by efec AG. It is modelled on the [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/) that n8n has used since 2022, with these additions: an explicit list of uses that need a commercial license, a rule for service providers, a rule for processing customer data, a ban on renaming and rebranding, and a governing-law clause.
 
 - **Free:** use inside your own organization (companies, public bodies, universities, nonprofits), personal use, study and research. An instance may carry its own name as long as "yacRag" and the attribution notices stay visible.
+- **Public universities:** free for all of their tasks, including their projects (research, teaching, transfer, third-party funded) and operation in university data centres for one or more public universities (section 4e).
 - **Commercial license required:** hosting or SaaS for others, resale, embedding in a paid product, processing customers' data as a paid service, white label. See [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md), including an FAQ.
+
+### License FAQ
+
+| Question | Answer |
+| --- | --- |
+| We run yacRag for our own staff, also in production. Do we need a license? | No. Internal use is free for companies, public bodies, universities and nonprofits. |
+| We index our own documents, and they mention our customers (tickets, contracts, emails). | No license. These are your own business records. |
+| We are a public university. Do we need a license? | No. Teaching, study, research, administration and all projects (research, teaching, transfer, third-party funded, also with partners or against payment) are free, for staff, students, guests and project partners (section 4e). |
+| Our university data centre runs yacRag for several public universities. | No license, as long as the data centre belongs to a public university or is a shared data centre owned by public universities. |
+| We are a private university. | Internal use, teaching and research are free. Hosting for others or paid services need a license; section 4e covers public universities only. |
+| We are a consultancy and install yacRag on our customer's servers. | No license. You may charge for installation, configuration and support (section 4d). |
+| We host yacRag on our infrastructure for a customer. | License needed, also when yacRag itself is not on the invoice. This also applies to commercial hosting providers working for a university. |
+| We charge customers for indexing their documents or connecting their systems (for example their SharePoint). | License needed, also when yacRag runs only internally (section 4c). |
+| May our instance have its own name, such as "Company Knowledge"? | Yes, in the settings, as long as "yacRag" and the attribution notices stay visible. Replacing or hiding them needs a license. |
+| A university spin-off wants to use yacRag in its product. | License needed. Spin-offs are separate companies, not public universities. |
+| Not sure? | Ask before you start: [efec.de](https://efec.de). |
 
 ## Contributing
 

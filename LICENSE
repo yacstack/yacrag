@@ -1,9 +1,11 @@
-yacRag License 1.1
+yacRag License 1.2
 
 Copyright (c) 2026 efec AG. All rights reserved.
 
 yacRag is source-available under the terms below. Using it inside your
-own organization is free. Offering it to others as a paid product or
+own organization is free. Public universities use it free of charge,
+including their projects and operation in university data centres
+(section 4e). Offering it to others as a paid product or
 service, or under another name, requires a separate commercial license
 from efec AG (see LICENSE-COMMERCIAL.md).
 
@@ -41,6 +43,12 @@ they contain information about Your customers (for example Your support
 tickets, contracts or correspondence), as long as You process them for
 Your own operations.
 
+"Public university" means a university, university of applied sciences,
+college of art or music or other higher education institution that is
+a public body, or that is owned or mainly funded by the state or by
+another public body, together with its faculties, institutes, central
+facilities and affiliated institutes.
+
 "Noncommercial purposes" means purposes not intended for, or directed
 toward, commercial advantage or monetary compensation, such as personal
 use, study, teaching, research and use by nonprofit organizations.
@@ -77,6 +85,28 @@ d) Service providers may install, configure and support the Software
    business purposes under this license. Hosting it on the service
    provider's own infrastructure for the customer requires a commercial
    license.
+
+e) Public universities. Limitations a) to d) do not apply to a public
+   university. It may use the Software free of charge for all of its
+   tasks, in particular:
+   - teaching, study, research, administration and its central
+     services, for its staff, students, guests and other members;
+   - its projects, including research, teaching, transfer and third-
+     party funded projects, also together with external partners or
+     against payment. Project partners may use the Software within the
+     project;
+   - operation in university data centres: the Software may be run for
+     one or more public universities in the data centre of a public
+     university, or in a shared data centre owned by public
+     universities, also when that shared data centre is a separate
+     legal entity. This includes infrastructure that the university or
+     such a data centre rents, as long as one of them operates the
+     Software.
+   This does not allow a public university to offer the Software, or a
+   service whose value derives substantially from it, as a product or
+   hosted service to anyone other than public universities, outside of
+   its projects. Spin-offs and other separate companies are not public
+   universities. Section 5 still applies.
 
 5. No renaming, no rebranding
 

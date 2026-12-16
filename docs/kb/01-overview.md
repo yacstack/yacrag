@@ -9,7 +9,7 @@ language: en
 
 yacRag ("Wissensplattform") is a source-available knowledge platform with retrieval-augmented generation (RAG). It reads documents from many sources, keeps them in sync, tags them with keywords (from the source and from the AI) and makes them findable through a hybrid search (vectors + BM25) in Postgres. People use it through a web app with chat, search, documents and an own wiki. External AI clients (Claude, ChatGPT, Copilot, Open WebUI) use it through an MCP server. Access follows workspaces, and workspace membership comes from groups in Keycloak or Entra ID.
 
-yacRag is published by efec AG under the yacRag License: free for use inside your own organization; hosting it for others, reselling it, processing customers' data as a paid service or renaming it needs a commercial license.
+yacRag is published by efec AG under the yacRag License: free for use inside your own organization, and for public universities including their projects and operation in university data centres; hosting it for others, reselling it, processing customers' data as a paid service or renaming it needs a commercial license.
 
 Requirements live in [PRD.md](../PRD.md), the technical design in [ARCHITECTURE.md](../ARCHITECTURE.md) (both German). This knowledge base explains the running code in English, one topic per file.
 
