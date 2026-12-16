@@ -171,6 +171,8 @@ Setup in Moodle (site administration):
 3. Server → Web services → External services: add a service with "Download files" on and the functions `core_webservice_get_site_info`, `core_course_get_contents`, `core_enrol_get_users_courses` (without course filter) or `core_course_get_courses_by_field` (with courses or categories), and for forums `mod_forum_get_forums_by_courses`, `mod_forum_get_forum_discussions`, `mod_forum_get_discussion_posts`. Authorise the account for it.
 4. Server → Web services → Manage tokens: create a token for the account and this service; enter it in the source.
 
+Local test Moodle: `docker compose -f docker-compose.moodle.yml up -d --build` starts Moodle 4.5 at `http://localhost:8088` (`admin` / `Admin-1234`). `docker compose -f docker-compose.moodle.yml exec -u www-data moodle php /opt/seed/seed.php` sets up steps 1 to 4 (account `kb-sync`, service `yacRag`), creates demo courses with pages, books, PDFs, a folder and forums, plus hidden content and a course without enrolment that must stay out of the index, and prints the token. Files: [docker/moodle](../../docker/moodle). Only a super admin may enter `localhost` as address.
+
 ### webdav
 
 [webdav.ts](../../packages/connectors/src/webdav.ts). Experimental: only super admins see and set it up. One connector for every WebDAV server; Nextcloud and ownCloud extras are used when the server sends them.
