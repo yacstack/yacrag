@@ -1,0 +1,30 @@
+{
+  "name": "@yacrag/mcp",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node dist/main.js",
+    "build": "node ../../scripts/build-app.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@modelcontextprotocol/ext-tasks": "^0.2.3",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@yacrag/auth": "workspace:*",
+    "@yacrag/core": "workspace:*",
+    "@yacrag/db-app": "workspace:*",
+    "@yacrag/db-rag": "workspace:*",
+    "@yacrag/services": "workspace:*",
+    "@yacrag/shared": "workspace:*",
+    "hono": "^5.0.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
+    "esbuild": "^0.28.2"
+  }
+}

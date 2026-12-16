@@ -1,0 +1,23 @@
+{
+  // Fensterfarben im yacRag-Grün (--accent aus desktop/src/index.css): #009394
+  // ist der Grundton, #00767a der dunklere Verlauf, #4fc3c3 der helle Akzent
+  // und #0f3333 der Hintergrund.
+  "workbench.colorCustomizations": {
+    "activityBar.background": "#009394",
+    "activityBar.foreground": "#f0f8f8",
+    "activityBar.inactiveForeground": "#f0f8f899",
+    "activityBarBadge.background": "#4fc3c3",
+    "activityBarBadge.foreground": "#0f3333",
+    "titleBar.activeBackground": "#009394",
+    "titleBar.activeForeground": "#f0f8f8",
+    "titleBar.inactiveBackground": "#00767a",
+    "titleBar.inactiveForeground": "#f0f8f8cc",
+    "statusBar.background": "#009394",
+    "statusBar.foreground": "#f0f8f8",
+    "statusBar.border": "#00767a",
+    "statusBarItem.hoverBackground": "#00767a",
+    "statusBarItem.remoteBackground": "#0f3333",
+    "statusBarItem.remoteForeground": "#f0f8f8",
+    "sash.hoverBorder": "#4fc3c3"
+  }
+}

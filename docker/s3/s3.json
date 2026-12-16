@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "kb",
+      "credentials": [{ "accessKey": "kbaccess", "secretKey": "kbsecret-dev-only" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

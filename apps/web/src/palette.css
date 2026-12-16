@@ -1,0 +1,54 @@
+/* yacRag colour palette: golden ratio from the logo teal #009394, computed in OKLCH.
+ * Colours turn the teal hue by the golden angle 137.5°; accents are coral (complement) and amber (teal + 360°/φ).
+ * Steps: 100–300 close the gap to white by 1/φ each, 700 and 900 divide the lightness by φ.
+ * 500 has about 4:1 contrast to white: large text and icons only; use 700/900 for body text. */
+:root {
+  --yr-teal-100: #cee5e5;
+  --yr-teal-200: #b0d5d5;
+  --yr-teal-300: #7ebcbc;
+  --yr-teal-500: #009394;
+  --yr-teal-700: #014a4b;
+  --yr-teal-900: #002223;
+  --yr-berry-100: #eadae7;
+  --yr-berry-200: #ddc4d8;
+  --yr-berry-300: #c8a1c0;
+  --yr-berry-500: #a5699b;
+  --yr-berry-700: #5f2857;
+  --yr-berry-900: #2d0f29;
+  --yr-olive-100: #e0e2d0;
+  --yr-olive-200: #ced0b3;
+  --yr-olive-300: #b0b385;
+  --yr-olive-500: #848636;
+  --yr-olive-700: #434302;
+  --yr-olive-900: #1e1f00;
+  --yr-indigo-100: #d4e2f0;
+  --yr-indigo-200: #bad0e6;
+  --yr-indigo-300: #90b3d6;
+  --yr-indigo-500: #4b85bb;
+  --yr-indigo-700: #034271;
+  --yr-indigo-900: #011e38;
+  --yr-coral-100: #f0dad8;
+  --yr-coral-200: #e6c4c0;
+  --yr-coral-300: #d4a09a;
+  --yr-coral-500: #b66760;
+  --yr-coral-700: #6c2522;
+  --yr-coral-900: #350e0c;
+  --yr-accent-coral-100: #fed4d5;
+  --yr-accent-coral-200: #fbb9bc;
+  --yr-accent-coral-300: #f38d95;
+  --yr-accent-coral-500: #de3957;
+  --yr-accent-coral-700: #7a0525;
+  --yr-accent-coral-900: #3d010e;
+  --yr-accent-amber-100: #f2dbcb;
+  --yr-accent-amber-200: #e9c5ab;
+  --yr-accent-amber-300: #d9a177;
+  --yr-accent-amber-500: #bd6706;
+  --yr-accent-amber-700: #613202;
+  --yr-accent-amber-900: #2f1501;
+  --yr-neutral-100: #dee0e0;
+  --yr-neutral-200: #cacece;
+  --yr-neutral-300: #aab0b0;
+  --yr-neutral-500: #798383;
+  --yr-neutral-700: #394242;
+  --yr-neutral-900: #191e1e;
+}

@@ -1,0 +1,21 @@
+#!/bin/sh
+# Blocks secrets, personal data and confidential terms in staged changes,
+# and audits dependencies when the lockfile changes. Activated by `pnpm install`
+# (package.json "prepare" sets core.hooksPath to .githooks).
+set -e
+root=$(git rev-parse --show-toplevel)
+
+node "$root/scripts/hooks/scan-sensitive.mjs"
+
+if git diff --cached --name-only | grep -qE '(^|/)(package\.json|pnpm-lock\.yaml)$'; then
+  echo "pre-commit: dependencies changed, running pnpm audit (high and critical)…"
+  if ! out=$(pnpm audit --audit-level high 2>&1); then
+    if printf '%s' "$out" | grep -qiE 'vulnerabilit|severity'; then
+      printf '%s\n' "$out"
+      echo "pre-commit: fix the high or critical vulnerabilities above before committing."
+      exit 1
+    fi
+    echo "pre-commit: pnpm audit could not run (offline?), skipped:"
+    printf '%s\n' "$out" | tail -3
+  fi
+fi

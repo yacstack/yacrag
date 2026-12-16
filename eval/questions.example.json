@@ -1,0 +1,5 @@
+[
+  { "question": "Wie beantrage ich Urlaub?", "workspaceId": "<workspace-id>", "expect": { "title": "Urlaub" } },
+  { "question": "Urlaubsantrg", "workspaceId": "<workspace-id>", "expect": { "title": "Urlaub" } },
+  { "question": "Wo finde ich die Reisekostenrichtlinie?", "workspaceId": "<workspace-id>", "expect": { "documentId": "<document-id>" } }
+]

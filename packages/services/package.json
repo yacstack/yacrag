@@ -1,0 +1,26 @@
+{
+  "name": "@yacrag/services",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@yacrag/auth": "workspace:*",
+    "@yacrag/connectors": "workspace:*",
+    "@yacrag/core": "workspace:*",
+    "@yacrag/db-app": "workspace:*",
+    "@yacrag/db-rag": "workspace:*",
+    "@yacrag/shared": "workspace:*",
+    "pg-boss": "^12.42.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1"
+  }
+}

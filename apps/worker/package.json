@@ -1,0 +1,25 @@
+{
+  "name": "@yacrag/worker",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node dist/main.js",
+    "build": "node ../../scripts/build-app.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@yacrag/auth": "workspace:*",
+    "@yacrag/connectors": "workspace:*",
+    "@yacrag/core": "workspace:*",
+    "@yacrag/db-app": "workspace:*",
+    "@yacrag/db-rag": "workspace:*",
+    "@yacrag/services": "workspace:*",
+    "@yacrag/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

@@ -1,0 +1,58 @@
+# Dependencies
+node_modules
+.pnpm-store
+
+# Build output
+dist
+.output
+.nitro
+.vinxi
+.tanstack
+*.tsbuildinfo
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Tests
+coverage
+test-results
+playwright-report
+playwright/.cache
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Caches
+.cache
+.eslintcache
+.turbo
+
+# Local test data
+*.bin
+
+# Editor / OS
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+temp/
+# Local working notes
+docs/plans/
+docs/private/
+
+# Presentations and videos (hyperframes etc.), local only
+/dev/
+
+# Local Claude Code files: personal settings, private notes, confidential terms
+.claude/settings.local.json
+CLAUDE.local.md
+claude.local.md
+
+# Brand kit (logos, palette, generators); moves to its own repo later
+/yacstack/

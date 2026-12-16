@@ -1,0 +1,5 @@
+#!/bin/sh
+# Blocks secrets, personal data and confidential terms in the commit message.
+set -e
+root=$(git rev-parse --show-toplevel)
+node "$root/scripts/hooks/scan-sensitive.mjs" --message "$1"

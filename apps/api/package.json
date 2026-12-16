@@ -1,0 +1,32 @@
+{
+  "name": "@yacrag/api",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node dist/main.js",
+    "build": "node ../../scripts/build-app.mjs",
+    "migrate": "tsx --env-file-if-exists=../../.env src/migrate.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@hono/zod-openapi": "^1.6.4",
+    "@scalar/hono-api-reference": "^0.12.33",
+    "@yacrag/auth": "workspace:*",
+    "@yacrag/connectors": "workspace:*",
+    "@yacrag/core": "workspace:*",
+    "@yacrag/db-app": "workspace:*",
+    "@yacrag/db-rag": "workspace:*",
+    "@yacrag/services": "workspace:*",
+    "@yacrag/shared": "workspace:*",
+    "ai": "^7.1.7",
+    "hono": "^5.0.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

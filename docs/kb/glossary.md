@@ -1,0 +1,56 @@
+---
+title: Glossary
+summary: Terms used in the yacRag code, UI and documentation, with the German UI word where it differs.
+tags: [yacrag, glossary, concepts]
+language: en
+---
+
+# Glossary
+
+| Term                   | German UI term              | Meaning                                                                                                                                                                         |
+| ---------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Instance / tenant      | Instanz / Mandant           | One deployment for one customer, with its own databases, S3 prefix and IdP config (decision F).                                                                                 |
+| Workspace              | Workspace                   | Team area inside an instance and the unit of read access. Every member reads all its content.                                                                                   |
+| Knowledge base         | Wissensbasis                | Named part of a workspace: some of its sources, folders of sources and wiki spaces. Workspace admins create them; the chat switches each on and off. They only narrow a search. |
+| Source webhook         | Webhook (einer Quelle)      | Secret URL plus token per source; a call starts a sync at once. SharePoint can push instead (Graph change notifications). Polling on the schedule stays the fallback.           |
+| Workspace member       | Mitglied                    | May read the workspace and write its wiki.                                                                                                                                      |
+| Workspace admin        | Workspace-Admin             | Also manages the workspace: sources assignment, sync, wiki spaces.                                                                                                              |
+| Tenant admin           | Mandanten-Admin             | Instance-wide admin: sources and credentials, group mappings, settings.                                                                                                         |
+| Super-admin            | Super-Admin / lokaler Admin | The local break-glass admin from `ADMIN_USER`/`ADMIN_PASSWORD`; full access regardless of mappings.                                                                             |
+| Group mapping          | Gruppen-Zuordnung           | Rule "IdP group X → role Y", turned into memberships at login and by the group sync.                                                                                            |
+| Membership             | Mitgliedschaft              | A user's role in a workspace, stored in the app DB. The only source of rights.                                                                                                  |
+| Group sync             | Gruppen-Sync                | Job that re-reads IdP groups every `GROUP_SYNC_MINUTES`.                                                                                                                        |
+| Deny by default        | –                           | A user without a matching mapping is created without any workspace (FR-IAM-12).                                                                                                 |
+| Seed                   | –                           | First-start creation of the default workspace and mappings from the configuration.                                                                                              |
+| Source / connector     | Quelle                      | Configured connection that delivers documents: folder, Git, S3, BookStack, Moodle, SharePoint, web, sync agent, wiki, push API.                                                 |
+| Sync                   | Sync / Abgleich             | One run of a connector: list changes since the cursor, fetch, ingest, delete.                                                                                                   |
+| Cursor                 | –                           | Position of the last sync per connector, stored in `sync_state`.                                                                                                                |
+| Ingest                 | Indexierung                 | Extract → attributes → chunk → embed → tag → write to the RAG DB.                                                                                                               |
+| Sidecar                | Sidecar                     | Markdown file next to an image or media file holding its extracted text.                                                                                                        |
+| Document               | Dokument                    | One item from a source with the standard attributes A01–A25.                                                                                                                    |
+| Standard attributes    | Attribute                   | The fixed document fields (title, summary, language, author, tags, source, …) with the same names in DB, frontmatter, REST and MCP.                                             |
+| Chunk                  | Abschnitt                   | Piece of a document with position, embedding and BM25 entry.                                                                                                                    |
+| Chunking strategy      | Chunking                    | How a document is split (`auto`, `structure`, `fixed`, `sentence`, `semantic`, `page`, `table`, `time`, `whole`, `hierarchical`).                                               |
+| Embedding              | –                           | Vector for a chunk or question, stored as `halfvec`.                                                                                                                            |
+| BM25                   | –                           | Full-text ranking, here through pg_textsearch per language.                                                                                                                     |
+| Hybrid search          | Suche                       | Vector search plus BM25 combined.                                                                                                                                               |
+| RRF                    | –                           | Reciprocal Rank Fusion: merges ranked lists by summing `1/(k + rank)`.                                                                                                          |
+| Keywords               | Schlagwörter                | Free tags of a document: from the source, plus up to 5 the AI assigns at import.                                                                                                |
+| Tag                    | Tag                         | Concept attached to a document, with origin `auto`, `source` or `manual`.                                                                                                       |
+| Wiki space             | Wiki-Bereich                | A wiki inside a workspace with folders and pages.                                                                                                                               |
+| ETag / If-Match        | –                           | Version check that prevents overwriting someone else's wiki change.                                                                                                             |
+| Chat                   | Chat                        | Question and answer with numbered sources, streamed via Server-Sent Events.                                                                                                     |
+| Research               | Recherche                   | Summary of the best hits with sources; runs as an MCP task when the client supports tasks.                                                                                      |
+| Draft                  | Entwurf                     | Markdown document written by the AI in a chat; private until a person adopts it into the wiki.                                                                                  |
+| Workspace instructions | Anweisungen                 | Text used as system prompt for every chat in the workspace.                                                                                                                     |
+| Service key            | Service-Key                 | API key bound to workspaces and scopes (`search:read`, `wiki:read`, `wiki:write`, `ingest:write`, `mcp`). Never reaches admin routes.                                           |
+| Personal key           | Persönlicher MCP-Schlüssel  | `kb_pk_…` key a person creates under "Mein Zugang"; acts with that person's rights, MCP only.                                                                                   |
+| Push API               | Push-API                    | `PUT /api/push/<workspaceId>/items/<externalId>`: other systems deliver documents with a service key.                                                                           |
+| Uploads                | Uploads                     | Built-in source per workspace for files people upload on the media page (`uploads/<workspace>/` in S3).                                                                         |
+| Sync agent             | Sync-Agent                  | CLI `yacrag-agent` that uploads a local folder or Obsidian vault.                                                                                                                   |
+| MCP                    | MCP                         | Model Context Protocol; the server in `apps/mcp` exposes search, documents, wiki and research as tools.                                                                         |
+| pg-boss                | –                           | Postgres-based job queue used for all background jobs.                                                                                                                          |
+| RAG DB                 | RAG-Datenbank               | Postgres: documents, chunks, embeddings, sync state, jobs, MCP tasks.                                                                                                           |
+| App DB                 | App-Datenbank               | Postgres or MySQL: users, workspaces, mappings, connectors, wiki structure, chats, drafts, audit.                                                                               |
+| FR-… / NFR-…           | –                           | Requirement IDs from [PRD.md](../PRD.md).                                                                                                                                       |
+| A1, C3, D1, D3, F, …   | –                           | Decision IDs from PRD section 8 and [ARCHITECTURE.md](../ARCHITECTURE.md).                                                                                                      |

@@ -1,0 +1,55 @@
+# Local development: RAG database (Postgres), optional MySQL as app database, S3, Keycloak.
+# Start: pnpm db:up   (with MySQL: pnpm db:up:mysql)
+name: yacrag-dev
+services:
+  postgres:
+    build: ./docker/postgres
+    image: yacrag-postgres:dev
+    environment:
+      POSTGRES_USER: kb
+      POSTGRES_PASSWORD: kb
+      POSTGRES_DB: kb
+    ports: ['127.0.0.1:5433:5432']
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U kb']
+      interval: 3s
+      retries: 20
+
+  mysql:
+    image: mysql:9.7
+    profiles: [mysql]
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: kb_app
+      MYSQL_USER: kb
+      MYSQL_PASSWORD: kb
+    ports: ['127.0.0.1:3309:3306']
+    volumes: [mysqldata:/var/lib/mysql]
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h localhost -uroot -proot']
+      interval: 3s
+      retries: 30
+
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: server -s3 -s3.port=8333 -dir=/data -s3.config=/etc/seaweedfs/s3.json
+    ports: ['127.0.0.1:8333:8333']
+    volumes:
+      - s3data:/data
+      - ./docker/s3/s3.json:/etc/seaweedfs/s3.json:ro
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: start-dev --import-realm --http-port=8180
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports: ['127.0.0.1:8180:8180']
+    volumes:
+      - ./docker/keycloak/realm-kb.json:/opt/keycloak/data/import/realm-kb.json:ro
+
+volumes:
+  pgdata:
+  mysqldata:
+  s3data:

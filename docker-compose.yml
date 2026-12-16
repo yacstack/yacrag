@@ -1,0 +1,159 @@
+# One tenant = one stack (decision F). Images are built from this repo; IdP (Keycloak/Entra) and S3 are external
+# by default. Configuration: .env next to this file (see .env.example and README "Betrieb").
+#
+#   docker compose up -d --build                     # Postgres as app database
+#   docker compose --profile mysql up -d --build     # with MySQL 9 as app database (set APP_DATABASE_URL)
+#   docker compose --profile s3 up -d --build        # with a local S3 (SeaweedFS) for on-premise without S3
+#
+# Memory limits per container: *_MEM_LIMIT (Docker units, e.g. 512m, 2g). The worker needs room for
+# EXTRACT_WORKERS x EXTRACT_MEMORY_MB plus its main process; raise WORKER_MEM_LIMIT when you raise those.
+name: yacrag
+x-app: &app
+  env_file: .env
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+
+services:
+  postgres:
+    build: ./docker/postgres
+    image: yacrag-postgres:18
+    mem_limit: ${POSTGRES_MEM_LIMIT:-2g}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kb}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt}
+      POSTGRES_DB: ${POSTGRES_DB:-kb}
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-kb}']
+      interval: 5s
+      retries: 30
+
+  api:
+    <<: *app
+    build: { context: ., dockerfile: docker/app.Dockerfile, args: { APP: api, SOURCE_COMMIT: '${SOURCE_COMMIT:-}' } }
+    image: yacrag-api
+    mem_limit: ${API_MEM_LIMIT:-1g}
+    environment:
+      # web is bound to 127.0.0.1, so a reverse proxy (Traefik/Coolify) sits in front of it. Set 0 when WEB_BIND
+      # exposes web directly, else callers could pick their throttle key.
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+      # docs/kb ships in the image and is imported into the wiki space DOCS_WIKI_SPACE of the default workspace at
+      # every start (only changed pages). DOCS_WIKI_DIR= (empty) turns it off.
+      DOCS_WIKI_DIR: ${DOCS_WIKI_DIR-/app/docs/kb}
+      DOCS_WIKI_REPO_URL: ${DOCS_WIKI_REPO_URL:-https://github.com/yacstack/yacrag/blob/main}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:'+(process.env.API_PORT||3011)+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      retries: 10
+      # Room for migrations and, when the platform storage moves (S3_MIGRATE_FROM_*), the copy before serving.
+      start_period: 600s
+
+  worker:
+    <<: *app
+    build: { context: ., dockerfile: docker/app.Dockerfile, args: { APP: worker, SOURCE_COMMIT: '${SOURCE_COMMIT:-}' } }
+    image: yacrag-worker
+    mem_limit: ${WORKER_MEM_LIMIT:-3g}
+    depends_on:
+      api: { condition: service_healthy } # the API runs the migrations
+    volumes: [work:/tmp/yacrag-work]
+    healthcheck:
+      # The worker has no port; it touches this file every 30 s while the database answers (apps/worker/src/app.ts).
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "process.exit(Date.now()-require('fs').statSync('/tmp/yacrag-worker-heartbeat').mtimeMs<90000?0:1)",
+        ]
+      interval: 30s
+      start_period: 120s
+      retries: 3
+
+  mcp:
+    <<: *app
+    build: { context: ., dockerfile: docker/app.Dockerfile, args: { APP: mcp, SOURCE_COMMIT: '${SOURCE_COMMIT:-}' } }
+    image: yacrag-mcp
+    mem_limit: ${MCP_MEM_LIMIT:-512m}
+    depends_on:
+      api: { condition: service_healthy }
+    ports: ['${MCP_BIND:-127.0.0.1}:3012:3012']
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:'+(process.env.MCP_PORT||3012)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      retries: 10
+
+  web:
+    <<: *app
+    build: { context: ., dockerfile: docker/web.Dockerfile }
+    image: yacrag-web
+    mem_limit: ${WEB_MEM_LIMIT:-512m}
+    environment:
+      API_INTERNAL_URL: http://api:3011
+    depends_on:
+      api: { condition: service_healthy }
+    ports: ['${WEB_BIND:-127.0.0.1}:3010:3010']
+    healthcheck:
+      # Through the web server's /api proxy, so it fails when web cannot reach the API either.
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3010/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      retries: 10
+
+  mysql:
+    image: mysql:9.7
+    mem_limit: ${MYSQL_MEM_LIMIT:-1g}
+    profiles: [mysql]
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-kb_app}
+      MYSQL_USER: ${MYSQL_USER:-kb}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-}
+    volumes: [mysqldata:/var/lib/mysql]
+
+  s3:
+    image: chrislusf/seaweedfs:4.56
+    mem_limit: ${S3_MEM_LIMIT:-512m}
+    profiles: [s3]
+    restart: unless-stopped
+    # Only inside the stack (no port): the apps reach it as http://s3:8333 with S3_FORCE_PATH_STYLE=true.
+    # Its one S3 identity uses the same S3_ACCESS_KEY/S3_SECRET_KEY as the apps, so no key file lives in the repo.
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - >-
+        printf '{"identities":[{"name":"kb","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'
+        "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /tmp/s3.json &&
+        exec weed server -s3 -s3.port=8333 -dir=/data -s3.config=/tmp/s3.json
+    volumes: [s3data:/data]
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8333/healthz']
+      interval: 10s
+      retries: 10
+
+volumes:
+  pgdata:
+  mysqldata:
+  s3data:
+  work:
