@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="apps/web/public/favicon.svg" alt="yacRag" width="128">
+<img src="apps/web/public/favicon.svg" alt="yacRag" width="160">
 
 # yacRag
 
@@ -448,10 +448,12 @@ erDiagram
 
 | | File | Use |
 |---|---|---|
-| <img src="apps/web/public/yacrag-logo.svg" alt="yacRag" height="40"> | [apps/web/public/yacrag-logo.svg](apps/web/public/yacrag-logo.svg) | yacRag, teal 500 (`#009394`) |
+| <img src="apps/web/public/yacrag-logo.svg" alt="yacRag" height="40"> | [apps/web/public/yacrag-logo.svg](apps/web/public/yacrag-logo.svg) | yacRag with the yak, for light backgrounds: teal 500 (`#009394`), ink (`#1f2a2e`) |
+| <img src="apps/web/public/yacrag-logo-dark.svg" alt="yacRag (dark)" height="40"> | [apps/web/public/yacrag-logo-dark.svg](apps/web/public/yacrag-logo-dark.svg) | yacRag with the yak, for dark backgrounds (horns and face in white) |
+| <img src="apps/web/public/favicon.svg" alt="yak" height="40"> | [apps/web/public/favicon.svg](apps/web/public/favicon.svg) | The yak alone (favicon; switches to the dark variant with the system theme) |
 | <img src="apps/web/public/yacstack-logo.svg" alt="yacStack" height="40"> | [apps/web/public/yacstack-logo.svg](apps/web/public/yacstack-logo.svg) | yacStack, teal 500 (`#009394`) |
 
-Both files are served by the web app (`/yacrag-logo.svg`, `/yacstack-logo.svg`). The colour palette (golden ratio from the logo teal, with coral and amber accents) is in [apps/web/src/palette.css](apps/web/src/palette.css) as CSS variables `--yr-<colour>-<step>`. The wordmark font is LINE Seed JP, self-hosted through `@fontsource/line-seed-jp`.
+All files are served by the web app (`/yacrag-logo.svg`, `/yacrag-logo-dark.svg`, `/yacstack-logo.svg`, `/favicon.svg`). In the app the yak is drawn by `apps/web/src/components/logo.tsx`: its fur takes the accent colour, so instance and knowledge-base branding recolour it. The colour palette (golden ratio from the logo teal, with coral and amber accents) is in [apps/web/src/palette.css](apps/web/src/palette.css) as CSS variables `--yr-<colour>-<step>`. The wordmark font is LINE Seed JP, self-hosted through `@fontsource/line-seed-jp`.
 
 ## License
 

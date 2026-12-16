@@ -110,7 +110,7 @@ function LoginPage() {
     <div style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', background: 'var(--bg)', padding: 16 }}>
       <div className="card" style={{ width: 380, padding: 28 }}>
         <div className="login-brand">
-          <Logo size={72} />
+          <Logo size={112} />
           <span className="wordmark">{cfg.data?.instanceName || t.product}</span>
           {cfg.data?.instanceName ? <span className="muted small">{t.product}</span> : null}
         </div>

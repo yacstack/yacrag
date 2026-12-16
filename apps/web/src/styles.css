@@ -70,6 +70,9 @@
   --ok: #1d7a3e;
   --ok-bg: #e5f4ea;
   --radius: 8px;
+  /* Yak logo (components/logo.tsx): horns and face, eyes. */
+  --logo-ink: #1f2a2e;
+  --logo-light: #ffffff;
   color-scheme: light;
 }
 
@@ -91,6 +94,8 @@
   --err-bg: #43211e;
   --ok: #7fd49a;
   --ok-bg: #1c3a26;
+  --logo-ink: #ffffff;
+  --logo-light: #1f2a2e;
   color-scheme: dark;
 }
 

@@ -639,7 +639,7 @@ function Shell({ me }: { me: MeResponse }) {
           ) : (
             <aside className="side">
               <div className="brand">
-                <Logo />
+                <Logo size={28} />
                 <span
                   className="wordmark"
                   style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
