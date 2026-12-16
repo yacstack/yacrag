@@ -6,7 +6,7 @@
 
 Your organisation's knowledge, searchable for people and AI assistants
 
-**[Setup](docs/howtos/setup.md)** · [Docs](docs/kb/README.md) · [Concepts](#concepts) · [Operations](#operations) · [Roadmap](#roadmap) · [Use cases (PDF, DE)](docs/use-cases.pdf)
+**[Setup](docs/howtos/setup.md)** · [Docs](docs/kb/README.md) · [Concepts](#concepts) · [Operations](#operations) · [Roadmap](#roadmap)
 
 <img src="yacrag-hero.png" alt="yacRag: a chat answer with numbered sources" width="100%">
 
