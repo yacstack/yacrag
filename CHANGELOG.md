@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.6] – 2026-12-17
+
+### Added
+
+- **Open WebUI guide:** [docs/howtos/openwebui.md](docs/howtos/openwebui.md) connects Open WebUI to yacRag in three ways, with screenshots: an MCP connector with a service or personal key, an MCP connector with each person's Keycloak token (audience mapper on the Open WebUI client), and an Open WebUI tool plus model that searches exactly one knowledge base through `POST /api/search` with `filters.kbIds`. The tool is in [yacrag_knowledge_base_tool.py](docs/howtos/openwebui/yacrag_knowledge_base_tool.py); its valves take the API address, the service key or the signed-in person's token, and the knowledge base ID.
+
 ## [0.2.5] – 2026-12-17
 
 ### Changed

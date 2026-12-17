@@ -315,6 +315,8 @@ Start the server; VS Code asks for the key once and stores it. In Copilot Chat s
 
 ### Open WebUI
 
+Step-by-step with screenshots, Keycloak and a tool for one knowledge base: [Use yacRag in Open WebUI](../howtos/openwebui.md).
+
 1. Admin Settings → External Tools ("Integrations" in some versions) → add a connection.
 2. Type "MCP (Streamable HTTP)", URL `https://mcp.kb.example.de/mcp`.
 3. Authentication "Bearer", the key. The check button next to the URL must report "Verbindung erfolgreich".
