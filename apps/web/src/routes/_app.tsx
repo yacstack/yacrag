@@ -52,7 +52,7 @@ import { defineMessages, isLocale, msg, setLocale, useT } from '@/lib/i18n';
 import { applyTheme, storedTheme } from '@/lib/theme';
 import { useWorkspace, validateWorkspaceSearch, WorkspaceProvider, type WorkspaceSearch } from '@/lib/workspace';
 import { UnsavedChangesProvider } from '@/lib/unsaved';
-import { isEmptyKb, type ChatSummary, type KnowledgeBase } from '@yacrag/shared';
+import { type ChatSummary, type KnowledgeBase } from '@yacrag/shared';
 import { brandingKb, useLook } from '@/components/kb-branding';
 import { Logo } from '@/components/logo';
 import type { BuildInfo, MeResponse } from '@/lib/types';
@@ -552,8 +552,9 @@ function Shell({ me }: { me: MeResponse }) {
   };
 
   // Sidebar groups: the knowledge bases (the standard one, "Alle Inhalte", first per workspace) with their chats.
+  // Empty ones are listed too, so a new knowledge base shows up at once while it is being filled.
   const groups = useMemo<SideGroup[]>(() => {
-    const list = (kbs.data ?? []).filter((k) => !isEmptyKb(k));
+    const list = kbs.data ?? [];
     const all = chats.data ?? [];
     const wsName = new Map(me.workspaces.map((w) => [w.id, w.name]));
     const showWs = new Set(list.map((k) => k.workspaceId)).size > 1;

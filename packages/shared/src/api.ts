@@ -320,6 +320,15 @@ export const ConnectorInput = z.object({
 });
 export type ConnectorInput = z.infer<typeof ConnectorInput>;
 
+/**
+ * Creating a source: `ConnectorInput` plus the knowledge bases (not the standard one, which holds every source) it
+ * goes into before its first sync. They must belong to one of `workspaceIds`.
+ */
+export const ConnectorCreate = ConnectorInput.extend({
+  kbIds: z.array(z.uuid()).max(50).default([]),
+});
+export type ConnectorCreate = z.infer<typeof ConnectorCreate>;
+
 export const Connector = z.object({
   id: z.uuid(),
   name: z.string(),

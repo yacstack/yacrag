@@ -59,6 +59,19 @@ describe('workspace admins and external sources', () => {
     await refused(source('folder', { path: '/etc' }), 403);
   });
 
+  it('put a new source straight into knowledge bases of its workspaces, never the standard one or foreign ones', async () => {
+    const kb = await h.json('POST', '/api/admin/kbs', { as: wsAdmin, body: { workspaceId: ws, name: 'Messe' } });
+    const foreign = await h.json('POST', '/api/admin/kbs', { body: { workspaceId: other, name: 'Fremd' } });
+    const web = (kbIds: string[]) => ({ ...source('web', { startUrl: 'https://1.1.1.1/' }), kbIds });
+    const c = await h.json('POST', '/api/admin/connectors', { as: wsAdmin, body: web([kb.id]) });
+    const kbs = await h.json<{ id: string; sourceIds: string[] }[]>('GET', `/api/kbs?workspaceId=${ws}`, { as: wsAdmin });
+    expect(kbs.find((k) => k.id === kb.id)?.sourceIds).toEqual([c.id]);
+    expect((await h.call('POST', '/api/admin/connectors', { as: wsAdmin, body: web([ws]) })).status).toBe(400);
+    expect((await h.call('POST', '/api/admin/connectors', { as: wsAdmin, body: web([foreign.id]) })).status).toBe(404);
+    // A tenant admin may see the foreign one, but the source does not belong to its workspace.
+    expect((await h.call('POST', '/api/admin/connectors', { body: web([foreign.id]) })).status).toBe(400);
+  });
+
   it('only in their own workspaces', async () => {
     const res = await h.call('POST', '/api/admin/connectors', { as: wsAdmin, body: source('web', { startUrl: 'https://1.1.1.1/' }, [other]) });
     expect(res.status).toBe(403);

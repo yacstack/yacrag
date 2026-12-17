@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.2] – 2026-12-17
+
+### Added
+
+- **Put a new source straight into knowledge bases:** The wizard „Add source“ lists the knowledge bases of the chosen workspaces in step „Workspace & permissions“; the new source goes into the chosen ones before its first sync, so every page shows up there as soon as it is indexed. Before, a new source only went into „All content“ and had to be added with the pencil afterwards. A knowledge base (except the standard one) has a button „Add source“ that opens the wizard with it chosen (`/admin/sources/new?kb=<id>`). API: `POST /api/admin/connectors` takes `kbIds`; each must belong to one of the source's workspaces and the caller must administer it, the standard knowledge base is refused. Code in [sources.new.tsx](apps/web/src/routes/_app/admin/sources.new.tsx) and [admin.ts](packages/services/src/admin.ts), docs in [11-rest-api.md](docs/kb/11-rest-api.md) and [13-web-app.md](docs/kb/13-web-app.md).
+
+### Fixed
+
+- **New knowledge bases appear in the sidebar at once:** The sidebar hid knowledge bases without sources, folders or wiki spaces, so a new one only appeared once it had contents. Now it is listed right after it is created. The chat's knowledge base choice still leaves out empty ones. Code in [_app.tsx](apps/web/src/routes/_app.tsx).
+
 ## [0.2.1] – 2026-12-17
 
 ### Added

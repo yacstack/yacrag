@@ -40,6 +40,7 @@ import {
   WEB_MIN_SCHEDULE_MINUTES,
   cronProblem,
   type Connector,
+  type ConnectorCreate,
   type ConnectorInput,
   type DocumentTypeLabels,
   type GroupMappingInput,
@@ -464,6 +465,20 @@ export class AdminService {
    * (`publicOnly`, checked here and on every request in the worker). Server folders read the server's own disk and
    * stay with the tenant admin.
    */
+  /** Knowledge bases a new source goes into: not the standard one, in one of its workspaces, administered by the caller. */
+  private async kbsForNewSource(p: Principal, kbIds: string[], workspaceIds: string[]) {
+    const ids = [...new Set(kbIds)];
+    const kbs = await this.rt.app.kbs.getMany(ids);
+    for (const id of ids) {
+      const kb = kbs.find((k) => k.id === id);
+      if (!kb || !isWorkspaceAdmin(p, kb.workspaceId)) throw notFound('Wissensbasis nicht gefunden');
+      if (kb.isDefault) throw badRequest('Die Standard-Wissensbasis enthält jede Quelle ihres Workspace schon');
+      if (!workspaceIds.includes(kb.workspaceId))
+        throw badRequest(`Wissensbasis ${kb.name} gehört zu keinem Workspace der Quelle`);
+    }
+    return kbs;
+  }
+
   private canConfigure(p: Principal, type: string, workspaceIds: string[]) {
     if (isExperimentalSourceType(type)) superadmin(p);
     else if (type === 'folder') tenantAdmin(p);
@@ -632,7 +647,11 @@ export class AdminService {
     await this.audit(p, 'connector.webhook', id, { action: 'delete' });
   }
 
-  async createConnector(p: Principal, input: ConnectorInput) {
+  async createConnector(
+    p: Principal,
+    { kbIds = [], ...create }: ConnectorInput & Partial<Pick<ConnectorCreate, 'kbIds'>>,
+  ) {
+    let input: ConnectorInput = create;
     this.canConfigure(p, input.type, input.workspaceIds);
     await this.assertTypeEnabled(input.type);
     input = { ...input, config: this.validConfig(input.type, input.config) };
@@ -644,8 +663,14 @@ export class AdminService {
     await this.checkWorkspaces(input.workspaceIds);
     const publicOnly = !isTenantAdmin(p);
     if (publicOnly) await this.checkPublic(input.type, input.config);
+    const kbs = await this.kbsForNewSource(p, kbIds, input.workspaceIds);
     const c = await this.rt.app.connectors.create({ ...input, publicOnly }, this.encrypt(input.secrets));
     await this.audit(p, 'connector.create', c.id, { type: c.type, name: c.name, workspaceIds: c.workspaceIds });
+    // Into the chosen knowledge bases before the first sync, so they show every page as soon as it is indexed.
+    for (const kb of kbs) {
+      await this.rt.app.kbs.update(kb.id, { ...kb, sourceIds: [...kb.sourceIds, c.id] });
+      await this.audit(p, 'kb.update', kb.id, { name: kb.name, addedSource: c.id });
+    }
     if (!c.paused) await this.sync(p, c.id, false);
     if (wantsPush(c)) await queuePush(this.rt, c.id);
     return publicConnector(c);

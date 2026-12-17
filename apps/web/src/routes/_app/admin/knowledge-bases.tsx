@@ -83,7 +83,9 @@ const M = defineMessages({
     uploadHint: (folder: string) =>
       `PDF, Word, Excel, PowerPoint, Text, Markdown, CSV, HTML bis 25 MB. Landen in der Quelle „Uploads“ im Ordner „${folder}“, der zu dieser Wissensbasis gehört.`,
     nothingYet:
-      'Noch keine Inhalte: Dokumente hochladen oder über den Stift Quellen, Ordner und Wiki-Bereiche zuordnen.',
+      'Noch keine Inhalte: Dokumente hochladen, eine neue Quelle anlegen oder über den Stift Quellen, Ordner und Wiki-Bereiche zuordnen.',
+    newSource: 'Quelle anlegen',
+    newSourceHint: 'Neue Quelle (z. B. Webseite) direkt in dieser Wissensbasis anlegen',
     builtinSources: 'Wiki, Push-API und Uploads dieses Workspace',
     count: (s: number, f: number, w: number) =>
       [
@@ -153,7 +155,10 @@ const M = defineMessages({
       'PDF, Word, Excel, PowerPoint, text, Markdown, CSV, HTML up to 25 MB. They go to the workspace source “Uploads”.',
     uploadHint: (folder: string) =>
       `PDF, Word, Excel, PowerPoint, text, Markdown, CSV, HTML up to 25 MB. They go to the source “Uploads”, folder “${folder}”, which belongs to this knowledge base.`,
-    nothingYet: 'No contents yet: upload documents, or add sources, folders and wiki spaces with the pencil.',
+    nothingYet:
+      'No contents yet: upload documents, add a new source, or add sources, folders and wiki spaces with the pencil.',
+    newSource: 'Add source',
+    newSourceHint: 'Add a new source (e.g. a website) straight into this knowledge base',
     builtinSources: 'Wiki, push API and uploads of this workspace',
     count: (s: number, f: number, w: number) =>
       [
@@ -384,6 +389,18 @@ function KbContents({ kb, workspaceId, canEdit }: { kb: KnowledgeBase; workspace
               folder={folder}
               prepare={prepare}
             />
+            {kb.isDefault ? null : (
+              <Link
+                to="/admin/sources/new"
+                search={{ kb: kb.id }}
+                className="btn"
+                style={{ marginTop: 8 }}
+                title={t.newSourceHint}
+              >
+                <Plus className="i" />
+                {t.newSource}
+              </Link>
+            )}
           </div>
         ) : null}
       </div>

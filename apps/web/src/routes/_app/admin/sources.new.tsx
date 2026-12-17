@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Plug } from 'lucide-react';
-import type { ChunkingConfig, Connector, ConnectorInput } from '@yacrag/shared';
+import type { ChunkingConfig, Connector, ConnectorCreate } from '@yacrag/shared';
 import { ExperimentalBadge } from '@/components/admin/experimental-badge';
 import {
   ScheduleField,
@@ -32,7 +32,8 @@ import {
   type FieldValues,
 } from '@/lib/admin-connectors';
 import { defineMessages, useT } from '@/lib/i18n';
-import { qk, useMe, useSettings } from '@/lib/queries';
+import { validateKbSearch } from '@/lib/kb-scope';
+import { qk, useKbs, useMe, useSettings } from '@/lib/queries';
 import type { ConnectorTestResult } from '@/lib/types';
 import { useWorkspace } from '@/lib/workspace';
 import { useUnsaved } from '@/lib/unsaved';
@@ -40,6 +41,8 @@ import { Checkbox } from '@/components/shadcn/checkbox';
 import { RadioGroup, RadioGroupItem } from '@/components/shadcn/radio-group';
 
 export const Route = createFileRoute('/_app/admin/sources/new')({
+  // `?kb=`: opened from a knowledge base, which the new source then goes into.
+  validateSearch: validateKbSearch,
   component: NewSourcePage,
 });
 
@@ -82,6 +85,9 @@ const M = defineMessages({
     back: 'Zurück',
     testConnection: 'Verbindung testen',
     next: 'Weiter',
+    kbs: 'Wissensbasen',
+    kbsHint:
+      'Die Quelle landet sofort in den gewählten Wissensbasen; jede Seite ist dort zu finden, sobald sie indexiert ist. „Alle Inhalte“ enthält jede Quelle ohnehin.',
   },
   en: {
     steps: ['Type', 'Connection', 'Scope', 'Workspace & permissions', 'Chunking', 'Schedule'],
@@ -121,6 +127,9 @@ const M = defineMessages({
     back: 'Back',
     testConnection: 'Test connection',
     next: 'Next',
+    kbs: 'Knowledge bases',
+    kbsHint:
+      'The source goes into the chosen knowledge bases right away; each page can be found there as soon as it is indexed. “All content” holds every source anyway.',
   },
 });
 
@@ -156,6 +165,9 @@ function NewSourcePage() {
     workspaceId && access.isWorkspaceAdmin(workspaceId) ? [workspaceId] : [],
   );
   const [confirmed, setConfirmed] = useState(false);
+  const { kb: fromKb } = Route.useSearch();
+  const [kbIds, setKbIds] = useState<string[]>(() => (fromKb ? [fromKb] : []));
+  const kbs = useKbs();
   const [chunking, setChunking] = useState<ChunkingConfig | null>(null);
   const [schedule, setSchedule] = useState<Schedule>(() => defaultSchedule(types[0]!.type));
   const [paused, setPaused] = useState(false);
@@ -170,6 +182,12 @@ function NewSourcePage() {
     () => (allWorkspaces.data ?? []).filter((w) => access.isWorkspaceAdmin(w.id)),
     [allWorkspaces.data, access],
   );
+  // Knowledge bases of the chosen workspaces the source can go into; the standard one holds every source already.
+  const kbChoices = useMemo(
+    () => (kbs.data ?? []).filter((k) => !k.isDefault && selected.includes(k.workspaceId)),
+    [kbs.data, selected],
+  );
+  const chosenKbs = kbIds.filter((id) => kbChoices.some((k) => k.id === id));
 
   const chooseType = (t: CreatableType) => {
     setType(t);
@@ -202,7 +220,7 @@ function NewSourcePage() {
   };
   const allProblems = [1, 2, 3, 5].flatMap(problems);
 
-  const input = (forTest = false): ConnectorInput => {
+  const input = (forTest = false): ConnectorCreate => {
     const { config, secrets } = buildConfig(type, values);
     // The test only needs a workspace the caller administers; it stores nothing.
     const workspaceIds = selected.length || !forTest ? selected : workspaces.slice(0, 1).map((w) => w.id);
@@ -219,6 +237,7 @@ function NewSourcePage() {
       paused,
       color,
       keepCopy: keepCopy && canKeepCopy(type),
+      kbIds: forTest ? [] : chosenKbs,
     };
   };
 
@@ -246,7 +265,7 @@ function NewSourcePage() {
       // A new source syncs at once unless paused: show it as waiting until the worker starts the run.
       if (!paused) markSyncRequested(c.id, null);
       await qc.invalidateQueries({ queryKey: ['admin-connectors'] });
-      // The workspace's standard knowledge base holds every source: refresh the knowledge bases (sidebar, chat).
+      // The standard knowledge base holds every source, the chosen ones got it: refresh them (sidebar, chat).
       await qc.invalidateQueries({ queryKey: qk.kbs });
       await qc.invalidateQueries({ queryKey: ['sources'] });
       toast.ok(t.created, paused ? t.createdPaused(c.name) : t.createdSyncing(c.name));
@@ -360,6 +379,29 @@ function NewSourcePage() {
               confirmed={confirmed}
               onConfirmed={setConfirmed}
             />
+            {kbChoices.length ? (
+              <>
+                <div className="small muted" style={{ marginTop: 12 }}>
+                  {t.kbs}
+                </div>
+                <div style={{ margin: '4px 0 4px' }}>
+                  {kbChoices.map((k) => (
+                    <button
+                      key={k.id}
+                      type="button"
+                      className={`chip ${chosenKbs.includes(k.id) ? 'on' : ''}`}
+                      aria-pressed={chosenKbs.includes(k.id)}
+                      onClick={() =>
+                        setKbIds(chosenKbs.includes(k.id) ? chosenKbs.filter((x) => x !== k.id) : [...chosenKbs, k.id])
+                      }
+                    >
+                      {k.name}
+                    </button>
+                  ))}
+                </div>
+                <div className="small muted">{t.kbsHint}</div>
+              </>
+            ) : null}
           </>
         ) : null}
 
