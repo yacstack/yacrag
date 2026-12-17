@@ -470,7 +470,7 @@ export type PushAccepted = z.infer<typeof PushAccepted>;
 
 export const PushStatus = z.object({
   externalId: z.string(),
-  status: z.enum(['pending', 'indexed', 'skipped', 'failed', 'unknown']),
+  status: z.enum(['pending', 'indexed', 'skipped', 'blocked', 'failed', 'unknown']),
   documentId: z.uuid().nullable(),
   message: z.string().nullable(),
   indexedAt: z.string().nullable(),

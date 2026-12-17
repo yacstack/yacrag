@@ -186,9 +186,9 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
     const out = await indexer.indexOne(def, conn, { externalId: job.externalId }, await indexer.context(def));
     if (pushWs && pushId !== null) {
       await rt.push.set(pushWs, pushId, {
-        status: out.kind === 'failed' ? 'failed' : out.kind === 'skipped' ? 'skipped' : 'indexed',
+        status: out.kind === 'failed' ? 'failed' : out.kind === 'skipped' ? 'skipped' : out.kind === 'blocked' ? 'blocked' : 'indexed',
         documentId: out.kind === 'failed' ? null : out.documentId,
-        message: out.kind === 'failed' ? out.message : null,
+        message: out.kind === 'failed' || out.kind === 'blocked' ? out.message : null,
       });
     }
     if (out.kind === 'failed' && !pushWs) throw new Error(out.message); // retry; push items report the failure instead

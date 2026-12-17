@@ -297,9 +297,10 @@ export class PushService {
       jobIds.map(async (jobId): Promise<UploadJobState> => {
         const job = await this.rt.jobs.findJob<IngestJob>(QUEUES.ingest, jobId);
         if (!job || job.data?.connectorId !== connectorId) return { jobId, state: 'unknown', message: null };
-        const message = (job.output as { message?: unknown } | null)?.message;
-        const text = typeof message === 'string' ? message.slice(0, 300) : null;
-        if (job.state === 'completed') return { jobId, state: 'done', message: null };
+        const output = job.output as { message?: unknown; kind?: unknown } | null;
+        const text = typeof output?.message === 'string' ? output.message.slice(0, 300) : null;
+        // A blocked file (file validation) ends the job normally, but for the uploader it failed: show why.
+        if (job.state === 'completed') return output?.kind === 'blocked' ? { jobId, state: 'failed', message: text } : { jobId, state: 'done', message: null };
         if (job.state === 'failed' || job.state === 'cancelled') return { jobId, state: 'failed', message: text };
         if (job.state === 'active') return { jobId, state: 'running', message: null };
         return { jobId, state: 'waiting', message: job.state === 'retry' ? text : null };

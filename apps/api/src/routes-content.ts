@@ -85,7 +85,7 @@ export function contentRoutes(rt: Runtime, svc: Services) {
     // `hasFile`: the original lies in the platform's S3, so lists link `/api/documents/:id/file` (rights checked)
     // instead of a raw storage address. Decided by source, without a storage request per row.
     const keepCopy = new Set((await rt.app.connectors.list()).filter((x) => x.keepCopy).map((x) => x.id));
-    return c.json({ ...list, items: list.items.map((d) => ({ ...d, hasFile: PLATFORM_FILE_TYPES.has(d.source.type) || keepCopy.has(d.connectorId) })) });
+    return c.json({ ...list, items: list.items.map((d) => ({ ...d, hasFile: d.processingStatus !== 'blocked' && (PLATFORM_FILE_TYPES.has(d.source.type) || keepCopy.has(d.connectorId)) })) });
   });
 
   /** Where the platform keeps a document's original file, if it keeps one (wiki pages have none). */
@@ -102,7 +102,8 @@ export function contentRoutes(rt: Runtime, svc: Services) {
   r.get('/api/documents/:id', async (c) => {
     const d = await getDocument(rt, who(c), c.req.param('id'));
     const key = fileKey(d);
-    const hasFile = key ? Boolean(await rt.storage.head(key).catch(() => null)) : false;
+    // A file blocked by the file validation is never offered, even where the platform still holds it.
+    const hasFile = key && d.processingStatus !== 'blocked' ? Boolean(await rt.storage.head(key).catch(() => null)) : false;
     return c.json({ ...d, hasFile });
   });
   r.get('/api/documents/:id/text', async (c) => c.json(await documentText(rt, who(c), c.req.param('id'))));
@@ -119,10 +120,12 @@ export function contentRoutes(rt: Runtime, svc: Services) {
   /**
    * Original file of a document from the platform's own S3 (push API, uploads, agent, and sources with `keepCopy`).
    * `?inline=1` shows images and PDFs in the browser (preview); other types are always a download, so an uploaded
-   * HTML or SVG file never runs as a page of this origin.
+   * HTML or SVG file never runs as a page of this origin. The Content-Type is the type found in the content (file
+   * validation), never the one the source claimed; blocked files are never served.
    */
   r.get('/api/documents/:id/file', async (c) => {
     const d = await getDocument(rt, who(c), c.req.param('id'));
+    if (d.processingStatus === 'blocked') throw new ServiceError(404, 'blocked_file', 'Datei bei der Prüfung blockiert');
     const key = fileKey(d);
     const obj = key ? await rt.storage.get(key) : null;
     if (!obj) throw new ServiceError(404, 'not_found', 'Keine Datei im Plattformspeicher; Original liegt in der Quelle');

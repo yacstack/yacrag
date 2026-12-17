@@ -120,13 +120,14 @@ describe('original file and preview', () => {
     expect(Buffer.from(await inline.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-');
   });
 
-  it('never shows an SVG inline (it could carry script)', async () => {
+  it('blocks an SVG (it could carry script) and never serves it', async () => {
     const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
     await upload('logo.svg', svg, 'image/svg+xml');
     const d = (await docs()).find((x) => x.source.externalId === 'logo.svg');
-    if (!d) return; // not every build indexes SVG; then there is nothing to show either
-    const res = await h.call('GET', `/api/documents/${d.id}/file?inline=1`);
-    expect(res.headers.get('content-disposition')).toMatch(/^attachment;/);
+    expect(d).toBeDefined();
+    const detail = (await h.json('GET', `/api/documents/${d!.id}`, { as: member })) as { processingStatus: string; hasFile: boolean };
+    expect(detail).toMatchObject({ processingStatus: 'blocked', hasFile: false });
+    expect((await h.call('GET', `/api/documents/${d!.id}/file?inline=1`, { as: member })).status).toBe(404);
   });
 
   it('hides documents of other workspaces', async () => {

@@ -325,7 +325,7 @@ Metadata (`PushMetadata`, all optional): `title`, `uri`, `path`, `author` (list 
 1. The API hashes the file plus the stored metadata (wiki: compares the page's ETag with the one the new text would get).
 2. If the previous delivery had the same content and did not fail, it answers `200` with `{ documentKey, jobId: null, unchanged: true }` and queues nothing.
 3. Otherwise it stores the file and `meta.json` in „Uploads“ (creating that source on first use) or saves the wiki page, queues an ingest job carrying the external ID as `pushId`, records the target in `push_items` and answers `202` with `{ documentKey, jobId, unchanged: false }` (`jobId` is `null` for the wiki).
-4. The worker indexes the document like any other. Because the job carries `pushId`, it sets the status to `indexed`, `skipped` or `failed`; push items report a failure instead of retrying.
+4. The worker indexes the document like any other. Because the job carries `pushId`, it sets the status to `indexed`, `skipped`, `blocked` (file validation, reason in `message`) or `failed`; push items report a failure instead of retrying.
 
 `DELETE` removes the item where `push_items` says it lies: the file in „Uploads“ or the wiki page (as a deleted version), and queues a delete job (`202 { jobId }`). Items pushed before targets existed lie in the old source `api-<workspaceId>` („Push-API“, S3 `api/<workspaceId>/…`, status target `api`); they can still be read, queried and deleted, new pushes never go there. `GET …/status/{externalId}` answers:
 
@@ -340,7 +340,7 @@ Metadata (`PushMetadata`, all optional): `title`, `uri`, `path`, `author` (list 
 }
 ```
 
-Status values: `pending`, `indexed`, `skipped`, `failed`, `unknown` (never pushed). `push.put` and `push.delete` are written to the audit log.
+Status values: `pending`, `indexed`, `skipped`, `blocked`, `failed`, `unknown` (never pushed). `push.put` and `push.delete` are written to the audit log.
 
 ## Examples
 

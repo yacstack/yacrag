@@ -44,7 +44,7 @@ export async function startWorker(rt: Runtime, opts: WorkerOptions): Promise<{ s
           maxMemoryMb: config.EXTRACT_MEMORY_MB,
         })
       : null;
-  const h = createHandlers(rt, { extract: pool?.extract, maxDocumentBytes: config.MAX_DOCUMENT_MB * 1024 * 1024 });
+  const h = createHandlers(rt, { extract: pool?.extract, validate: pool?.validate, maxDocumentBytes: config.MAX_DOCUMENT_MB * 1024 * 1024 });
 
   await rt.jobs.work(QUEUES.syncTick, {}, () => h.syncTick());
   await rt.jobs.work<SyncJob>(QUEUES.sync, { concurrency: 3 }, async (job) => {

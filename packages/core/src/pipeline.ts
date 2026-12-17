@@ -13,11 +13,12 @@ import {
 import { classifyDocumentType, summarize } from './ai.ts';
 import { chooseChunking, chunkDocument, resolveAuto, validateParams } from './chunk.ts';
 import { sha256 } from './crypto.ts';
-import { detectFiletype, detectLanguage, isImage, isMedia, mimeOf } from './detect.ts';
+import { detectLanguage, isImage, isMedia, mimeOf } from './detect.ts';
 import { emptyExtract, extractDocument } from './extract.ts';
 import { DocumentTooLargeError } from './limits.ts';
 import { parseFrontmatter, withFrontmatter } from './markdown.ts';
 import type { Embedder, Extracted, LlmProvider, OcrEngine, RawDocument, Tagger, Transcriber, TranscriptSegment } from './types.ts';
+import { blockedMessage, validateFile, type Validation } from './validate.ts';
 
 /** Everything the pipeline needs to know about the source and the instance. */
 export interface PipelineContext {
@@ -64,6 +65,11 @@ export interface PipelineContext {
    * limits; default: `extractDocument` in this thread.
    */
   extract?: (body: Buffer, filetype: Filetype, name: string) => Promise<Extracted>;
+  /**
+   * Runs the file validation (real type, claims, encryption …). The worker passes one that runs in the extraction
+   * threads; default: `validateFile` in this thread. A blocked file is recorded, never extracted.
+   */
+  validate?: (body: Buffer, name: string, declaredMime?: string | null) => Promise<Validation>;
   /** Documents above this size fail with `DocumentTooLargeError` before anything is extracted. */
   maxDocumentBytes?: number;
 }
@@ -82,8 +88,10 @@ export interface PipelineResult {
   attributes: DocumentAttributes;
   chunks: PipelineChunk[];
   extractor: string;
-  status: 'indexed' | 'skipped';
+  status: 'indexed' | 'skipped' | 'blocked';
   message: string | null;
+  /** Result of the file validation; `verdict: 'blocked'` comes with `status: 'blocked'` and no chunks. */
+  validation: Validation;
   unmappedTags: string[];
 }
 
@@ -133,7 +141,7 @@ export function sidecarMarkdown(p: { imageKey: string; etag: string; engine: str
 }
 
 /** Text for an image: from a current sidecar, else OCR (and a new sidecar). */
-async function imageText(raw: RawDocument, ctx: PipelineContext): Promise<Extracted> {
+async function imageText(raw: RawDocument, filetype: Filetype, ctx: PipelineContext): Promise<Extracted> {
   if (ctx.existingSidecar) {
     const { data, body } = parseFrontmatter(ctx.existingSidecar);
     // A sidecar is current when it belongs to this image version, or a person corrected it (edited: true).
@@ -141,7 +149,7 @@ async function imageText(raw: RawDocument, ctx: PipelineContext): Promise<Extrac
       return { ...emptyExtract(`sidecar:${String(data.ocrEngine ?? 'manual')}`), text: body, sections: [{ text: body, kind: 'paragraph' }] };
     }
   }
-  const mime = raw.mimeType ?? 'image/png';
+  const mime = mimeOf(filetype);
   const { text, description } = await ctx.ocr.recognize(raw.body, mime, ctx.prompts?.ocr);
   const md = sidecarMarkdown({ imageKey: raw.externalId, etag: raw.version, engine: ctx.ocr.name, text, description });
   if (ctx.writeSidecar) await ctx.writeSidecar(raw.externalId, md);
@@ -171,7 +179,7 @@ export function transcriptExtract(t: { text: string; segments: TranscriptSegment
 }
 
 /** Text for audio and video: a stored transcript of this file, else the transcription model (and store it). */
-async function mediaText(raw: RawDocument, filetype: Filetype, ctx: PipelineContext): Promise<Extracted> {
+async function mediaText(raw: RawDocument, mime: string, ctx: PipelineContext): Promise<Extracted> {
   const tr = ctx.transcriber;
   if (!tr?.available) return emptyExtract('none');
   const key = `${sha256(raw.body)}-${tr.name.replace(/[^\w.-]+/g, '_')}`;
@@ -183,7 +191,7 @@ async function mediaText(raw: RawDocument, filetype: Filetype, ctx: PipelineCont
       // A broken entry is transcribed again below.
     }
   }
-  const t = await tr.transcribe(raw.body, raw.mimeType ?? mimeOf(filetype), raw.name);
+  const t = await tr.transcribe(raw.body, mime, raw.name);
   await ctx.transcriptCache?.put(key, JSON.stringify(t)).catch(() => undefined);
   return transcriptExtract(t, tr.name);
 }
@@ -206,10 +214,14 @@ export async function embedReusing(texts: string[], embedder: Embedder, known?: 
  */
 export async function processDocument(raw: RawDocument, ctx: PipelineContext): Promise<PipelineResult> {
   if (ctx.maxDocumentBytes && raw.body.length > ctx.maxDocumentBytes) throw new DocumentTooLargeError(raw.externalId, raw.body.length, ctx.maxDocumentBytes);
-  const filetype = detectFiletype(raw.body, raw.name);
+  const validation = await (ctx.validate ?? validateFile)(raw.body, raw.name, raw.mimeType);
+  if (validation.verdict === 'blocked') return blockedResult(raw, ctx, validation);
+  const filetype = validation.filetype;
+  // The type found in the content, never the one the source claimed (it is served as Content-Type).
+  const mimeType = validation.detectedMime ?? mimeOf(filetype);
   let extracted: Extracted;
-  if (isImage(filetype)) extracted = await imageText(raw, ctx);
-  else if (isMedia(filetype)) extracted = await mediaText(raw, filetype, ctx);
+  if (isImage(filetype)) extracted = await imageText(raw, filetype, ctx);
+  else if (isMedia(filetype)) extracted = await mediaText(raw, mimeType, ctx);
   else extracted = await (ctx.extract ?? extractDocument)(raw.body, filetype, raw.name);
 
   // Source metadata, without blocked keys (FR-ATT-09).
@@ -271,7 +283,7 @@ export async function processDocument(raw: RawDocument, ctx: PipelineContext): P
     title,
     summary,
     language,
-    mimeType: raw.mimeType ?? mimeOf(filetype),
+    mimeType,
     filetype,
     author,
     modifiedBy: raw.modifiedBy ?? null,
@@ -312,6 +324,63 @@ export async function processDocument(raw: RawDocument, ctx: PipelineContext): P
     status: pieces.length ? 'indexed' : 'skipped',
     message: pieces.length ? null : isMedia(filetype) ? 'Kein Transkript vorhanden' : 'Kein Text erkannt',
     unmappedTags: unmapped,
+    validation,
+  };
+}
+
+/**
+ * A blocked file as a document without text and chunks: admins see what was refused and why, and the next sync
+ * skips it while its version is unchanged. No language model, OCR or embedding sees its content.
+ */
+function blockedResult(raw: RawDocument, ctx: PipelineContext, validation: Validation): PipelineResult {
+  const now = new Date().toISOString();
+  const name = raw.name.replace(/\.[^.]+$/, '');
+  const filetype = validation.filetype;
+  const choice = chooseChunking({
+    instance: ctx.instanceChunking,
+    connector: ctx.connector.chunking,
+    rules: ctx.connector.chunkingRules,
+    document: ctx.documentChunking,
+    path: raw.path,
+    filetype,
+  });
+  const empty = emptyExtract('blocked');
+  const strategy = (choice.strategy === 'auto' ? resolveAuto(filetype, empty, ctx.autoMap) : choice.strategy) as Exclude<ChunkStrategy, 'auto'>;
+  const types = ctx.documentTypes;
+  return {
+    attributes: {
+      id: randomUUID(),
+      parentId: null,
+      title: (raw.title ?? name).slice(0, 500) || raw.externalId.slice(0, 500),
+      summary: null,
+      language: 'und',
+      mimeType: validation.detectedMime ?? mimeOf(filetype),
+      filetype,
+      author: raw.author ?? [],
+      modifiedBy: raw.modifiedBy ?? null,
+      owner: null,
+      version: raw.version,
+      timestamp: raw.timestamp ?? now,
+      createdAt: raw.createdAt ?? null,
+      indexedAt: now,
+      validUntil: null,
+      references: [],
+      tags: [],
+      keywords: [],
+      source: { type: ctx.connector.type, id: ctx.connector.id, externalId: raw.externalId, uri: raw.uri, path: raw.path },
+      metatags: {},
+      workspaceIds: ctx.connector.workspaceIds,
+      documentType: types.includes('Sonstiges') ? 'Sonstiges' : (types.at(-1) ?? 'Sonstiges'),
+      status: 'active',
+      contentHash: sha256(raw.body),
+      chunking: { strategy, params: { size: choice.params.size, overlap: choice.params.overlap, unit: choice.params.unit }, chosenBy: choice.chosenBy },
+    },
+    chunks: [],
+    extractor: 'validation',
+    status: 'blocked',
+    message: blockedMessage(validation),
+    unmappedTags: [],
+    validation,
   };
 }
 

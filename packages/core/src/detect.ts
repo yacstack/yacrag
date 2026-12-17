@@ -1,7 +1,8 @@
 import { franc } from 'franc-min';
 import type { Filetype } from '@yacrag/shared';
 
-const EXT: Record<string, Filetype> = {
+/** File extension → file type. */
+export const EXT: Record<string, Filetype> = {
   pdf: 'pdf',
   docx: 'docx',
   xlsx: 'xlsx',
@@ -43,6 +44,34 @@ const MIME: Record<Filetype, string> = {
 };
 
 export const mimeOf = (t: Filetype) => MIME[t];
+
+/**
+ * Declared MIME type (lowercase, without parameters) → file type, with the aliases sources really send. Types not
+ * listed (and ambiguous ones like `application/vnd.ms-excel`, which Windows also sends for CSV) are no claim.
+ */
+export const MIME_ALIASES: Record<string, Filetype> = {
+  ...Object.fromEntries(Object.entries(MIME).filter(([t]) => t !== 'other').map(([t, m]) => [m, t as Filetype])),
+  'application/x-pdf': 'pdf',
+  'application/acrobat': 'pdf',
+  'image/jpg': 'jpg',
+  'image/pjpeg': 'jpg',
+  'image/x-png': 'png',
+  'audio/mp3': 'mp3',
+  'audio/x-mp3': 'mp3',
+  'audio/mpeg3': 'mp3',
+  'audio/x-mpeg': 'mp3',
+  'audio/mp4': 'mp4',
+  'audio/x-m4a': 'mp4',
+  'video/quicktime': 'mp4',
+  'video/x-m4v': 'mp4',
+  'text/x-markdown': 'md',
+  'application/xhtml+xml': 'html',
+  'text/x-csv': 'csv',
+  'application/csv': 'csv',
+  'text/comma-separated-values': 'csv',
+};
+
+export const isText = (t: Filetype) => t === 'md' || t === 'txt' || t === 'html' || t === 'csv';
 
 /** Detects the file type from the content first, the extension second (A05). */
 export function detectFiletype(body: Buffer, name: string): Filetype {

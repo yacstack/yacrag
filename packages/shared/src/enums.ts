@@ -103,7 +103,7 @@ export const SyncStatus = z.enum(['idle', 'running', 'ok', 'unreachable', 'reaut
 export type SyncStatus = z.infer<typeof SyncStatus>;
 
 /** Processing status of a document (FR-ATT-01a). Internal, never in REST/MCP document payloads. */
-export const ProcessingStatus = z.enum(['indexed', 'skipped', 'failed', 'unreachable', 'pending']);
+export const ProcessingStatus = z.enum(['indexed', 'skipped', 'blocked', 'failed', 'unreachable', 'pending']);
 export type ProcessingStatus = z.infer<typeof ProcessingStatus>;
 
 /** Status of an MCP task (FR-MCP-08). */

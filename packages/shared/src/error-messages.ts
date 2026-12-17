@@ -14,6 +14,7 @@ export const ERROR_MESSAGES_EN: ReadonlyArray<readonly [de: string, en: string]>
   ['Interner Fehler', 'Internal error'],
   ['Unbekannter Pfad', 'Unknown path'],
   ['Body zu groß', 'Body too large'],
+  ['Datei bei der Prüfung blockiert', 'File blocked by the file check'],
   ['API nicht erreichbar', 'API not reachable'],
   // Sign-in, keys, rights
   ['Nicht angemeldet', 'Not signed in'],

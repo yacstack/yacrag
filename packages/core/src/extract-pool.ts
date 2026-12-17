@@ -2,6 +2,7 @@ import { Worker, parentPort } from 'node:worker_threads';
 import type { Filetype } from '@yacrag/shared';
 import { extractDocument } from './extract.ts';
 import type { Extracted } from './types.ts';
+import { validateFile, type Validation } from './validate.ts';
 
 /**
  * Text extraction in worker threads (DoS hardening): a crafted PDF/Office/HTML file can at most use up one
@@ -26,13 +27,10 @@ export class ExtractTimeoutError extends Error {
   }
 }
 
-interface Request {
-  id: number;
-  body: Uint8Array;
-  filetype: Filetype;
-  name: string;
-}
-type Reply = { id: number; ok: true; result: Extracted } | { id: number; ok: false; error: { name: string; message: string } };
+type Request =
+  | { id: number; op: 'extract'; body: Uint8Array; filetype: Filetype; name: string }
+  | { id: number; op: 'validate'; body: Uint8Array; name: string; declaredMime: string | null };
+type Reply = { id: number; ok: true; result: Extracted | Validation } | { id: number; ok: false; error: { name: string; message: string } };
 
 export class ExtractPool {
   private readonly idle: Worker[] = [];
@@ -44,17 +42,24 @@ export class ExtractPool {
   constructor(private readonly opts: ExtractPoolOptions) {}
 
   /** Same signature as `extractDocument`, for `PipelineContext.extract`. */
-  readonly extract = async (body: Buffer, filetype: Filetype, name: string): Promise<Extracted> => {
+  readonly extract = (body: Buffer, filetype: Filetype, name: string): Promise<Extracted> =>
+    this.run({ id: ++this.seq, op: 'extract', body, filetype, name }) as Promise<Extracted>;
+
+  /** Same signature as `validateFile`, for `PipelineContext.validate`: a crafted file can only take down a thread. */
+  readonly validate = (body: Buffer, name: string, declaredMime?: string | null): Promise<Validation> =>
+    this.run({ id: ++this.seq, op: 'validate', body, name, declaredMime: declaredMime ?? null }) as Promise<Validation>;
+
+  private async run(req: Request): Promise<Extracted | Validation> {
     if (this.running >= this.opts.size) await new Promise<void>((r) => this.waiting.push(r));
     else this.running++;
     try {
-      return await this.exec({ id: ++this.seq, body, filetype, name });
+      return await this.exec(req);
     } finally {
       const next = this.waiting.shift();
       if (next) next();
       else this.running--;
     }
-  };
+  }
 
   async close() {
     await Promise.all([...this.all].map((w) => w.terminate()));
@@ -80,9 +85,9 @@ export class ExtractPool {
     return w;
   }
 
-  private exec(req: Request): Promise<Extracted> {
+  private exec(req: Request): Promise<Extracted | Validation> {
     const w = this.idle.pop() ?? this.spawn();
-    return new Promise<Extracted>((resolve, reject) => {
+    return new Promise<Extracted | Validation>((resolve, reject) => {
       let done = false;
       const finish = (keep: boolean, settle: () => void) => {
         if (done) return;
@@ -116,15 +121,16 @@ export class ExtractPool {
   }
 }
 
-/** Thread side of the pool: answers extraction requests until the thread is terminated. */
-export function serveExtractWorker(extract = extractDocument) {
+/** Thread side of the pool: answers extraction and validation requests until the thread is terminated. */
+export function serveExtractWorker(extract = extractDocument, validate = validateFile) {
   if (!parentPort) throw new Error('serveExtractWorker runs in a worker thread only');
   const port = parentPort;
   port.on('message', async (m: Request) => {
     let reply: Reply;
     try {
       const body = Buffer.from(m.body.buffer, m.body.byteOffset, m.body.byteLength);
-      reply = { id: m.id, ok: true, result: await extract(body, m.filetype, m.name) };
+      const result = m.op === 'validate' ? await validate(body, m.name, m.declaredMime) : await extract(body, m.filetype, m.name);
+      reply = { id: m.id, ok: true, result };
     } catch (e) {
       reply = { id: m.id, ok: false, error: { name: (e as Error).name ?? 'Error', message: (e as Error).message ?? String(e) } };
     }

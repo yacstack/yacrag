@@ -19,6 +19,7 @@ import {
   encryptSecret,
   log,
   processDocument,
+  validateFile,
   type Connector,
   type PipelineContext,
   type RawDocument,
@@ -31,10 +32,14 @@ import { AdminService, platformS3, type Runtime } from '@yacrag/services';
 /** Limits and the extraction runner for every document (see app.ts). */
 export interface IndexerOptions {
   extract?: PipelineContext['extract'];
+  validate?: PipelineContext['validate'];
   maxDocumentBytes?: number;
 }
 
-export type IndexOutcome = { kind: 'added' | 'updated' | 'skipped'; documentId: string } | { kind: 'failed'; message: string };
+export type IndexOutcome =
+  | { kind: 'added' | 'updated' | 'skipped'; documentId: string }
+  | { kind: 'blocked'; documentId: string; message: string }
+  | { kind: 'failed'; message: string };
 
 /** Builds connectors and pipeline contexts and indexes single documents; shared by sync and ingest jobs. */
 export class Indexer {
@@ -111,6 +116,7 @@ export class Indexer {
         },
       },
       extract: this.opts.extract,
+      validate: this.opts.validate,
       maxDocumentBytes: this.opts.maxDocumentBytes,
     };
   }
@@ -124,7 +130,6 @@ export class Indexer {
   ): Promise<IndexOutcome> {
     try {
       const raw = (await conn.fetchDocument(ref)) as Awaited<ReturnType<Connector['fetchDocument']>> & { sidecar?: string | null };
-      if (Indexer.keepsCopy(def)) await this.saveCopy(def, raw);
       const writer = (conn as { writeSidecar?: (k: string, md: string) => Promise<void> }).writeSidecar;
       const res = await processDocument(raw, {
         ...ctx,
@@ -132,6 +137,11 @@ export class Indexer {
         existingSidecar: raw.sidecar ?? null,
         writeSidecar: writer ? writer.bind(conn) : undefined,
       });
+      // keepCopy: only files that passed the validation are copied; a blocked one loses an older copy.
+      if (Indexer.keepsCopy(def)) {
+        if (res.status === 'blocked') await this.dropCopy(def.id, raw.externalId);
+        else await this.saveCopy(def, raw);
+      }
       const prev = await this.rt.docs.hashOf(def.id, raw.externalId);
       if (!res.attributes.id) res.attributes.id = randomUUID();
       const chunks: StoredChunk[] = res.chunks.map((c) => ({ ...c, position: c.position as ChunkPosition }));
@@ -144,6 +154,10 @@ export class Indexer {
         }),
       );
       if (res.unmappedTags.length) await this.rt.docs.log(def.id, 'info', `Nicht zugeordnete Tags: ${res.unmappedTags.slice(0, 20).join(', ')}`, raw.externalId);
+      if (res.status === 'blocked') {
+        await this.rt.docs.log(def.id, 'warn', res.message ?? 'Blockiert', raw.externalId);
+        return { kind: 'blocked', documentId, message: res.message ?? 'Blockiert' };
+      }
       if (res.status === 'skipped') {
         await this.rt.docs.log(def.id, 'warn', res.message ?? 'übersprungen', raw.externalId);
         return { kind: 'skipped', documentId };
@@ -174,10 +188,15 @@ export class Indexer {
     }
   }
 
-  /** Copy for an unchanged document that has none yet (`keepCopy` switched on after it was indexed). */
+  /**
+   * Copy for an unchanged document that has none yet (`keepCopy` switched on after it was indexed). Validated
+   * again, so a blocked document (which never has a copy) does not get one this way.
+   */
   async copyOnly(def: ConnectorDef, conn: Connector, ref: SourceRef) {
     try {
-      await this.saveCopy(def, await conn.fetchDocument(ref));
+      const raw = await conn.fetchDocument(ref);
+      const v = await (this.opts.validate ?? validateFile)(raw.body, raw.name, raw.mimeType);
+      if (v.verdict === 'clean') await this.saveCopy(def, raw);
     } catch (e) {
       await this.rt.docs.log(def.id, 'warn', `Kopie nicht gespeichert: ${(e as Error).message}`.slice(0, 1000), ref.externalId).catch(() => undefined);
     }

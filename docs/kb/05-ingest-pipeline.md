@@ -17,6 +17,7 @@ Main code:
 | Connector build, pipeline context, one document  | [indexer.ts](../../apps/worker/src/indexer.ts)             |
 | Pipeline (raw document to attributes and chunks) | [pipeline.ts](../../packages/core/src/pipeline.ts)         |
 | File type and language detection                 | [detect.ts](../../packages/core/src/detect.ts)             |
+| File validation (block rules)                    | [validate.ts](../../packages/core/src/validate.ts)         |
 | Extractors                                       | [extract.ts](../../packages/core/src/extract.ts)           |
 | Extraction threads                               | [extract-pool.ts](../../packages/core/src/extract-pool.ts) |
 | Chunking                                         | [chunk.ts](../../packages/core/src/chunk.ts)               |
@@ -106,9 +107,27 @@ Note: The README and FR-ING-05 say documents with an unchanged hash are not embe
 
 `fetchDocument(ref)` returns a `RawDocument`: `externalId`, `uri` (opens the original, A08), `path`, `name`, `body` (bytes), optional `mimeType`, `title`, `version`, `timestamp`, `createdAt`, `author`, `modifiedBy`, `sourceTags`, `metatags`. S3 sources may add `sidecar` (the existing OCR sidecar of an image). Connectors enforce the size limit while reading (see [Limits](#limits)).
 
-### 5. File type and language
+### 5. File validation and language
 
-`detectFiletype` ([detect.ts](../../packages/core/src/detect.ts)) checks magic bytes first (PDF, PNG, JPEG, GIF, WebP, MP3, MP4, ZIP), then the extension (A05). A ZIP is `docx`, `xlsx` or `pptx` only with that extension, otherwise `other`. Text without a known extension becomes `html` (if it starts with `<!doctype html` or `<html`) or `txt` (no NUL byte in the first 1024 bytes). Known types: `pdf docx xlsx pptx md html txt csv png jpg gif webp mp3 mp4 other`.
+Every file passes `validateFile` ([validate.ts](../../packages/core/src/validate.ts)) before anything parses it. **A file with any finding is blocked**: it is stored as a document row with `processing_status = blocked` and the reason as message, without text, chunks, summary or tags; no language model, OCR or embedding sees it. There is no "clean up and import anyway". In the worker the check runs in the extraction threads (`ExtractPool.validate`), like the extraction itself.
+
+The real type comes from the content, never from the name: [`file-type`](https://github.com/sindresorhus/file-type) reads the magic bytes and, for Office files, the content types inside the ZIP (A05). Content that reads as text (no NUL byte, under 1 % other control characters in the first 64 KB) is text, even if it starts with a short magic number like `BM` or `MZ` (a CSV with „BMW" in the first cell). Text becomes `md`, `txt`, `html` or `csv` by extension, then by the declared type, then `html` if it starts with `<!doctype html` or `<html`, else `txt`. Known types: `pdf docx xlsx pptx md html txt csv png jpg gif webp mp3 mp4 other`; `m4a` and `mov` count as `mp4`.
+
+| Finding                                  | Blocked when                                                                                                         |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `type.mismatch`                          | The extension names another type than the content (`.pdf` that is a PNG, `.txt` that is a GIF); text types agree with each other |
+| `type.mismatch_mime`                     | The declared MIME type names another type than the content. Generic types (`application/octet-stream` …) and unknown ones are no claim |
+| `type.svg`                               | `.svg` / `.svgz`, or text that starts like an SVG document                                                           |
+| `type.executable`, `type.archive`        | Executables (`exe`, `elf`, `msi`, `apk`, `jar` …), archives (`zip`, `rar`, `7z`, `gz` …)                             |
+| `type.unsupported`, `type.unknown_binary`| Any other binary type, or binary content without a known signature                                                   |
+| `text.encoding`                          | UTF-16 text (BOM `FF FE` / `FE FF`)                                                                                  |
+| `office.macros`                          | Macro-enabled Office files (`docm`, `xlsm`, `pptm` …), also when renamed to `.docx`                                   |
+| `office.encrypted`, `office.legacy`      | Password-protected OOXML (a CFB container with `EncryptedPackage`), legacy `doc`/`xls`/`ppt`/`msg`                   |
+| `zip.unsafe`                             | A ZIP over the [limits](#limits) or broken; checked before `file-type` opens it                                      |
+| `pdf.encrypted`                          | A `/Encrypt` entry (also written with `#xx` escapes), i.e. any password or permission protection                     |
+| `pdf.trailing_data`, `pdf.malformed`     | More than 32 bytes after the last `%%EOF` (e.g. a ZIP appended to the PDF), or no `%%EOF` at all                     |
+
+The stored `mimeType` (A15) is the type found in the content; the original is served with it (`GET /api/documents/:id/file`). A blocked document has `hasFile: false`, and its file is never served (`404 blocked_file`), even where the platform still holds the upload. With `keepCopy`, only clean files are copied; a file that turns blocked loses its older copy. A blocked file stays blocked until its version changes, because the sync skips unchanged versions.
 
 `detectLanguage` runs `franc` on the first 5000 characters and maps ISO 639-3 to ISO 639-1 (about 40 languages). Under 20 non-blank characters or an unknown code gives `und` (FR-ING-04, A14).
 
@@ -186,7 +205,7 @@ The sidecar body is the document text and is chunked like any other text. The S3
 | A12 | `title`        | Mapped `title`, else source title, else extracted title, else file name; max 500                                                    |
 | A13 | `summary`      | Mapped `summary`/`description`, else LLM summary (2-3 sentences), else the first 300 characters                                     |
 | A14 | `language`     | Mapped `language`/`lang` if two letters, else detected                                                                              |
-| A15 | `mimeType`     | From the source, else from the file type                                                                                            |
+| A15 | `mimeType`     | Found in the content by the file validation, never the type the source declared                                                     |
 | A16 | `modifiedBy`   | From the source                                                                                                                     |
 | A17 | `owner`        | Mapped `owner`                                                                                                                      |
 | A18 | `createdAt`    | From the source                                                                                                                     |
@@ -324,6 +343,7 @@ A connector can also emit `keep` for a document it could not check in this run. 
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------- |
 | Indexed                                           | `documents.processing_status = indexed`                                                   | `added` or `updated`    |
 | No text, no chunks                                | Document stored with `processing_status = skipped`; processing log `warn`                 | not counted (`skipped`) |
+| Blocked by the file validation                    | Document stored with `processing_status = blocked` and the reason; processing log `warn`  | not counted (`blocked`) |
 | Error (fetch, extraction, too large, embedding …) | Processing log `error` with the message (max 1000 characters); no document row is written | `failed`                |
 | Unchanged version                                 | nothing                                                                                   | `checked` only          |
 

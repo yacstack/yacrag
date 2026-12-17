@@ -23,7 +23,7 @@ export interface StoredChunk {
 
 /** Processing data kept next to a document, never shown in REST/MCP payloads (FR-ATT-01a). */
 export interface ProcessingInfo {
-  status: 'indexed' | 'skipped' | 'failed' | 'pending';
+  status: 'indexed' | 'skipped' | 'blocked' | 'failed' | 'pending';
   message?: string | null;
   extractor?: string | null;
   embeddingModel?: string | null;

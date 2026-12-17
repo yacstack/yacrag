@@ -27,6 +27,9 @@ Urlaub wird im Personalportal beantragt. Siehe [[Reisekosten]] und [Portal](http
 Die Führungskraft genehmigt den Antrag innerhalb von drei Tagen.
 `;
 
+/** Start of a real PNG (signature + IHDR header): enough for the type check. */
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
+
 describe('markdown', () => {
   it('parses frontmatter, sections and links', async () => {
     const ex = await markdownExtractor.extract(Buffer.from(md), 'md', 'urlaub.md');
@@ -126,7 +129,7 @@ describe('pipeline', () => {
   it('writes a sidecar for images', async () => {
     let written = '';
     const res = await processDocument(
-      { externalId: 'fotos/a.png', uri: 's3://b/fotos/a.png', name: 'a.png', body: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0]), version: 'etag1' },
+      { externalId: 'fotos/a.png', uri: 's3://b/fotos/a.png', name: 'a.png', body: PNG, version: 'etag1' },
       {
         connector: { id: 's3', type: 's3', workspaceIds: ['00000000-0000-4000-8000-000000000001'] },
         documentTypes: ['Sonstiges'], embedder: new HashEmbedder(8),
