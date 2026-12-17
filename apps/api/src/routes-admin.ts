@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { ConnectorInput, GroupMappingInput, SWITCHABLE_SOURCE_TYPES, InviteInput, KnowledgeBaseInput, RoleGrantInput, ServiceKeyInput, WorkspaceCreateInput, WorkspaceInput, Appearance, DocumentTypeLabels, HybridSearch, isTimeZone, PROMPT_DEFAULTS, type PromptKey } from '@yacrag/shared';
+import { ConnectorInput, SCHEDULE_ONCE, GroupMappingInput, SWITCHABLE_SOURCE_TYPES, InviteInput, KnowledgeBaseInput, RoleGrantInput, ServiceKeyInput, WorkspaceCreateInput, WorkspaceInput, Appearance, DocumentTypeLabels, HybridSearch, isTimeZone, PROMPT_DEFAULTS, type PromptKey } from '@yacrag/shared';
 import type { Runtime } from '@yacrag/services';
 import type { Services } from './app.ts';
 import { body, query, uuid, who, type Env } from './http.ts';
@@ -101,7 +101,13 @@ export function adminRoutes(_rt: Runtime, svc: Services) {
   r.get('/api/admin/users', async (c) => c.json(await a.users(who(c))));
 
   r.get('/api/admin/connectors', async (c) => c.json(await a.connectors(who(c))));
-  r.post('/api/admin/connectors', async (c) => c.json(await a.createConnector(who(c), await body(c, ConnectorInput)), 201));
+  r.post('/api/admin/connectors', async (c) => {
+    const raw = (await c.req.raw.clone().json().catch(() => ({}))) as Record<string, unknown>;
+    const input = await body(c, ConnectorInput);
+    // Website sources fetch once unless the request names a schedule (Zod would fill in the 15-minute default).
+    if (input.type === 'web' && !('scheduleMinutes' in raw)) input.scheduleMinutes = SCHEDULE_ONCE;
+    return c.json(await a.createConnector(who(c), input), 201);
+  });
   r.post('/api/admin/connectors/test', async (c) => c.json(await a.testConnector(who(c), { def: await body(c, ConnectorInput) })));
   r.get('/api/admin/connectors/:id', async (c) => c.json(await a.connectorDetail(who(c), c.req.param('id'))));
   r.get('/api/admin/connectors/:id/runs/:runId', async (c) => c.json(await a.syncRun(who(c), c.req.param('id'), c.req.param('runId'))));

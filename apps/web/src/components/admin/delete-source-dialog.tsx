@@ -5,6 +5,7 @@ import { ConfirmDialog, useToast } from '@/components/ui';
 import { api } from '@/lib/api';
 import { fmtNumber } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
+import { qk } from '@/lib/queries';
 
 const M = defineMessages({
   de: {
@@ -90,6 +91,8 @@ export function DeleteSourceDialog({
         await api(`/api/admin/connectors/${encodeURIComponent(source.id)}${q}`, { method: 'DELETE' });
         toast.ok(mode === 'keep' ? t.deletedKept : t.deleted, source.name);
         await qc.invalidateQueries({ queryKey: ['admin-connectors'] });
+        // Knowledge bases lose the source (sidebar, chat chips).
+        await qc.invalidateQueries({ queryKey: qk.kbs });
         await onDeleted?.();
       }}
     />

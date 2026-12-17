@@ -9,7 +9,7 @@ import { DeleteSourceDialog } from '@/components/admin/delete-source-dialog';
 import { Empty, ErrorBox, Loading, PageHead, SyncStatusBadge } from '@/components/ui';
 import { accessOf } from '@/lib/access';
 import { ExperimentalBadge } from '@/components/admin/experimental-badge';
-import { sourceAddress, typeLabel, useAdminWorkspaces, useConnectors } from '@/lib/admin-connectors';
+import { shownSyncStatus, sourceAddress, typeLabel, useAdminWorkspaces, useConnectors } from '@/lib/admin-connectors';
 import { fmtDuration, fmtNumber, fmtRelative } from '@/lib/format';
 import { defineMessages, msg, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
@@ -212,7 +212,7 @@ function SourcesPage() {
                     : '–'}
                 </td>
                 <td>
-                  <SyncStatusBadge status={c.paused ? 'paused' : c.sync.status} message={c.sync.message} />
+                  <SyncStatusBadge status={shownSyncStatus(c)} message={c.sync.message} />
                   {c.sync.failed ? <div className="small muted">{t.errors(c.sync.failed)}</div> : null}
                 </td>
                 <td>

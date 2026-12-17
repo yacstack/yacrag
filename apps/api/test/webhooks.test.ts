@@ -45,7 +45,7 @@ const webSource = (name: string, paused = false) =>
       name,
       type: 'web',
       workspaceIds: [ws],
-      config: { startUrl: `${site}/`, mode: 'sitemap', delayMs: 0 },
+      config: { startUrl: `${site}/sitemap.xml`, mode: 'sitemap', delayMs: 0 },
       confirmReadableByAll: true,
       scheduleMinutes: 1440,
       paused,

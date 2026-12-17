@@ -1,16 +1,26 @@
 import { CHUNK_STRATEGIES, type ChunkingConfig, type ChunkStrategy } from '@yacrag/shared';
 import type { AdminWorkspace } from '@/lib/types';
 import { AppSelect } from '@/components/app-select';
-import { visibleFields, type CreatableType, type FieldDef, type FieldValues } from '@/lib/admin-connectors';
+import {
+  invalidFields,
+  visibleFields,
+  type CreatableType,
+  type FieldDef,
+  type FieldValues,
+} from '@/lib/admin-connectors';
+import { accessOf } from '@/lib/access';
 import { defineMessages, useT } from '@/lib/i18n';
+import { useMe } from '@/lib/queries';
 import { ChunkingOverview, StrategyExplanation, useChunkingTexts } from './chunking-info';
 import { Checkbox } from '@/components/shadcn/checkbox';
+import { RadioGroup, RadioGroupItem } from '@/components/shadcn/radio-group';
 
 const M = defineMessages({
   de: {
     nothingToSet: 'Für diesen Typ gibt es hier nichts einzustellen.',
     secret: ' · geheim, wird verschlüsselt gespeichert',
     keepUnchanged: 'unverändert lassen',
+    active: 'aktiv',
     workspace: 'Workspace',
     noWorkspaces: 'Keine Workspaces, die Sie verwalten.',
     readableBefore: 'Alle ',
@@ -33,6 +43,7 @@ const M = defineMessages({
     nothingToSet: 'There is nothing to set here for this type.',
     secret: ' · secret, stored encrypted',
     keepUnchanged: 'leave unchanged',
+    active: 'active',
     workspace: 'Workspace',
     noWorkspaces: 'No workspaces that you manage.',
     readableBefore: 'All ',
@@ -61,6 +72,7 @@ export function ConnectorFields({
   step,
   secretsOptional,
   hide,
+  initial,
 }: {
   type: CreatableType;
   values: FieldValues;
@@ -70,8 +82,11 @@ export function ConnectorFields({
   secretsOptional?: boolean;
   /** Fields this person may not set (platform S3 keys for workspace admins). */
   hide?: readonly string[];
+  /** Stored values (edit view): a stored number above the limit for non-super admins is not flagged. */
+  initial?: FieldValues;
 }) {
   const t = useT(M);
+  const superadmin = accessOf(useMe()).superadmin;
   const fields = visibleFields(type, values, step).filter((f) => !hide?.includes(f.key));
   if (!fields.length) return <div className="small muted">{t.nothingToSet}</div>;
   const set = (key: string, v: string | boolean) => onChange({ ...values, [key]: v });
@@ -79,6 +94,42 @@ export function ConnectorFields({
     <>
       {fields.map((f) => {
         const id = `f-${f.key}`;
+        // This field's problem, without the label the list of open points puts in front.
+        const problem = invalidFields(type, values, { superadmin, initial })
+          .find((x) => x.startsWith(`${f.label}: `))
+          ?.slice(f.label.length + 2);
+        const hint = superadmin && f.hintSuper ? f.hintSuper : f.hint;
+        if (f.kind === 'choice')
+          return (
+            <div className="field" key={f.key}>
+              <div className="label">{f.label}</div>
+              <RadioGroup
+                className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                value={String(values[f.key] ?? '')}
+                onValueChange={(v) => set(f.key, v)}
+                aria-label={f.label}
+              >
+                {f.options?.map((o) => {
+                  const on = values[f.key] === o.value;
+                  return (
+                    <label key={o.value} className={`opt ${on ? 'on' : ''}`} style={{ marginBottom: 0 }}>
+                      <span className="row" style={{ gap: 8 }}>
+                        <RadioGroupItem value={o.value} />
+                        <b>{o.label}</b>
+                        {on ? <span className="st info">{t.active}</span> : null}
+                      </span>
+                      {o.hint ? (
+                        <div className="small muted" style={{ marginTop: 4 }}>
+                          {o.hint}
+                        </div>
+                      ) : null}
+                    </label>
+                  );
+                })}
+              </RadioGroup>
+              {hint ? <div className="small muted">{hint}</div> : null}
+            </div>
+          );
         const label = (
           <>
             {f.label}
@@ -124,15 +175,23 @@ export function ConnectorFields({
                 id={id}
                 className="input"
                 type={f.kind === 'password' ? 'password' : f.kind === 'number' ? 'number' : 'text'}
+                min={f.min}
+                max={f.max ?? (superadmin ? undefined : f.softMax)}
+                aria-invalid={problem ? true : undefined}
                 autoComplete={f.secret ? 'new-password' : 'off'}
                 placeholder={secretsOptional && f.secret ? t.keepUnchanged : f.placeholder}
                 value={String(values[f.key] ?? '')}
                 onChange={(e) => set(f.key, e.target.value)}
               />
             )}
-            {f.hint ? (
+            {problem ? (
+              <div className="small" style={{ marginTop: 3, color: 'var(--err)' }}>
+                {problem}
+              </div>
+            ) : null}
+            {hint ? (
               <div className="small muted" style={{ marginTop: 3 }}>
-                {f.hint}
+                {hint}
               </div>
             ) : null}
           </div>

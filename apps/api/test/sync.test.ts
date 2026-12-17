@@ -45,7 +45,7 @@ async function webSource(name: string, extra: Record<string, unknown> = {}) {
       name,
       type: 'web',
       workspaceIds: [ws],
-      config: { startUrl: `${site}/`, mode: 'sitemap', delayMs: 0 },
+      config: { startUrl: `${site}/sitemap-index.xml`, mode: 'sitemap', delayMs: 0 },
       confirmReadableByAll: true,
       scheduleMinutes: 1440,
       ...extra,
@@ -56,7 +56,7 @@ async function webSource(name: string, extra: Record<string, unknown> = {}) {
 describe('web source in sitemap mode', () => {
   let id: string;
 
-  it('finds the sitemap through robots.txt and indexes every page', async () => {
+  it('follows the sitemap index and indexes every page', async () => {
     id = (await webSource('Beispiel')).id;
     await h.jobs.sync({ connectorId: id, trigger: 'manual', full: true });
     const detail = await h.json('GET', `/api/admin/connectors/${id}`);
@@ -99,20 +99,19 @@ describe('web source in sitemap mode', () => {
     pages.set('/blog', '<html><head><title>Blog</title></head><body><main>Neuigkeiten</main></body></html>');
   });
 
-  it('names every address it tried when a site has no sitemap at all; deletes nothing', async () => {
+  it('reports a missing sitemap.xml with its address; deletes nothing', async () => {
     const bare = createServer((_req, res) => res.writeHead(404).end());
     await new Promise<void>((r) => bare.listen(0, '127.0.0.1', r));
     const a = bare.address();
     const url = `http://127.0.0.1:${typeof a === 'object' && a ? a.port : 0}`;
     try {
       const src = await h.json('POST', '/api/admin/connectors', {
-        body: { name: 'Ohne', type: 'web', workspaceIds: [ws], config: { startUrl: `${url}/`, mode: 'sitemap', delayMs: 0 }, confirmReadableByAll: true, scheduleMinutes: 1440 },
+        body: { name: 'Ohne', type: 'web', workspaceIds: [ws], config: { startUrl: `${url}/sitemap.xml`, mode: 'sitemap', delayMs: 0 }, confirmReadableByAll: true, scheduleMinutes: 1440 },
       });
       await h.jobs.sync({ connectorId: src.id, trigger: 'manual', full: true }).catch(() => undefined);
       const r = await h.json('GET', `/api/admin/connectors/${src.id}/runs/latest`);
       expect(r.run.status).toBe('unreachable');
-      expect(r.run.message).toContain('Keine Sitemap gefunden');
-      for (const name of ['sitemap.xml', 'sitemap-index.xml', 'sitemap_index.xml']) expect(r.run.message).toContain(name);
+      expect(r.run.message).toContain(`${url}/sitemap.xml`);
     } finally {
       await new Promise<void>((r) => bare.close(() => r()));
     }

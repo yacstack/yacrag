@@ -283,7 +283,14 @@ export const ConnectorInput = z.object({
   workspaceIds: z.array(z.uuid()).min(1),
   /** FR-ADM-03: the admin confirms that every member of these workspaces may read the content. */
   confirmReadableByAll: z.literal(true),
-  scheduleMinutes: z.number().int().min(5).max(10080).default(15),
+  /** Minutes between runs; 0 = once (only when created and by hand), else 5 to 10080. */
+  scheduleMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(10080)
+    .refine((m) => m === 0 || m >= 5, 'Intervall 0 (einmalig) oder mindestens 5 Minuten')
+    .default(15),
   /**
    * Cron expression (5 fields, instance time zone `scheduleTimezone`); when set it replaces `scheduleMinutes`.
    * null = the interval applies.

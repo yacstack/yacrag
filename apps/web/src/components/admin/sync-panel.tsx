@@ -6,7 +6,7 @@ import { ConnectorActions } from '@/components/admin/connector-actions';
 import { SyncRunDetailsButton } from '@/components/admin/sync-run-details';
 import { Empty, ErrorBox, Loading, SyncStatusBadge } from '@/components/ui';
 import { api } from '@/lib/api';
-import { typeLabel, useConnectors } from '@/lib/admin-connectors';
+import { shownSyncStatus, typeLabel, useConnectors } from '@/lib/admin-connectors';
 import { fmtDateTime, fmtDuration, fmtElapsed, fmtNumber } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
 import type { ConnectorDetail, ConnectorWithSync } from '@/lib/types';
@@ -223,7 +223,7 @@ export function SyncPanel() {
                 <td>{c.sync.deleted}</td>
                 <td style={{ color: c.sync.failed ? 'var(--err)' : undefined }}>{c.sync.failed}</td>
                 <td>
-                  <SyncStatusBadge status={c.paused ? 'paused' : c.sync.status} message={c.sync.message} />
+                  <SyncStatusBadge status={shownSyncStatus(c)} message={c.sync.message} />
                   {c.sync.status === 'running' ? <SyncProgress sync={c.sync} /> : null}
                   {c.sync.status === 'unreachable' ? <div className="small muted">{t.nothingDeleted}</div> : null}
                   {c.sync.skippedRuns ? <div className="small muted">{t.skipped(c.sync.skippedRuns)}</div> : null}

@@ -157,6 +157,12 @@ export const ERROR_MESSAGES_EN: ReadonlyArray<readonly [de: string, en: string]>
   ],
   ['Ungültige Konfiguration: {0}', 'Invalid configuration: {0}'],
   [
+    'Höchstens {0} Dokumente je Website-Quelle; mehr legt nur ein Super-Admin fest',
+    'At most {0} documents per website source; only a super admin sets more',
+  ],
+  ['Website-Quelle: {0}', 'Website source: {0}'],
+  ['Website-Quellen laufen einmalig oder höchstens stündlich', 'Website sources run once or at most hourly'],
+  [
     'Plattform-Zugangsdaten können nur Mandanten-Admins verwenden',
     'Only tenant admins can use the platform credentials',
   ],

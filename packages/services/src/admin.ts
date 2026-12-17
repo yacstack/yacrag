@@ -32,6 +32,13 @@ import {
   type Prompts,
   isExperimentalSourceType,
   parseConnectorConfig,
+  WEB_DEFAULT_DEPTH,
+  WEB_DEFAULT_MAX_PAGES,
+  WEB_MAX_PAGES,
+  WEB_UNSET_MAX_PAGES,
+  SCHEDULE_ONCE,
+  WEB_MIN_SCHEDULE_MINUTES,
+  cronProblem,
   type Connector,
   type ConnectorInput,
   type DocumentTypeLabels,
@@ -92,6 +99,37 @@ export const platformS3 = (c: Runtime['c']): PlatformS3 => ({
 });
 
 /** Sources whose changes can be pushed (Graph change notifications). */
+/**
+ * Website sources: a new one gets the default depth (crawl) and number of documents. More than WEB_MAX_PAGES
+ * documents only for super admins; a higher number one of them stored may stay when someone else edits the source.
+ */
+function webLimits(
+  p: Principal,
+  config: Record<string, unknown>,
+  cur?: Record<string, unknown>,
+): Record<string, unknown> {
+  const next = cur
+    ? config
+    : {
+        ...config,
+        ...(config.mode !== 'sitemap' && config.depth === undefined ? { depth: WEB_DEFAULT_DEPTH } : {}),
+        maxPages: config.maxPages ?? WEB_DEFAULT_MAX_PAGES,
+      };
+  const pages = (c: Record<string, unknown>) => (typeof c.maxPages === 'number' ? c.maxPages : WEB_UNSET_MAX_PAGES);
+  if (!isSuperAdmin(p) && pages(next) > WEB_MAX_PAGES && (!cur || pages(next) > pages(cur)))
+    throw badRequest(`Höchstens ${WEB_MAX_PAGES} Dokumente je Website-Quelle; mehr legt nur ein Super-Admin fest`);
+  return next;
+}
+
+/** Website sources fetch once or at most hourly, by interval or cron. */
+function webSchedule(minutes: number, cron: string | null | undefined) {
+  if (cron) {
+    const problem = cronProblem(cron, undefined, WEB_MIN_SCHEDULE_MINUTES);
+    if (problem) throw badRequest(`Website-Quelle: ${problem}`);
+  } else if (minutes !== SCHEDULE_ONCE && minutes < WEB_MIN_SCHEDULE_MINUTES)
+    throw badRequest('Website-Quellen laufen einmalig oder höchstens stündlich');
+}
+
 const wantsPush = (c: { type: string; config: unknown }) =>
   c.type === 'sharepoint' && Boolean((c.config as { push?: boolean }).push);
 
@@ -598,6 +636,10 @@ export class AdminService {
     this.canConfigure(p, input.type, input.workspaceIds);
     await this.assertTypeEnabled(input.type);
     input = { ...input, config: this.validConfig(input.type, input.config) };
+    if (input.type === 'web') {
+      input = { ...input, config: webLimits(p, input.config) };
+      webSchedule(input.scheduleMinutes, input.scheduleCron);
+    }
     if (input.keepCopy) keepCopyAllowed(input.type);
     await this.checkWorkspaces(input.workspaceIds);
     const publicOnly = !isTenantAdmin(p);
@@ -621,10 +663,17 @@ export class AdminService {
       await this.checkWorkspaces(patch.workspaceIds);
     }
     if (patch.keepCopy) keepCopyAllowed(cur.type);
+    // A schedule set before the limit (e.g. every 15 minutes) may stay; a change has to keep to it.
+    if (cur.type === 'web') {
+      const minutes = patch.scheduleMinutes ?? cur.scheduleMinutes;
+      const cron = patch.scheduleCron !== undefined ? patch.scheduleCron : cur.scheduleCron;
+      if (minutes !== cur.scheduleMinutes || (cron ?? null) !== (cur.scheduleCron ?? null)) webSchedule(minutes, cron);
+    }
     const { secrets, confirmReadableByAll: _c, type: _t, ...rest } = patch;
     // An unchanged config (the form always sends it) needs no extra right.
     if (rest.config !== undefined) {
       rest.config = this.validConfig(cur.type, rest.config);
+      if (cur.type === 'web') rest.config = webLimits(p, rest.config, cur.config);
       if (stable(rest.config) === stable(cur.config)) delete rest.config;
     }
     const reconfigured = rest.config !== undefined || Boolean(secrets && Object.keys(secrets).length);

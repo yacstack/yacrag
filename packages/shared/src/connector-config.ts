@@ -130,16 +130,40 @@ export const WebdavConfigSchema = z.object({
   uriBase: httpUrl.optional(),
 });
 
-export const WebConfigSchema = z.object({
-  startUrl: httpUrl,
-  mode: z.enum(['sitemap', 'crawl']).optional(),
-  depth: z.number().int().min(0).max(20).optional(),
-  maxPages: z.number().int().min(1).max(100_000).optional(),
-  include: patterns.optional(),
-  exclude: patterns.optional(),
-  followOnly: patterns.optional(),
-  delayMs: z.number().int().min(0).max(60_000).optional(),
-});
+/** Website sources: link hops of a crawl (default and upper bound). */
+export const WEB_DEFAULT_DEPTH = 1;
+export const WEB_MAX_DEPTH = 3;
+/** Website sources: documents per run. New sources get the default; only super admins set more than the maximum. */
+export const WEB_DEFAULT_MAX_PAGES = 10;
+export const WEB_MAX_PAGES = 250;
+/** What the connector reads when a stored config has no `maxPages` (sources from before the defaults above). */
+export const WEB_UNSET_MAX_PAGES = 500;
+
+/** The address names an XML file (`…/sitemap.xml`, `…/sitemap_index.xml?lang=de`). */
+export const isSitemapUrl = (s: string): boolean => {
+  try {
+    return /\.xml$/i.test(new URL(s).pathname);
+  } catch {
+    return false;
+  }
+};
+
+export const WebConfigSchema = z
+  .object({
+    startUrl: httpUrl,
+    mode: z.enum(['sitemap', 'crawl']).optional(),
+    depth: z.number().int().min(0).max(WEB_MAX_DEPTH).optional(),
+    /** Above WEB_MAX_PAGES only for super admins; the service checks that, it knows the caller. */
+    maxPages: z.number().int().min(1).max(100_000).optional(),
+    include: patterns.optional(),
+    exclude: patterns.optional(),
+    followOnly: patterns.optional(),
+    delayMs: z.number().int().min(0).max(60_000).optional(),
+  })
+  .refine((c) => c.mode !== 'sitemap' || isSitemapUrl(c.startUrl), {
+    path: ['startUrl'],
+    message: 'Sitemap: Adresse einer sitemap.xml-Datei angeben',
+  });
 
 /**
  * The Graph form of a SharePoint site (`host:/sites/Name`) from what admins paste: the address of the site or of

@@ -41,7 +41,7 @@ describe('workspace admins and external sources', () => {
   let id: string;
 
   it('connect a public web site; the source is marked public only', async () => {
-    const c = await h.json('POST', '/api/admin/connectors', { as: wsAdmin, body: source('web', { startUrl: 'https://1.1.1.1/', mode: 'sitemap' }) });
+    const c = await h.json('POST', '/api/admin/connectors', { as: wsAdmin, body: source('web', { startUrl: 'https://1.1.1.1/sitemap.xml', mode: 'sitemap' }) });
     expect(c).toMatchObject({ type: 'web', publicOnly: true });
     id = c.id;
   });
@@ -65,7 +65,7 @@ describe('workspace admins and external sources', () => {
   });
 
   it('cannot point their source into the internal network later', async () => {
-    const res = await h.call('PATCH', `/api/admin/connectors/${id}`, { as: wsAdmin, body: { config: { startUrl: `${site}/`, mode: 'sitemap' } } });
+    const res = await h.call('PATCH', `/api/admin/connectors/${id}`, { as: wsAdmin, body: { config: { startUrl: `${site}/sitemap.xml`, mode: 'sitemap' } } });
     expect(res.status).toBe(400);
   });
 
@@ -186,5 +186,48 @@ describe('credentials stay with their target', () => {
     expect(await stored()).toEqual({ tokenId: 'org-id', tokenSecret: 'own-secret' });
     await h.json('PATCH', `/api/admin/connectors/${id}`, { body: { config: { baseUrl: 'https://8.8.8.8' } } });
     expect(await stored()).toEqual({ tokenId: 'org-id', tokenSecret: 'own-secret' });
+  });
+});
+
+describe('website sources: limits for depth, documents and schedule', () => {
+  const web = (config: Record<string, unknown>, extra: Record<string, unknown> = {}) => {
+    const { scheduleMinutes: _s, ...body } = source('web', { startUrl: 'https://1.1.1.1/', ...config });
+    return { ...body, ...extra };
+  };
+
+  it('a new source crawls with depth 1 and at most 10 documents, and fetches once', async () => {
+    const c = await h.json('POST', '/api/admin/connectors', { as: wsAdmin, body: web({ mode: 'crawl' }) });
+    expect(c.config).toMatchObject({ mode: 'crawl', depth: 1, maxPages: 10 });
+    expect(c.scheduleMinutes).toBe(0);
+  });
+
+  it('refuses a depth above 3 and a sitemap address that is no .xml file', async () => {
+    expect((await h.call('POST', '/api/admin/connectors', { as: wsAdmin, body: web({ depth: 4 }) })).status).toBe(400);
+    const res = await h.call('POST', '/api/admin/connectors', { as: wsAdmin, body: web({ mode: 'sitemap' }) });
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain('sitemap.xml');
+  });
+
+  it('more than 250 documents only for super admins; a higher stored number may stay', async () => {
+    const res = await h.call('POST', '/api/admin/connectors', { as: wsAdmin, body: web({ maxPages: 251 }) });
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain('Super-Admin');
+    // The local admin is a super admin.
+    const big = await h.json('POST', '/api/admin/connectors', { body: web({ maxPages: 1000 }, { workspaceIds: [ws] }) });
+    expect(big.config.maxPages).toBe(1000);
+    const keep = await h.call('PATCH', `/api/admin/connectors/${big.id}`, {
+      as: wsAdmin,
+      body: { config: { ...big.config, include: ['/de/**'] } },
+    });
+    expect(keep.status).toBe(200);
+    const more = await h.call('PATCH', `/api/admin/connectors/${big.id}`, { as: wsAdmin, body: { config: { ...big.config, maxPages: 2000 } } });
+    expect(more.status).toBe(400);
+  });
+
+  it('runs once or at most hourly', async () => {
+    expect((await h.call('POST', '/api/admin/connectors', { as: wsAdmin, body: web({}, { scheduleMinutes: 15 }) })).status).toBe(400);
+    expect((await h.call('POST', '/api/admin/connectors', { as: wsAdmin, body: web({}, { scheduleCron: '*/30 * * * *' }) })).status).toBe(400);
+    const hourly = await h.json('POST', '/api/admin/connectors', { as: wsAdmin, body: web({}, { scheduleMinutes: 60 }) });
+    expect(hourly.scheduleMinutes).toBe(60);
   });
 });

@@ -1,5 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
-import { KEEP_COPY_TYPES, isExperimentalSourceType, type ChunkingConfig, type ConnectorInput } from '@yacrag/shared';
+import {
+  KEEP_COPY_TYPES,
+  WEB_DEFAULT_DEPTH,
+  WEB_DEFAULT_MAX_PAGES,
+  WEB_MAX_DEPTH,
+  WEB_MAX_PAGES,
+  isExperimentalSourceType,
+  isSitemapUrl,
+  type ChunkingConfig,
+  type ConnectorInput,
+} from '@yacrag/shared';
 import { strategyLabel } from '../components/admin/chunking-info';
 import { api } from './api';
 import { defineMessages, msg } from './i18n';
@@ -118,12 +128,25 @@ const M = defineMessages({
     webdavPathHint: 'Nur diesen Ordner unterhalb der WebDAV-Adresse lesen, z. B. „Abteilungen/Lehre“. Leer = alles, was das Konto unter der Adresse sieht.',
     webdavUriBaseHint:
       'Nur für andere Server als Nextcloud und ownCloud (die öffnen die Datei in ihrer eigenen Ansicht): Adresse, unter der die Dateien im Browser zu öffnen sind; der Pfad wird angehängt. Ohne Angabe verlinken Suche und Chat die WebDAV-Adresse.',
-    startUrl: 'Startadresse oder Sitemap-URL',
+    startUrl: 'Startadresse',
+    startUrlHint: 'Die erste Seite, von der aus der Crawler Links folgt, z. B. die Startseite der Website.',
+    sitemapUrl: 'Adresse der sitemap.xml',
+    sitemapUrlHint: 'Die Datei, in der die Website ihre Seiten aufzählt, z. B. https://www.example.de/sitemap.xml.',
+    sitemapUrlInvalid: 'Bei „Sitemap“ muss die Adresse auf eine .xml-Datei zeigen, z. B. …/sitemap.xml.',
     mode: 'Modus',
     modeSitemap: 'Sitemap',
+    modeSitemapHint: 'Liest die Seiten, die eine sitemap.xml-Datei aufzählt.',
     modeCrawl: 'Crawlen',
-    depth: 'Tiefe (nur Crawlen)',
-    maxPages: 'Höchstens Seiten',
+    modeCrawlHint: 'Folgt den Links ab der Startadresse bis zur gewählten Tiefe.',
+    depth: 'Tiefe',
+    depthHint: `Standard ${WEB_DEFAULT_DEPTH}, höchstens ${WEB_MAX_DEPTH}. 0 = nur die Startseite, 1 = dazu die dort verlinkten Seiten.`,
+    maxPages: 'Höchstens Dokumente',
+    maxPagesHint: `Standard ${WEB_DEFAULT_MAX_PAGES}, höchstens ${WEB_MAX_PAGES}. Mehr legt nur ein Super-Admin fest.`,
+    maxPagesHintSuper: `Standard ${WEB_DEFAULT_MAX_PAGES}. Über ${WEB_MAX_PAGES} dürfen nur Super-Admins gehen, Sie sind einer.`,
+    numberMin: 'zu klein',
+    numberMax: 'zu groß',
+    numberInvalid: 'keine ganze Zahl',
+    tooManyPages: `höchstens ${WEB_MAX_PAGES} (mehr nur für Super-Admins)`,
     delayMs: 'Pause zwischen Abrufen (ms)',
     followOnly: 'Nur Links folgen, nicht indexieren (Pfade, eine Zeile je Muster; z. B. Übersichtsseiten)',
     tenantId: 'Tenant-ID',
@@ -139,6 +162,7 @@ const M = defineMessages({
     tokens: 'Tokens',
     chars: 'Zeichen',
     overlap: (n: number) => `${n} Überlappung`,
+    once: 'einmalig',
     daily: 'täglich',
     everyDays: (n: number) => `alle ${n} Tage`,
     hourly: 'stündlich',
@@ -257,12 +281,25 @@ const M = defineMessages({
     webdavPathHint: 'Read only this folder below the WebDAV address, e.g. “Departments/Teaching”. Empty = everything the account sees below the address.',
     webdavUriBaseHint:
       'Only for servers other than Nextcloud and ownCloud (those open the file in their own view): the address where the files open in the browser; the path is appended. Without it, search and chat link the WebDAV address.',
-    startUrl: 'Start address or sitemap URL',
+    startUrl: 'Start address',
+    startUrlHint: 'The first page the crawler follows links from, e.g. the home page of the website.',
+    sitemapUrl: 'Address of the sitemap.xml',
+    sitemapUrlHint: 'The file in which the website lists its pages, e.g. https://www.example.com/sitemap.xml.',
+    sitemapUrlInvalid: 'With “Sitemap” the address must point to an .xml file, e.g. …/sitemap.xml.',
     mode: 'Mode',
     modeSitemap: 'Sitemap',
+    modeSitemapHint: 'Reads the pages a sitemap.xml file lists.',
     modeCrawl: 'Crawl',
-    depth: 'Depth (crawl only)',
-    maxPages: 'Maximum pages',
+    modeCrawlHint: 'Follows the links from the start address down to the chosen depth.',
+    depth: 'Depth',
+    depthHint: `Default ${WEB_DEFAULT_DEPTH}, at most ${WEB_MAX_DEPTH}. 0 = only the start page, 1 = plus the pages it links to.`,
+    maxPages: 'Maximum documents',
+    maxPagesHint: `Default ${WEB_DEFAULT_MAX_PAGES}, at most ${WEB_MAX_PAGES}. Only a super admin sets more.`,
+    maxPagesHintSuper: `Default ${WEB_DEFAULT_MAX_PAGES}. Only super admins may go above ${WEB_MAX_PAGES}; you are one.`,
+    numberMin: 'too small',
+    numberMax: 'too large',
+    numberInvalid: 'not a whole number',
+    tooManyPages: `at most ${WEB_MAX_PAGES} (more only for super admins)`,
     delayMs: 'Pause between requests (ms)',
     followOnly: 'Only follow links, do not index (paths, one pattern per line; e.g. overview pages)',
     tenantId: 'Tenant ID',
@@ -278,6 +315,7 @@ const M = defineMessages({
     tokens: 'tokens',
     chars: 'characters',
     overlap: (n: number) => `${n} overlap`,
+    once: 'once',
     daily: 'daily',
     everyDays: (n: number) => `every ${n} days`,
     hourly: 'hourly',
@@ -325,7 +363,8 @@ export const CONNECTOR_TYPES: { type: CreatableType; label: string; auth: string
 export const typeLabel = (t: string) =>
   CONNECTOR_TYPES.find((c) => c.type === t)?.label ?? (t === 'wiki' || t === 'api' || t === 'upload' ? tx(t) : t);
 
-export type FieldKind = 'text' | 'list' | 'bool' | 'number' | 'select' | 'password';
+/** `choice`: the options side by side as cards, the active one marked. */
+export type FieldKind = 'text' | 'list' | 'bool' | 'number' | 'select' | 'choice' | 'password';
 
 export interface FieldDef {
   key: string;
@@ -335,9 +374,17 @@ export interface FieldDef {
   step: 'connection' | 'scope';
   secret?: boolean;
   required?: boolean;
-  options?: { value: string; label: string }[];
+  options?: { value: string; label: string; hint?: string }[];
   placeholder?: string;
   hint?: string;
+  /** Hint for super admins instead of `hint`. */
+  hintSuper?: string;
+  /** Numbers: bounds. `softMax` may be exceeded by super admins only. */
+  min?: number;
+  max?: number;
+  softMax?: number;
+  /** Further check of a filled-in value; returns the problem as text. */
+  check?: (value: string, values: FieldValues) => string | null;
   /** Only shown when another field has this value. */
   when?: { key: string; value: string };
   /** Hidden when another field has this value. */
@@ -739,6 +786,34 @@ export const CONNECTOR_FIELDS: Record<CreatableType, FieldDef[]> = {
   ],
   web: [
     {
+      key: 'mode',
+      get label() {
+        return tx('mode');
+      },
+      kind: 'choice',
+      step: 'connection',
+      options: [
+        {
+          value: 'crawl',
+          get label() {
+            return tx('modeCrawl');
+          },
+          get hint() {
+            return tx('modeCrawlHint');
+          },
+        },
+        {
+          value: 'sitemap',
+          get label() {
+            return tx('modeSitemap');
+          },
+          get hint() {
+            return tx('modeSitemapHint');
+          },
+        },
+      ],
+    },
+    {
       key: 'startUrl',
       get label() {
         return tx('startUrl');
@@ -746,29 +821,26 @@ export const CONNECTOR_FIELDS: Record<CreatableType, FieldDef[]> = {
       kind: 'text',
       step: 'connection',
       required: true,
-      placeholder: 'https://www.example.de/sitemap.xml',
+      placeholder: 'https://www.example.de/',
+      get hint() {
+        return tx('startUrlHint');
+      },
+      unless: { key: 'mode', value: 'sitemap' },
     },
     {
-      key: 'mode',
+      key: 'startUrl',
       get label() {
-        return tx('mode');
+        return tx('sitemapUrl');
       },
-      kind: 'select',
+      kind: 'text',
       step: 'connection',
-      options: [
-        {
-          value: 'sitemap',
-          get label() {
-            return tx('modeSitemap');
-          },
-        },
-        {
-          value: 'crawl',
-          get label() {
-            return tx('modeCrawl');
-          },
-        },
-      ],
+      required: true,
+      placeholder: 'https://www.example.de/sitemap.xml',
+      get hint() {
+        return tx('sitemapUrlHint');
+      },
+      when: { key: 'mode', value: 'sitemap' },
+      check: (v) => (isSitemapUrl(v.trim()) ? null : tx('sitemapUrlInvalid')),
     },
     {
       key: 'depth',
@@ -777,7 +849,13 @@ export const CONNECTOR_FIELDS: Record<CreatableType, FieldDef[]> = {
       },
       kind: 'number',
       step: 'scope',
-      when: { key: 'mode', value: 'crawl' },
+      min: 0,
+      max: WEB_MAX_DEPTH,
+      placeholder: String(WEB_DEFAULT_DEPTH),
+      get hint() {
+        return tx('depthHint');
+      },
+      unless: { key: 'mode', value: 'sitemap' },
     },
     {
       key: 'maxPages',
@@ -786,6 +864,15 @@ export const CONNECTOR_FIELDS: Record<CreatableType, FieldDef[]> = {
       },
       kind: 'number',
       step: 'scope',
+      min: 1,
+      softMax: WEB_MAX_PAGES,
+      placeholder: String(WEB_DEFAULT_MAX_PAGES),
+      get hint() {
+        return tx('maxPagesHint');
+      },
+      get hintSuper() {
+        return tx('maxPagesHintSuper');
+      },
     },
     {
       key: 'delayMs',
@@ -794,6 +881,8 @@ export const CONNECTOR_FIELDS: Record<CreatableType, FieldDef[]> = {
       },
       kind: 'number',
       step: 'scope',
+      min: 0,
+      max: 60_000,
     },
     include,
     exclude,
@@ -804,7 +893,7 @@ export const CONNECTOR_FIELDS: Record<CreatableType, FieldDef[]> = {
       },
       kind: 'list',
       step: 'scope',
-      when: { key: 'mode', value: 'crawl' },
+      unless: { key: 'mode', value: 'sitemap' },
     },
   ],
   sharepoint: [
@@ -904,8 +993,9 @@ export const CONNECTOR_FIELDS: Record<CreatableType, FieldDef[]> = {
 
 export type FieldValues = Record<string, string | boolean>;
 
+/** Values a new source starts with. Website: crawl, depth 1, 10 documents. */
 export function defaultValues(type: CreatableType): FieldValues {
-  if (type === 'web') return { mode: 'sitemap' };
+  if (type === 'web') return { mode: 'crawl', depth: String(WEB_DEFAULT_DEPTH), maxPages: String(WEB_DEFAULT_MAX_PAGES) };
   if (type === 'sharepoint') return { auth: 'application' };
   if (type === 'moodle') return { files: true, pages: true, forums: true };
   return {};
@@ -996,9 +1086,40 @@ export function missingFields(
     .map((f) => f.label);
 }
 
-/** Turns a stored config back into form values (for display or editing). */
+/**
+ * Problems with filled-in values (number bounds, `check`), as „label: problem“. `initial`: the stored values; a stored
+ * number above `softMax` (set by a super admin) may stay.
+ */
+export function invalidFields(
+  type: CreatableType,
+  values: FieldValues,
+  opts: { step?: FieldDef['step']; superadmin?: boolean; initial?: FieldValues } = {},
+): string[] {
+  const out: string[] = [];
+  for (const f of visibleFields(type, values, opts.step)) {
+    const v = values[f.key];
+    if (typeof v !== 'string' || v.trim() === '') continue;
+    let problem: string | null = null;
+    if (f.kind === 'number') {
+      const n = Number(v);
+      if (!Number.isInteger(n)) problem = tx('numberInvalid');
+      else if (f.min !== undefined && n < f.min) problem = tx('numberMin');
+      else if (f.max !== undefined && n > f.max) problem = tx('numberMax');
+      else if (f.softMax !== undefined && n > f.softMax && !opts.superadmin && v !== opts.initial?.[f.key])
+        problem = tx('tooManyPages');
+    }
+    problem ??= f.check?.(v, values) ?? null;
+    if (problem) out.push(`${f.label}: ${problem}`);
+  }
+  return out;
+}
+
+/**
+ * Turns a stored config back into form values (for display or editing). A website source keeps an empty depth or
+ * document count empty: the connector then reads its old defaults, and saving must not cut the source down.
+ */
 export function valuesOf(type: CreatableType, config: Record<string, unknown>): FieldValues {
-  const out: FieldValues = defaultValues(type);
+  const out: FieldValues = type === 'web' ? { mode: 'crawl' } : defaultValues(type);
   for (const f of CONNECTOR_FIELDS[type]) {
     const v = config[f.key];
     if (v === undefined || v === null) continue;
@@ -1024,17 +1145,52 @@ export function chunkingLabel(c: ChunkingConfig | null | undefined): string {
 
 export function scheduleLabel(minutes: number): string {
   const t = msg(M);
+  if (minutes === 0) return t.once;
   if (minutes % 1440 === 0) return minutes === 1440 ? t.daily : t.everyDays(minutes / 1440);
   if (minutes % 60 === 0) return minutes === 60 ? t.hourly : t.everyHours(minutes / 60);
   return t.everyMinutes(minutes);
 }
 
-/** All sources the caller may manage; refreshes every 10 s while a run is active. */
+/**
+ * Syncs asked for in this tab whose run has not started yet: source ID → time of the request and the start of the
+ * run before it. A requested sync waits in the queue until the worker takes it, and its stored status stays the old
+ * one (`ok`, `idle` …) until then; without this the pages would not poll and never notice the run.
+ */
+const requested = new Map<string, { at: number; startedAt: string | null }>();
+/** How long a request counts as waiting at most (worker down or busy with other runs). */
+const QUEUED_MS = 10 * 60_000;
+
+type SyncView = { id: string; sync: { status: string; startedAt: string | null } };
+
+/** Call after starting a sync (or creating a source that syncs at once), with the run start known before. */
+export function markSyncRequested(id: string, startedAt: string | null = null) {
+  requested.set(id, { at: Date.now(), startedAt });
+}
+
+/** The run asked for has not started yet: the source shows „queued“ and the pages keep polling. */
+export function isSyncQueued(c: SyncView): boolean {
+  const r = requested.get(c.id);
+  if (!r) return false;
+  if (c.sync.status === 'running' || c.sync.startedAt !== r.startedAt || Date.now() - r.at > QUEUED_MS) {
+    requested.delete(c.id);
+    return false;
+  }
+  return true;
+}
+
+/** The status to show: `paused`, `queued` from the request until the run starts, else the stored one. */
+export const shownSyncStatus = (c: SyncView & { paused: boolean }) =>
+  c.paused ? 'paused' : isSyncQueued(c) ? 'queued' : c.sync.status;
+
+/** Poll while a run is active or waits to start, so status and progress update without a reload. */
+export const syncPollMs = (list: SyncView[] | undefined, ms = 3_000): number | false =>
+  list?.some((c) => c.sync.status === 'running' || isSyncQueued(c)) ? ms : false;
+
+/** All sources the caller may manage; refreshes every 3 s while a run is active or waits to start. */
 export function useConnectors() {
   return useQuery({
     queryKey: ['admin-connectors'],
     queryFn: () => api<ConnectorWithSync[]>('/api/admin/connectors'),
-    // Poll while a run is active, so the sync dashboard shows its progress live.
-    refetchInterval: (q) => (q.state.data?.some((c) => c.sync.status === 'running') ? 3_000 : false),
+    refetchInterval: (q) => syncPollMs(q.state.data),
   });
 }

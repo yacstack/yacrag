@@ -147,6 +147,8 @@ function WorkspacesPage() {
     await qc.invalidateQueries({ queryKey: ['admin-workspaces'] });
     await qc.invalidateQueries({ queryKey: ['admin-mappings'] });
     await qc.invalidateQueries({ queryKey: qk.me });
+    // A new workspace brings its standard knowledge base, a deleted one takes its knowledge bases (sidebar, chat).
+    await qc.invalidateQueries({ queryKey: qk.kbs });
   };
 
   return (

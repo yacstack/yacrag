@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Pause, Play, Plug, RefreshCw, RotateCcw, Square } from 'lucide-react';
 import { useToast } from '@/components/ui';
+import { isSyncQueued, markSyncRequested } from '@/lib/admin-connectors';
 import { api } from '@/lib/api';
 import { defineMessages, useT } from '@/lib/i18n';
 import type { ConnectorTestResult, ConnectorWithSync } from '@/lib/types';
@@ -61,6 +62,8 @@ export function ConnectorActions({ connector, compact = false }: { connector: Co
   const [busy, setBusy] = useState<Action | null>(null);
   const builtin = BUILTIN.has(connector.type);
   const running = connector.sync.status === 'running';
+  // A requested run waits in the queue: no second request until it has started.
+  const queued = isSyncQueued(connector);
 
   const run = async (what: Action, fn: () => Promise<void>) => {
     setBusy(what);
@@ -81,6 +84,7 @@ export function ConnectorActions({ connector, compact = false }: { connector: Co
         method: 'POST',
         query: { full: full ? 'true' : 'false' },
       });
+      markSyncRequested(connector.id, connector.sync.startedAt);
       toast.ok(full ? t.fullStarted : t.syncStarted, t.syncing(connector.name));
     });
   const cancel = () =>
@@ -113,7 +117,7 @@ export function ConnectorActions({ connector, compact = false }: { connector: Co
         <button
           type="button"
           className="btn sm"
-          disabled={running || busy !== null}
+          disabled={running || queued || busy !== null}
           onClick={() => sync(false)}
           title={running ? t.runActive : undefined}
         >
@@ -124,7 +128,7 @@ export function ConnectorActions({ connector, compact = false }: { connector: Co
       <button
         type="button"
         className="btn sm"
-        disabled={running || busy !== null}
+        disabled={running || queued || busy !== null}
         onClick={() => sync(true)}
         title={t.fullTitle}
       >

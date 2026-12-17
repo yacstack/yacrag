@@ -223,15 +223,22 @@ ILIAS: the ILIAS administrator switches WebDAV on (Administration → Dateien �
 
 [web.ts](../../packages/connectors/src/web.ts). FR-CON-05.
 
-| Field                | Type                  | Meaning                                                                            |
-| -------------------- | --------------------- | ---------------------------------------------------------------------------------- |
-| `startUrl`           | http(s) URL, required | Start page; in sitemap mode the sitemap URL or the site root (then `/sitemap.xml`) |
-| `mode`               | `sitemap` or `crawl`  | Connector default `crawl`; the admin form preselects `sitemap`                     |
-| `depth`              | 0-20                  | Link hops in crawl mode, default 2                                                 |
-| `maxPages`           | 1-100,000             | Default 500                                                                        |
-| `include`, `exclude` | globs on the URL path |                                                                                    |
-| `followOnly`         | globs on the URL path | Pages read for their links but not indexed (crawl mode)                            |
-| `delayMs`            | 0-60,000              | Pause before each request, default 300 ms                                          |
+| Field                | Type                  | Meaning                                                                                                   |
+| -------------------- | --------------------- | --------------------------------------------------------------------------------------------------------- |
+| `startUrl`           | http(s) URL, required | Crawl: the start page. Sitemap: the address of an `.xml` file (`…/sitemap.xml`); anything else gets `400` |
+| `mode`               | `sitemap` or `crawl`  | Default `crawl`; the admin form shows both side by side, crawl first                                      |
+| `depth`              | 0-3                   | Link hops in crawl mode; a new source gets 1                                                              |
+| `maxPages`           | 1-100,000             | Documents per run; a new source gets 10. More than 250 only for super admins                              |
+| `include`, `exclude` | globs on the URL path |                                                                                                           |
+| `followOnly`         | globs on the URL path | Pages read for their links but not indexed (crawl mode)                                                   |
+| `delayMs`            | 0-60,000              | Pause before each request, default 300 ms                                                                 |
+
+Limits (`webLimits` in [admin.ts](../../packages/services/src/admin.ts), constants in [connector-config.ts](../../packages/shared/src/connector-config.ts)):
+
+- A new website source without `depth` (crawl) or `maxPages` gets 1 and 10.
+- `maxPages` above 250 (`WEB_MAX_PAGES`) only for super admins (`400` otherwise). Someone else may still edit a source a super admin set higher, as long as the number does not grow.
+- Sources from before these limits may have no `depth` or `maxPages`; the connector then reads 2 and 500 as before, and the edit form leaves both fields empty so a save does not cut the source down.
+- A sitemap source from before may name the site root (the connector then reads the sitemap from robots.txt or the usual names). Saving its settings needs the `.xml` address.
 
 - Only pages on the same host as `startUrl`, allowed by robots.txt and not excluded.
 - robots.txt: groups for `yacRag-Crawler` (or the old `KB-Crawler`) or `*`, longest match wins, `Allow` beats `Disallow` of equal length. Google semantics with `*` and `$`, matched without regex. Caps: 500 KiB of robots.txt, 500 rules per group, 512 characters per rule. A missing or failing robots.txt allows everything.
@@ -274,10 +281,14 @@ Type `agent`, config `{}` (no fields), no secrets. The sync agent CLI on a user'
 
 | Field             | Default | Range                                                                 |
 | ----------------- | ------- | --------------------------------------------------------------------- |
-| `scheduleMinutes` | 15      | 5-10,080 (one week)                                                   |
+| `scheduleMinutes` | 15      | `0` (once) or 5-10,080 (one week)                                     |
 | `scheduleCron`    | `null`  | Cron expression with 5 fields; when set it replaces `scheduleMinutes` |
 
-The admin form ("Zeitplan") switches between **Intervall** (5, 15, 30, 60, 240, 1440 and 10,080 minutes, plus the stored value if it is another one) and **Cron (crontab)**: one input per field (minute, hour, day, month, weekday, Sunday = 0), presets (daily 03:00, weekdays 06:00, every 6 hours, Mondays 03:00, 1st of the month 03:00), a check while typing and the next three run times. A whole expression pasted into one field fills all five. Code: [schedule-field.tsx](../../apps/web/src/components/admin/schedule-field.tsx), [schedule.ts](../../packages/shared/src/schedule.ts) (library `croner`).
+`scheduleMinutes: 0` means **once**: the source syncs when it is created and when started by hand, never on a schedule.
+
+Website sources fetch once by default (the form preselects „einmalig“, a `POST` without `scheduleMinutes` gets `0`) and run at most hourly: interval `0` or at least 60 minutes, cron runs at least 60 minutes apart; otherwise `400`. A shorter schedule stored before this rule stays until someone changes it.
+
+The admin form ("Zeitplan") switches between **Intervall** (5, 15, 30, 60, 240, 1440 and 10,080 minutes; for website sources „einmalig“ and 60 minutes or more; plus the stored value if it is another one) and **Cron (crontab)**: one input per field (minute, hour, day, month, weekday, Sunday = 0), presets (daily 03:00, weekdays 06:00, every 6 hours, Mondays 03:00, 1st of the month 03:00), a check while typing and the next three run times. A whole expression pasted into one field fills all five. Code: [schedule-field.tsx](../../apps/web/src/components/admin/schedule-field.tsx), [schedule.ts](../../packages/shared/src/schedule.ts) (library `croner`).
 
 Cron rules (`cronProblem`): exactly 5 fields (no seconds), standard syntax (`*`, `*/15`, `1-5`, `1,15`; day of month and weekday combine with OR as in crontab), and two runs at least 5 minutes apart (`* * * * *` is refused). Invalid expressions get `422`. Cron times are evaluated in the instance time zone, setting `scheduleTimezone` (IANA name, default `Europe/Berlin`, `PUT /api/admin/settings`); summer and winter time are handled. A PATCH without `scheduleCron` keeps it; `null` switches back to the interval. Column `connectors.schedule_cron`, app migration `0018_connector_schedule_cron`.
 

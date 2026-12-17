@@ -6,7 +6,13 @@ import { FILETYPES, type ChunkingConfig, type ChunkingRule, type ConnectorInput,
 import { ConnectorActions } from '@/components/admin/connector-actions';
 import { AppSelect } from '@/components/app-select';
 import { ExperimentalBadge } from '@/components/admin/experimental-badge';
-import { ScheduleField, scheduleValid, useScheduleText, type Schedule } from '@/components/admin/schedule-field';
+import {
+  ScheduleField,
+  scheduleRules,
+  scheduleValid,
+  useScheduleText,
+  type Schedule,
+} from '@/components/admin/schedule-field';
 import { SourceColorField } from '@/components/admin/source-color';
 import { SourceDocumentsCard, SourceTagsCard } from '@/components/admin/source-documents';
 import { DOCUMENT_ACCEPT, UploadBar } from '@/components/upload-bar';
@@ -23,8 +29,12 @@ import {
   buildConfig,
   canKeepCopy,
   chunkingLabel,
+  invalidFields,
+  markSyncRequested,
   missingFields,
+  shownSyncStatus,
   sourceAddress,
+  syncPollMs,
   typeLabel,
   useAdminWorkspaces,
   valuesOf,
@@ -243,7 +253,7 @@ function SourceDetailPage() {
   const detail = useQuery({
     queryKey: ['admin-connector', id],
     queryFn: () => api<ConnectorDetail>(`/api/admin/connectors/${encodeURIComponent(id)}`),
-    refetchInterval: (q) => (q.state.data?.sync.status === 'running' ? 5_000 : false),
+    refetchInterval: (q) => syncPollMs(q.state.data ? [q.state.data] : undefined),
   });
   const [del, setDel] = useState(false);
   const settings = useSettings();
@@ -279,7 +289,7 @@ function SourceDetailPage() {
             {c.name}
             <span className="chip">{typeLabel(c.type)}</span>
             <ExperimentalBadge type={c.type} />
-            <SyncStatusBadge status={c.paused ? 'paused' : c.sync.status} message={c.sync.message} />
+            <SyncStatusBadge status={shownSyncStatus(c)} message={c.sync.message} />
           </span>
         }
       >
@@ -514,7 +524,9 @@ function ConnectionCard({
   );
 
   // Secrets are never sent back by the API, so they are only required when none are stored.
+  const superadmin = accessOf(useMe()).superadmin;
   const missing = canConfigure ? missingFields(type, values, undefined, detail.hasSecrets) : [];
+  const invalid = canConfigure ? invalidFields(type, values, { superadmin, initial }) : [];
   const save = () => {
     const { config, secrets } = buildConfig(type, values);
     const connection = canConfigure ? { config, ...(Object.keys(secrets).length ? { secrets } : {}) } : {};
@@ -548,6 +560,7 @@ function ConnectionCard({
             onChange={setValues}
             secretsOptional={detail.hasSecrets}
             hide={tenantAdmin ? undefined : TENANT_ONLY_FIELDS}
+            initial={initial}
           />
           {!tenantAdmin && type !== 'agent' ? <div className="notice info small">{t.publicOnlyHint}</div> : null}
         </>
@@ -556,7 +569,7 @@ function ConnectionCard({
       )}
       <div className="field">
         <div className="label">{t.schedule}</div>
-        <ScheduleField id="csched" value={schedule} onChange={setSchedule} />
+        <ScheduleField id="csched" value={schedule} onChange={setSchedule} type={type} />
       </div>
       {canKeepCopy(type) ? (
         <div className="field">
@@ -574,7 +587,13 @@ function ConnectionCard({
       <button
         type="button"
         className="btn pri"
-        disabled={busy || !name.trim() || missing.length > 0 || !scheduleValid(schedule)}
+        disabled={
+          busy ||
+          !name.trim() ||
+          missing.length > 0 ||
+          invalid.length > 0 ||
+          !scheduleValid(schedule, scheduleRules(type), { minutes: detail.scheduleMinutes, cron: detail.scheduleCron })
+        }
         onClick={save}
       >
         {busy ? <span className="spinner" /> : <Save className="i" />}
@@ -817,6 +836,7 @@ function ChunkingCard({ detail, onSaved }: { detail: ConnectorDetail; onSaved: (
                 method: 'POST',
                 query: { full: 'true', reindex: 'true' },
               });
+              markSyncRequested(detail.id, detail.sync.startedAt);
             });
           }}
         />

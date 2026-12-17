@@ -6,6 +6,10 @@ import { Cron } from 'croner';
  * CRON_MIN_GAP_MINUTES apart, like the shortest interval.
  */
 export const CRON_MIN_GAP_MINUTES = 5;
+/** Interval `0`: the source syncs once when it is created (and by hand), never on a schedule. */
+export const SCHEDULE_ONCE = 0;
+/** Website sources: once by default; when scheduled, at most hourly (interval or cron). */
+export const WEB_MIN_SCHEDULE_MINUTES = 60;
 export const DEFAULT_SCHEDULE_TIMEZONE = 'Europe/Berlin';
 
 /** Ready-made expressions for the form. */
@@ -32,7 +36,11 @@ export function isTimeZone(tz: string): boolean {
 }
 
 /** Why an expression is not usable, in German (API errors are German); null = fine. */
-export function cronProblem(expr: string, timezone = DEFAULT_SCHEDULE_TIMEZONE): string | null {
+export function cronProblem(
+  expr: string,
+  timezone = DEFAULT_SCHEDULE_TIMEZONE,
+  minGapMinutes = CRON_MIN_GAP_MINUTES,
+): string | null {
   const fields = expr.trim().split(/\s+/);
   if (fields.length !== 5) return 'Genau 5 Felder: Minute Stunde Tag Monat Wochentag';
   let runs: Date[];
@@ -43,8 +51,8 @@ export function cronProblem(expr: string, timezone = DEFAULT_SCHEDULE_TIMEZONE):
   }
   if (!runs.length) return 'Der Ausdruck trifft nie zu';
   for (let i = 1; i < runs.length; i++) {
-    if (runs[i]!.getTime() - runs[i - 1]!.getTime() < CRON_MIN_GAP_MINUTES * 60_000)
-      return `Zwischen zwei Läufen müssen mindestens ${CRON_MIN_GAP_MINUTES} Minuten liegen`;
+    if (runs[i]!.getTime() - runs[i - 1]!.getTime() < minGapMinutes * 60_000)
+      return `Zwischen zwei Läufen müssen mindestens ${minGapMinutes} Minuten liegen`;
   }
   return null;
 }

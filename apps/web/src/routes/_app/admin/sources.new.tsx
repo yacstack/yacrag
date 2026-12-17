@@ -4,7 +4,13 @@ import { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Plug } from 'lucide-react';
 import type { ChunkingConfig, Connector, ConnectorInput } from '@yacrag/shared';
 import { ExperimentalBadge } from '@/components/admin/experimental-badge';
-import { ScheduleField, scheduleValid, type Schedule } from '@/components/admin/schedule-field';
+import {
+  ScheduleField,
+  defaultSchedule,
+  scheduleRules,
+  scheduleValid,
+  type Schedule,
+} from '@/components/admin/schedule-field';
 import { SourceColorField } from '@/components/admin/source-color';
 import { ChunkingEditor, ConnectorFields, WorkspaceConfirm, cleanChunking } from '@/components/admin/connector-form';
 import { ErrorBox, Loading, PageHead, useToast } from '@/components/ui';
@@ -16,6 +22,8 @@ import {
   buildConfig,
   canKeepCopy,
   defaultValues,
+  invalidFields,
+  markSyncRequested,
   experimentalText,
   isExperimental,
   missingFields,
@@ -24,7 +32,7 @@ import {
   type FieldValues,
 } from '@/lib/admin-connectors';
 import { defineMessages, useT } from '@/lib/i18n';
-import { useMe, useSettings } from '@/lib/queries';
+import { qk, useMe, useSettings } from '@/lib/queries';
 import type { ConnectorTestResult } from '@/lib/types';
 import { useWorkspace } from '@/lib/workspace';
 import { useUnsaved } from '@/lib/unsaved';
@@ -149,7 +157,7 @@ function NewSourcePage() {
   );
   const [confirmed, setConfirmed] = useState(false);
   const [chunking, setChunking] = useState<ChunkingConfig | null>(null);
-  const [schedule, setSchedule] = useState<Schedule>({ minutes: 15, cron: null });
+  const [schedule, setSchedule] = useState<Schedule>(() => defaultSchedule(types[0]!.type));
   const [paused, setPaused] = useState(false);
   const [keepCopy, setKeepCopy] = useState(false);
   const [color, setColor] = useState<string | null>(null);
@@ -166,22 +174,30 @@ function NewSourcePage() {
   const chooseType = (t: CreatableType) => {
     setType(t);
     setValues(defaultValues(t));
+    setSchedule(defaultSchedule(t));
     setTest(null);
   };
 
   /** What blocks moving past a step, as text. */
   const problems = (i: number): string[] => {
     if (i === 1) {
-      const p = missingFields(type, values, 'connection').map(t.missing);
+      const p = [
+        ...missingFields(type, values, 'connection').map(t.missing),
+        ...invalidFields(type, values, { step: 'connection', superadmin: access.superadmin }),
+      ];
       if (!name.trim()) p.unshift(t.nameMissing);
       return p;
     }
-    if (i === 2) return missingFields(type, values, 'scope').map(t.missing);
+    if (i === 2)
+      return [
+        ...missingFields(type, values, 'scope').map(t.missing),
+        ...invalidFields(type, values, { step: 'scope', superadmin: access.superadmin }),
+      ];
     if (i === 3) {
       if (!selected.length) return [t.pickWorkspace];
       if (!confirmed) return [t.confirmMissing];
     }
-    if (i === 5 && !scheduleValid(schedule)) return [t.scheduleInvalid];
+    if (i === 5 && !scheduleValid(schedule, scheduleRules(type))) return [t.scheduleInvalid];
     return [];
   };
   const allProblems = [1, 2, 3, 5].flatMap(problems);
@@ -227,7 +243,12 @@ function NewSourcePage() {
     setError(null);
     try {
       const c = await api<Connector>('/api/admin/connectors', { method: 'POST', body: input() });
+      // A new source syncs at once unless paused: show it as waiting until the worker starts the run.
+      if (!paused) markSyncRequested(c.id, null);
       await qc.invalidateQueries({ queryKey: ['admin-connectors'] });
+      // The workspace's standard knowledge base holds every source: refresh the knowledge bases (sidebar, chat).
+      await qc.invalidateQueries({ queryKey: qk.kbs });
+      await qc.invalidateQueries({ queryKey: ['sources'] });
       toast.ok(t.created, paused ? t.createdPaused(c.name) : t.createdSyncing(c.name));
       guard.release();
       await navigate({ to: '/admin/sources/$id', params: { id: c.id } });
@@ -355,7 +376,7 @@ function NewSourcePage() {
         {step === 5 ? (
           <>
             <h5>{t.schedule}</h5>
-            <ScheduleField value={schedule} onChange={setSchedule} />
+            <ScheduleField value={schedule} onChange={setSchedule} type={type} />
             <label className="small" style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 10 }}>
               <Checkbox checked={paused} onCheckedChange={(checked) => setPaused(checked === true)} />
               {t.createPaused}

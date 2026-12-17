@@ -1,5 +1,13 @@
 import { useMemo } from 'react';
-import { CRON_PRESETS, DEFAULT_SCHEDULE_TIMEZONE, cronNextRuns, cronProblem } from '@yacrag/shared';
+import {
+  CRON_MIN_GAP_MINUTES,
+  CRON_PRESETS,
+  DEFAULT_SCHEDULE_TIMEZONE,
+  SCHEDULE_ONCE,
+  WEB_MIN_SCHEDULE_MINUTES,
+  cronNextRuns,
+  cronProblem,
+} from '@yacrag/shared';
 import { AppSelect } from '@/components/app-select';
 import { scheduleLabel } from '@/lib/admin-connectors';
 import { INTL_LOCALE, defineMessages, useLocale, useT } from '@/lib/i18n';
@@ -17,6 +25,8 @@ const M = defineMessages({
     next: (tz: string) => `Nächste Läufe (${tz})`,
     skip: 'Läuft ein Sync noch, wird der Termin übersprungen.',
     summary: (cron: string) => `Cron ${cron}`,
+    onceHint: 'Einmalig: Die Quelle wird beim Anlegen abgerufen, danach nur über „Jetzt synchronisieren“.',
+    webHint: 'Webseiten werden höchstens stündlich abgerufen.',
   },
   en: {
     interval: 'Interval',
@@ -28,10 +38,25 @@ const M = defineMessages({
     next: (tz: string) => `Next runs (${tz})`,
     skip: 'If a sync is still running, the scheduled run is skipped.',
     summary: (cron: string) => `Cron ${cron}`,
+    onceHint: 'Once: the source is fetched when it is created, after that only through “Sync now”.',
+    webHint: 'Websites are fetched at most hourly.',
   },
 });
 
 export const SCHEDULE_INTERVALS = [5, 15, 30, 60, 240, 1440, 10080];
+
+/** Limits per source type: website sources offer „once“ and run at most hourly. */
+export const scheduleRules = (type: string) =>
+  type === 'web'
+    ? { once: true, minMinutes: WEB_MIN_SCHEDULE_MINUTES }
+    : { once: false, minMinutes: CRON_MIN_GAP_MINUTES };
+type Rules = ReturnType<typeof scheduleRules>;
+
+/** What a new source starts with: website sources fetch once, everything else every 15 minutes. */
+export const defaultSchedule = (type: string): Schedule => ({
+  minutes: type === 'web' ? SCHEDULE_ONCE : 15,
+  cron: null,
+});
 const DEFAULT_CRON = CRON_PRESETS[0].cron;
 
 export interface Schedule {
@@ -46,19 +71,30 @@ export function useScheduleText() {
   return (s: Schedule) => (s.cron ? t.summary(s.cron) : scheduleLabel(s.minutes));
 }
 
-/** Whether the schedule can be saved. */
-export const scheduleValid = (s: Schedule) => !s.cron || !cronProblem(s.cron);
+/**
+ * Whether the schedule can be saved. `stored`: the source's saved schedule, which may stay even if it is more
+ * frequent than the rules allow now.
+ */
+export const scheduleValid = (s: Schedule, rules: Rules = scheduleRules(''), stored?: Schedule) => {
+  if (stored && s.minutes === stored.minutes && s.cron === stored.cron) return !s.cron || !cronProblem(s.cron);
+  if (s.cron) return !cronProblem(s.cron, undefined, rules.minMinutes);
+  return (rules.once && s.minutes === SCHEDULE_ONCE) || s.minutes >= rules.minMinutes;
+};
 
 /** Interval or cron expression for a source, with presets, a check and the next run times. */
 export function ScheduleField({
   value,
   onChange,
   id = 'schedule',
+  type = '',
 }: {
   value: Schedule;
   onChange: (s: Schedule) => void;
   id?: string;
+  /** Source type: website sources offer „once“ and run at most hourly. */
+  type?: string;
 }) {
+  const rules = scheduleRules(type);
   const t = useT(M);
   const locale = useLocale();
   const settings = useSettings();
@@ -67,7 +103,7 @@ export function ScheduleField({
   const parts = (value.cron ?? '').split(/\s+/);
   while (parts.length < 5) parts.push('');
 
-  const problem = isCron ? cronProblem(value.cron!, tz) : null;
+  const problem = isCron ? cronProblem(value.cron!, tz, rules.minMinutes) : null;
   const runs = useMemo(
     () => (isCron && !problem ? cronNextRuns(value.cron!, 3, tz) : []),
     [isCron, problem, value.cron, tz],
@@ -95,9 +131,9 @@ export function ScheduleField({
     onChange({ ...value, cron: next.join(' ') });
   };
 
-  const intervals = SCHEDULE_INTERVALS.includes(value.minutes)
-    ? SCHEDULE_INTERVALS
-    : [...SCHEDULE_INTERVALS, value.minutes].sort((a, b) => a - b);
+  // A stored interval outside the list (or below the minimum, from before the rule) stays selectable.
+  const allowed = [...(rules.once ? [SCHEDULE_ONCE] : []), ...SCHEDULE_INTERVALS.filter((m) => m >= rules.minMinutes)];
+  const intervals = allowed.includes(value.minutes) ? allowed : [...allowed, value.minutes].sort((a, b) => a - b);
 
   return (
     <div>
@@ -181,7 +217,8 @@ export function ScheduleField({
         </>
       )}
       <div className="small muted" style={{ marginTop: 6 }}>
-        {t.skip}
+        {!isCron && value.minutes === SCHEDULE_ONCE ? t.onceHint : t.skip}
+        {rules.once ? ` ${t.webHint}` : ''}
       </div>
     </div>
   );
