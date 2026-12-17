@@ -42,9 +42,11 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 temp/
-# Local working notes
+# Internal documents: never in this repository
 /docs/plans
 /docs/private
+/docs/factsheet.*
+/docs/use-cases.*
 
 # Presentations and videos (hyperframes etc.), local only
 /dev/
