@@ -12,12 +12,14 @@ import { AccentField } from '@/components/kb-branding';
 import { sameValues, useGuardedClose } from '@/lib/unsaved';
 import { DocumentsCard } from '@/components/admin/source-documents';
 import { DOCUMENT_ACCEPT, UploadBar } from '@/components/upload-bar';
+import { FixedUploadTarget } from '@/components/kb-upload-bar';
 import { useKbUpload } from '@/lib/kb-upload';
 import { colorStyle } from '@/lib/color';
 import { defineMessages, useT } from '@/lib/i18n';
 import { qk, useKbs, useMe, useSettings, useSpaces } from '@/lib/queries';
 import { useWorkspace } from '@/lib/workspace';
 import { Checkbox } from '@/components/shadcn/checkbox';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 export const Route = createFileRoute('/_app/admin/knowledge-bases')({
   component: KnowledgeBasesPage,
@@ -187,6 +189,7 @@ function KnowledgeBasesPage() {
   const [deleting, setDeleting] = useState<KnowledgeBase | null>(null);
   const [shown, setShown] = useState<string | null>(null);
   const canEdit = Boolean(workspaceId && access.isWorkspaceAdmin(workspaceId));
+  const { pageItems, pager } = usePagination(kbs.data, workspaceId ?? '');
 
   return (
     <div className="content">
@@ -215,7 +218,7 @@ function KnowledgeBasesPage() {
             </tr>
           </thead>
           <tbody>
-            {kbs.data.map((k) => (
+            {pageItems.map((k) => (
               <tr key={k.id} className={shown === k.id ? 'on' : undefined}>
                 <td>
                   <button
@@ -281,6 +284,7 @@ function KnowledgeBasesPage() {
           </tbody>
         </table>
       ) : null}
+      <TablePager {...pager} />
       {workspaceId && shown && kbs.data?.some((k) => k.id === shown) ? (
         <KbContents kb={kbs.data.find((k) => k.id === shown)!} workspaceId={workspaceId} canEdit={canEdit} />
       ) : null}
@@ -364,6 +368,7 @@ function KbContents({ kb, workspaceId, canEdit }: { kb: KnowledgeBase; workspace
               hint={folder ? t.uploadHint(folder) : t.uploadHintDefault}
               folder={folder}
               prepare={prepare}
+              target={folder ? <FixedUploadTarget kb={kb} /> : undefined}
             />
             {kb.isDefault ? null : (
               <Link

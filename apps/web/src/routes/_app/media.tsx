@@ -3,9 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Film, Image, Music } from 'lucide-react';
 import { Empty, ErrorBox, Loading } from '@/components/ui';
-import { useActiveKb, validateKbSearch } from '@/lib/kb-scope';
-import { useKbUpload } from '@/lib/kb-upload';
-import { MEDIA_ACCEPT, UploadBar } from '@/components/upload-bar';
+import { validateKbSearch } from '@/lib/kb-scope';
+import { MEDIA_ACCEPT } from '@/components/upload-bar';
+import { KbUploadBar } from '@/components/kb-upload-bar';
 import { api } from '@/lib/api';
 import { fmtDate, intlLocale, sourceLabel } from '@/lib/format';
 import { useDocumentTypeLabel } from '@/lib/document-types';
@@ -13,6 +13,7 @@ import { defineMessages, useLocale, useT } from '@/lib/i18n';
 import type { DocumentDetail } from '@/lib/types';
 import { useWorkspace } from '@/lib/workspace';
 import { usePageNames, usePageTitle } from '@/lib/page-title';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 export const Route = createFileRoute('/_app/media')({
   validateSearch: validateKbSearch,
@@ -29,7 +30,8 @@ const M = defineMessages({
     tree: 'Quellen / Präfixe',
     noMedia: 'Keine Medien gefunden.',
     noneFound: 'Keine Bilder, Audio- oder Videodateien in diesem Workspace.',
-    uploadHint: 'PNG, JPG, GIF, WebP, MP3, MP4 bis 25 MB. Gespeichert im S3-Ordner des Workspace; eine Datei mit gleichem Namen wird ersetzt.',
+    uploadHint:
+      'PNG, JPG, GIF, WebP, MP3, MP4 bis 25 MB. Gespeichert im S3-Ordner des Workspace; eine Datei mit gleichem Namen wird ersetzt.',
     colFile: 'Datei',
     colType: 'Typ',
     colDocumentType: 'Dokumentart',
@@ -46,7 +48,8 @@ const M = defineMessages({
     tree: 'Sources / prefixes',
     noMedia: 'No media found.',
     noneFound: 'No images, audio or video files in this workspace.',
-    uploadHint: 'PNG, JPG, GIF, WebP, MP3, MP4 up to 25 MB. Stored in the workspace folder in S3; a file with the same name is replaced.',
+    uploadHint:
+      'PNG, JPG, GIF, WebP, MP3, MP4 up to 25 MB. Stored in the workspace folder in S3; a file with the same name is replaced.',
     colFile: 'File',
     colType: 'Type',
     colDocumentType: 'Document type',
@@ -80,8 +83,6 @@ function MediaPage() {
   const locale = useLocale();
   const { workspaceId } = useWorkspace();
   const { kb } = Route.useSearch();
-  // Opened from a knowledge base: uploads go into its folder, so they show up here.
-  const kbUpload = useKbUpload(useActiveKb());
   const docs = useQuery({
     queryKey: ['documents', 'media', workspaceId, kb],
     queryFn: async () => {
@@ -90,7 +91,13 @@ function MediaPage() {
       let total: number;
       do {
         const page = await api<{ items: DocumentDetail[]; total: number }>('/api/documents', {
-          query: { limit: PAGE, offset: items.length, filetype: MEDIA_TYPES, workspaceId: workspaceId ?? undefined, kbId: kb },
+          query: {
+            limit: PAGE,
+            offset: items.length,
+            filetype: MEDIA_TYPES,
+            workspaceId: workspaceId ?? undefined,
+            kbId: kb,
+          },
         });
         total = page.total;
         items.push(...page.items);
@@ -110,6 +117,7 @@ function MediaPage() {
   // Folder names carry the translated source name, so a selection from another language falls back to the first folder.
   const current = (selected && folders.some(([f]) => f === selected) ? selected : folders[0]?.[0]) ?? null;
   const items = folders.find(([f]) => f === current)?.[1] ?? [];
+  const { pageItems, pager } = usePagination(items, current);
 
   // Folder tree: every prefix of every folder path.
   const tree = useMemo(() => {
@@ -124,7 +132,13 @@ function MediaPage() {
 
   return (
     <div className="content">
-      <UploadBar workspaceId={workspaceId} accept={MEDIA_ACCEPT} hint={t.uploadHint} fromUrl onDone={() => void docs.refetch()} {...kbUpload} />
+      <KbUploadBar
+        workspaceId={workspaceId}
+        accept={MEDIA_ACCEPT}
+        hint={t.uploadHint}
+        fromUrl
+        onDone={() => void docs.refetch()}
+      />
       <div className="split">
         <div className="card tree" style={{ alignSelf: 'start' }}>
           <b>{t.tree}</b>
@@ -180,7 +194,7 @@ function MediaPage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((d) => (
+                {pageItems.map((d) => (
                   <tr key={d.id}>
                     <td>
                       <Link
@@ -216,6 +230,7 @@ function MediaPage() {
               </tbody>
             </table>
           ) : null}
+          <TablePager {...pager} />
           <div className="small muted" style={{ marginTop: 10 }}>
             {t.exifNote}
           </div>
@@ -228,4 +243,3 @@ function MediaPage() {
     </div>
   );
 }
-

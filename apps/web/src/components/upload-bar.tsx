@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link2, Upload, X } from 'lucide-react';
 import { Button } from '@/components/shadcn/button';
@@ -117,6 +117,8 @@ export function UploadBar({
   prepare,
   onDone,
   fromUrl,
+  target,
+  needsTarget,
 }: {
   workspaceId: string | null;
   accept: string;
@@ -129,6 +131,10 @@ export function UploadBar({
   onDone?: () => void;
   /** Offers „Von URL“: the server downloads a file from an address (`POST /api/uploads/:ws/from-url`). */
   fromUrl?: boolean;
+  /** Shown above the buttons: where the files go (e.g. the knowledge base picker). */
+  target?: ReactNode;
+  /** Set while no target is chosen: uploading is locked and this text replaces the hint. */
+  needsTarget?: string;
 }) {
   const t = useT(M);
   const toast = useToast();
@@ -208,7 +214,7 @@ export function UploadBar({
   }, [uploading, indexing, watching]);
 
   const upload = async (files: File[]) => {
-    if (!workspaceId || !files.length) return;
+    if (!workspaceId || needsTarget || !files.length) return;
     const ws = workspaceId;
     const ctl = new AbortController();
     abort.current = ctl;
@@ -276,7 +282,7 @@ export function UploadBar({
   const [url, setUrl] = useState('');
   const [urlBusy, setUrlBusy] = useState(false);
   const loadUrl = async () => {
-    if (!workspaceId) return;
+    if (!workspaceId || needsTarget) return;
     const u = url.trim();
     if (!/^https?:\/\/\S+$/i.test(u)) {
       toast.error(new Error(t.urlBad));
@@ -307,16 +313,17 @@ export function UploadBar({
   const ix = indexing.length ? summarizeIndexing(indexing) : null;
   return (
     <div style={{ marginBottom: 12 }}>
+      {target}
       <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <input ref={input} type="file" multiple accept={accept} hidden onChange={(e) => void upload([...(e.target.files ?? [])])} />
-        <button type="button" className="btn pri sm" disabled={!workspaceId || uploading} onClick={() => input.current?.click()}>
+        <button type="button" className="btn pri sm" disabled={!workspaceId || Boolean(needsTarget) || uploading} onClick={() => input.current?.click()}>
           {uploading ? <span className="spinner" /> : <Upload className="i" />}
           {label ?? t.upload}
         </button>
         {fromUrl ? (
           <Popover open={urlOpen} onOpenChange={setUrlOpen}>
             <PopoverTrigger asChild>
-              <button type="button" className="btn sm" disabled={!workspaceId || uploading || urlBusy}>
+              <button type="button" className="btn sm" disabled={!workspaceId || Boolean(needsTarget) || uploading || urlBusy}>
                 {urlBusy ? <span className="spinner" /> : <Link2 className="i" />}
                 {t.fromUrl}
               </button>
@@ -347,7 +354,9 @@ export function UploadBar({
             {t.cancel}
           </button>
         ) : (
-          <span className="small muted">{workspaceId ? hint : t.pickWorkspace}</span>
+          <span className={needsTarget && workspaceId ? 'small' : 'small muted'} style={needsTarget && workspaceId ? { color: 'var(--warn)', fontWeight: 600 } : undefined}>
+            {workspaceId ? (needsTarget ?? hint) : t.pickWorkspace}
+          </span>
         )}
       </div>
       {s ? (

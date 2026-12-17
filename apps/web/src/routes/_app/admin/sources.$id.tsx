@@ -15,7 +15,8 @@ import {
 } from '@/components/admin/schedule-field';
 import { SourceColorField } from '@/components/admin/source-color';
 import { SourceDocumentsCard, SourceTagsCard } from '@/components/admin/source-documents';
-import { DOCUMENT_ACCEPT, UploadBar } from '@/components/upload-bar';
+import { DOCUMENT_ACCEPT } from '@/components/upload-bar';
+import { KbUploadBar } from '@/components/kb-upload-bar';
 import { SyncRunDetailsButton } from '@/components/admin/sync-run-details';
 import { WebhookCard } from '@/components/admin/webhook-card';
 import { ChunkingEditor, ConnectorFields, WorkspaceConfirm, cleanChunking } from '@/components/admin/connector-form';
@@ -47,6 +48,7 @@ import { useMe, useSettings } from '@/lib/queries';
 import type { ConnectorDetail } from '@/lib/types';
 import { sameValues, useUnsaved } from '@/lib/unsaved';
 import { Checkbox } from '@/components/shadcn/checkbox';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 export const Route = createFileRoute('/_app/admin/sources/$id')({
   component: SourceDetailPage,
@@ -400,7 +402,7 @@ function SourceDetailPage() {
 
       {c.type === 'upload' && c.workspaceIds[0] ? (
         <div style={{ marginTop: 12 }}>
-          <UploadBar
+          <KbUploadBar
             workspaceId={c.workspaceIds[0]}
             accept={DOCUMENT_ACCEPT}
             label={t.uploadDocs}
@@ -847,6 +849,7 @@ function ChunkingCard({ detail, onSaved }: { detail: ConnectorDetail; onSaved: (
 
 function RunsCard({ detail }: { detail: ConnectorDetail }) {
   const t = useT(M);
+  const { pageItems, pager } = usePagination(detail.runs);
   return (
     <div className="card" style={{ marginTop: 12 }}>
       <h5>{t.runs}</h5>
@@ -865,7 +868,7 @@ function RunsCard({ detail }: { detail: ConnectorDetail }) {
             </tr>
           </thead>
           <tbody>
-            {detail.runs.map((r) => (
+            {pageItems.map((r) => (
               <tr key={String(r.id)}>
                 <td>{fmtDateTime(r.started_at)}</td>
                 <td>{fmtDuration(r.started_at, r.finished_at)}</td>
@@ -887,6 +890,7 @@ function RunsCard({ detail }: { detail: ConnectorDetail }) {
       ) : (
         <div className="small muted">{t.noRuns}</div>
       )}
+      <TablePager {...pager} />
     </div>
   );
 }
@@ -895,6 +899,7 @@ function LogCard({ detail }: { detail: ConnectorDetail }) {
   const t = useT(M);
   const [level, setLevel] = useState<'all' | 'error' | 'warn' | 'info'>('error');
   const rows = detail.log.filter((l) => level === 'all' || l.level === level);
+  const { pageItems, pager } = usePagination(rows, level);
   const count = (lv: string) => detail.log.filter((l) => l.level === lv).length;
   return (
     <div className="card" style={{ marginTop: 12 }}>
@@ -917,7 +922,7 @@ function LogCard({ detail }: { detail: ConnectorDetail }) {
       {rows.length ? (
         <table className="t">
           <tbody>
-            {rows.map((l, i) => (
+            {pageItems.map((l, i) => (
               <tr key={i}>
                 <td className="small muted" style={{ whiteSpace: 'nowrap' }}>
                   {fmtDateTime(l.at)}
@@ -938,6 +943,7 @@ function LogCard({ detail }: { detail: ConnectorDetail }) {
       ) : (
         <div className="small muted">{t.noEntries}</div>
       )}
+      <TablePager {...pager} />
       <div className="small muted" style={{ marginTop: 6 }}>
         {t.logHint}
       </div>

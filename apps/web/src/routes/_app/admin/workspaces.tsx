@@ -14,6 +14,7 @@ import { authConfigQuery, qk, useMe, useSettings } from '@/lib/queries';
 import { useWorkspace } from '@/lib/workspace';
 import type { AdminWorkspace, InviteResult } from '@/lib/types';
 import { Checkbox } from '@/components/shadcn/checkbox';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 export const Route = createFileRoute('/_app/admin/workspaces')({
   component: WorkspacesPage,
@@ -128,6 +129,7 @@ function WorkspacesPage() {
   // With a workspace chosen at the top, only it shows.
   const { workspaceId } = useWorkspace();
   const shown = (workspaces.data ?? []).filter((w) => !workspaceId || w.id === workspaceId);
+  const { pageItems, pager } = usePagination(shown, workspaceId ?? '');
   const [edit, setEdit] = useState<AdminWorkspace | 'new' | null>(null);
   const [del, setDel] = useState<AdminWorkspace | null>(null);
   const idp = PROVIDER[cfg.data?.oidc?.provider ?? ''] ?? 'IdP';
@@ -186,7 +188,7 @@ function WorkspacesPage() {
             </tr>
           </thead>
           <tbody>
-            {shown.map((w) => (
+            {pageItems.map((w) => (
               <tr key={w.id}>
                 <td>
                   <b>{w.name}</b>
@@ -222,6 +224,7 @@ function WorkspacesPage() {
           </tbody>
         </table>
       ) : null}
+      <TablePager {...pager} />
 
       <div className="notice info small" style={{ marginTop: 12 }}>
         {t.usersHint}{' '}

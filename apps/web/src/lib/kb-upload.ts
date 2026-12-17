@@ -7,6 +7,13 @@ import { qk, useMe } from './queries';
 /** Folder of the source „Uploads“ that uploads from a knowledge base go to: its name, without slashes. */
 export const kbUploadFolder = (name: string) => name.replace(/[/\\]+/g, '-').trim() || 'Wissensbasis';
 
+/** Whether a person can upload into the knowledge base: it has its folder or the whole source „Uploads“ already, or they may add one. */
+export function kbUploadable(kb: KnowledgeBase, isAdmin: boolean): boolean {
+  if (kb.isDefault) return false;
+  const uploadId = `upload-${kb.workspaceId}`;
+  return isAdmin || kb.sourceIds.includes(uploadId) || kb.folders.some((f) => f.sourceId === uploadId);
+}
+
 /**
  * Where uploads made in a knowledge base go (admin page, Documents and Media opened with `?kb=`): for any other than
  * the standard one into its folder of the source „Uploads“, so they belong to it. A knowledge base without such a

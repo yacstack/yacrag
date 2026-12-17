@@ -10,6 +10,7 @@ import { fmtDate } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
 import { qk, useMe } from '@/lib/queries';
 import type { GrantableTenantRole, Invite, InviteResult } from '@/lib/types';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 const GRANTABLE: GrantableTenantRole[] = ['workspace_creator', 'tenant_admin'];
 
@@ -83,6 +84,7 @@ export function RolesPanel() {
     enabled: access.superadmin,
   });
   const [del, setDel] = useState<Invite | null>(null);
+  const { pageItems, pager } = usePagination(grants.data);
   const roleName = (r: string | null) => (r ? (t.roles[r] ?? r) : '–');
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: ['admin-roles'] });
@@ -112,7 +114,7 @@ export function RolesPanel() {
                 </tr>
               </thead>
               <tbody>
-                {grants.data.map((g) => (
+                {pageItems.map((g) => (
                   <tr key={g.id}>
                     <td>{g.email}</td>
                     <td>{roleName(g.tenantRole)}</td>
@@ -141,6 +143,7 @@ export function RolesPanel() {
               </tbody>
             </table>
           ) : null}
+          <TablePager {...pager} />
         </div>
         <GrantForm onSaved={refresh} />
       </div>

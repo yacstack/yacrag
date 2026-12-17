@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { fmtDateTime, fmtDuration, fmtNumber } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
 import type { SyncRunDetail } from '@/lib/types';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 const M = defineMessages({
   de: {
@@ -47,7 +48,15 @@ const M = defineMessages({
 });
 
 /** Button that opens the details of a run (`latest` = the newest of the source). */
-export function SyncRunDetailsButton({ connectorId, name, runId = 'latest' }: { connectorId: string; name: string; runId?: string }) {
+export function SyncRunDetailsButton({
+  connectorId,
+  name,
+  runId = 'latest',
+}: {
+  connectorId: string;
+  name: string;
+  runId?: string;
+}) {
   const t = useT(M);
   const [open, setOpen] = useState(false);
   return (
@@ -55,13 +64,25 @@ export function SyncRunDetailsButton({ connectorId, name, runId = 'latest' }: { 
       <button type="button" className="btn sm" onClick={() => setOpen(true)}>
         {t.details}
       </button>
-      {open ? <SyncRunDetails connectorId={connectorId} name={name} runId={runId} onClose={() => setOpen(false)} /> : null}
+      {open ? (
+        <SyncRunDetails connectorId={connectorId} name={name} runId={runId} onClose={() => setOpen(false)} />
+      ) : null}
     </>
   );
 }
 
 /** What a sync run did: counters, the documents it read and every log entry of its time window. */
-function SyncRunDetails({ connectorId, name, runId, onClose }: { connectorId: string; name: string; runId: string; onClose: () => void }) {
+function SyncRunDetails({
+  connectorId,
+  name,
+  runId,
+  onClose,
+}: {
+  connectorId: string;
+  name: string;
+  runId: string;
+  onClose: () => void;
+}) {
   const t = useT(M);
   const [level, setLevel] = useState<'all' | 'error' | 'warn' | 'info'>('all');
   const q = useQuery({
@@ -70,6 +91,8 @@ function SyncRunDetails({ connectorId, name, runId, onClose }: { connectorId: st
   });
   const d = q.data;
   const log = (d?.log ?? []).filter((l) => level === 'all' || l.level === level);
+  const docs = usePagination(d?.documents);
+  const logPage = usePagination(log, level);
   return (
     <Modal
       title={t.title(name)}
@@ -108,7 +131,7 @@ function SyncRunDetails({ connectorId, name, runId, onClose }: { connectorId: st
             <div style={{ maxHeight: 220, overflowY: 'auto' }}>
               <table className="t">
                 <tbody>
-                  {d.documents.map((doc) => (
+                  {docs.pageItems.map((doc) => (
                     <tr key={doc.id}>
                       <td>
                         <Link to="/document/$id" params={{ id: doc.id }} onClick={onClose}>
@@ -127,14 +150,21 @@ function SyncRunDetails({ connectorId, name, runId, onClose }: { connectorId: st
           ) : (
             <div className="small muted">{t.noneIndexed}</div>
           )}
+          <TablePager {...docs.pager} />
           {d.documents.length >= 500 ? <div className="small muted">{t.capped}</div> : null}
 
           <div className="row" style={{ marginTop: 14, marginBottom: 6, gap: 6 }}>
             <h5 style={{ margin: 0 }}>{t.log(d.log.length)}</h5>
             <span style={{ flex: 1 }} />
             {(['all', 'error', 'warn', 'info'] as const).map((lv) => (
-              <button key={lv} type="button" className={`pill ${level === lv ? 'on' : ''}`} onClick={() => setLevel(lv)}>
-                {lv === 'all' ? t.all : t.level[lv]} ({lv === 'all' ? d.log.length : d.log.filter((l) => l.level === lv).length})
+              <button
+                key={lv}
+                type="button"
+                className={`pill ${level === lv ? 'on' : ''}`}
+                onClick={() => setLevel(lv)}
+              >
+                {lv === 'all' ? t.all : t.level[lv]} (
+                {lv === 'all' ? d.log.length : d.log.filter((l) => l.level === lv).length})
               </button>
             ))}
           </div>
@@ -142,10 +172,12 @@ function SyncRunDetails({ connectorId, name, runId, onClose }: { connectorId: st
             <div style={{ maxHeight: 260, overflowY: 'auto' }}>
               <table className="t">
                 <tbody>
-                  {log.map((l, i) => (
+                  {logPage.pageItems.map((l, i) => (
                     <tr key={i}>
                       <td>
-                        <span className={`st ${l.level === 'error' ? 'err' : l.level === 'warn' ? 'warn' : 'info'}`}>{t.level[l.level]}</span>
+                        <span className={`st ${l.level === 'error' ? 'err' : l.level === 'warn' ? 'warn' : 'info'}`}>
+                          {t.level[l.level]}
+                        </span>
                       </td>
                       <td>
                         {l.external_id ? <div className="small mono">{l.external_id}</div> : null}
@@ -162,6 +194,7 @@ function SyncRunDetails({ connectorId, name, runId, onClose }: { connectorId: st
           ) : (
             <div className="small muted">{t.noLog}</div>
           )}
+          <TablePager {...logPage.pager} />
         </>
       ) : null}
     </Modal>

@@ -5,6 +5,7 @@ import { Download, Search, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react';
 import type { AnalyticsAnswer, AnalyticsResult } from '@yacrag/shared';
 import { Empty, ErrorBox, Loading, PageHead, useToast } from '@/components/ui';
 import { AppSelect } from '@/components/app-select';
+import { TablePager, usePageSize } from '@/components/table-pager';
 import { api } from '@/lib/api';
 import { download, fmtDateTime, fmtNumber } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
@@ -58,9 +59,6 @@ const M = defineMessages({
     more: 'ganze Antwort',
     less: 'kürzer',
     empty: 'Keine Fragen für diese Auswahl.',
-    prev: 'Zurück',
-    next: 'Weiter',
-    range: (from: number, to: number, total: string) => `${from}–${to} von ${total}`,
     exportCsv: 'Export CSV',
     csvHead: [
       'Zeit',
@@ -110,9 +108,6 @@ const M = defineMessages({
     more: 'whole answer',
     less: 'shorter',
     empty: 'No questions for this selection.',
-    prev: 'Previous',
-    next: 'Next',
-    range: (from: number, to: number, total: string) => `${from}–${to} of ${total}`,
     exportCsv: 'Export CSV',
     csvHead: ['Time', 'Workspace', 'Category', 'Question', 'Answer', 'Sources', 'Nothing found', 'Rating', 'Comment'],
     yes: 'yes',
@@ -123,7 +118,6 @@ const M = defineMessages({
   },
 });
 
-const PAGE = 50;
 const csv = (v: string) => `"${v.replace(/"/g, '""')}"`;
 
 /** Questions and answers of the chats, anonymous, with ratings and the categories the language model chose. */
@@ -139,7 +133,9 @@ function AnalyticsPage() {
   const [notFound, setNotFound] = useState(false);
   const [input, setInput] = useState('');
   const [q, setQ] = useState('');
-  const [offset, setOffset] = useState(0);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = usePageSize();
+  const offset = page * pageSize;
   const [kbId, setKbId] = useState('');
   const [busy, setBusy] = useState(false);
   const settings = useSettings();
@@ -152,7 +148,7 @@ function AnalyticsPage() {
     return () => clearTimeout(id);
   }, [input]);
   // Every filter change starts on the first page.
-  useEffect(() => setOffset(0), [workspaceId, days, rating, category, notFound, q, kbId]);
+  useEffect(() => setPage(0), [workspaceId, days, rating, category, notFound, q, kbId]);
   // A knowledge base of another workspace does not apply after a switch.
   useEffect(() => setKbId(''), [workspaceId]);
 
@@ -166,8 +162,8 @@ function AnalyticsPage() {
     q: q || undefined,
   };
   const data = useQuery({
-    queryKey: ['analytics', query, offset],
-    queryFn: () => api<AnalyticsResult>('/api/admin/analytics', { query: { ...query, limit: PAGE, offset } }),
+    queryKey: ['analytics', query, offset, pageSize],
+    queryFn: () => api<AnalyticsResult>('/api/admin/analytics', { query: { ...query, limit: pageSize, offset } }),
     placeholderData: keepPreviousData,
     enabled,
   });
@@ -377,29 +373,16 @@ function AnalyticsPage() {
               ))}
             </tbody>
           </table>
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
-            <span className="small muted">{t.range(offset + 1, offset + items.length, fmtNumber(total))}</span>
-            {total > PAGE ? (
-              <span className="row" style={{ gap: 6 }}>
-                <button
-                  type="button"
-                  className="btn sm"
-                  disabled={offset === 0}
-                  onClick={() => setOffset(Math.max(0, offset - PAGE))}
-                >
-                  {t.prev}
-                </button>
-                <button
-                  type="button"
-                  className="btn sm"
-                  disabled={offset + PAGE >= total}
-                  onClick={() => setOffset(offset + PAGE)}
-                >
-                  {t.next}
-                </button>
-              </span>
-            ) : null}
-          </div>
+          <TablePager
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            onPageChange={setPage}
+            onPageSizeChange={(n) => {
+              setPageSize(n);
+              setPage(0);
+            }}
+          />
         </>
       ) : null}
     </div>

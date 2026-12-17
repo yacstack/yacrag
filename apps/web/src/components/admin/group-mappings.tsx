@@ -10,6 +10,7 @@ import { defineMessages, useT } from '@/lib/i18n';
 import { authConfigQuery, qk } from '@/lib/queries';
 import { useWorkspace } from '@/lib/workspace';
 import type { AdminWorkspace, GrantableTenantRole } from '@/lib/types';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 const PROVIDER: Record<string, string> = { entra: 'Entra', keycloak: 'Keycloak' };
 const TENANT_ROLES: GrantableTenantRole[] = ['workspace_creator', 'tenant_admin'];
@@ -77,10 +78,14 @@ export function GroupMappingsPanel() {
   const toast = useToast();
   const cfg = useQuery(authConfigQuery);
   const workspaces = useAdminWorkspaces();
-  const mappings = useQuery({ queryKey: ['admin-mappings'], queryFn: () => api<GroupMapping[]>('/api/admin/mappings') });
+  const mappings = useQuery({
+    queryKey: ['admin-mappings'],
+    queryFn: () => api<GroupMapping[]>('/api/admin/mappings'),
+  });
   // With a workspace chosen at the top, only its mappings show (tenant roles always).
   const { workspaceId } = useWorkspace();
   const shown = (mappings.data ?? []).filter((m) => !workspaceId || m.tenantRole || m.workspaceId === workspaceId);
+  const { pageItems, pager } = usePagination(shown, workspaceId ?? '');
   const [del, setDel] = useState<GroupMapping | null>(null);
   const idp = PROVIDER[cfg.data?.oidc?.provider ?? ''] ?? 'IdP';
   const refresh = async () => {
@@ -96,7 +101,7 @@ export function GroupMappingsPanel() {
         {mappings.error ? <ErrorBox error={mappings.error} /> : null}
         <table className="t">
           <tbody>
-            {shown.map((m) => (
+            {pageItems.map((m) => (
               <tr key={m.id}>
                 <td>
                   <span className="chip">
@@ -122,6 +127,7 @@ export function GroupMappingsPanel() {
             ) : null}
           </tbody>
         </table>
+        <TablePager {...pager} />
       </div>
       <MappingForm workspaces={workspaces.data ?? []} idp={idp} onSaved={refresh} />
       {del ? (
@@ -209,7 +215,10 @@ function MappingForm({
             options={[{ value: '', label: t.pleaseChoose }]}
             groups={[
               { label: t.workspace, options: workspaces.map((w) => ({ value: `ws:${w.id}`, label: w.name })) },
-              { label: t.tenantRole, options: TENANT_ROLES.map((r) => ({ value: `role:${r}`, label: t.tenantRoles[r] })) },
+              {
+                label: t.tenantRole,
+                options: TENANT_ROLES.map((r) => ({ value: `role:${r}`, label: t.tenantRoles[r] })),
+              },
             ]}
           />
         </div>

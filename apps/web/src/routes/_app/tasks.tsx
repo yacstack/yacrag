@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
 import type { TaskRow } from '@/lib/types';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 export const Route = createFileRoute('/_app/tasks')({
   component: JobsPage,
@@ -22,7 +23,12 @@ const STATUS: Record<TaskRow['status'], string> = {
 
 const M = defineMessages({
   de: {
-    kinds: { retag: 'Neu-Tagging', reindex: 'Neu-Indexierung', sync: 'Synchronisierung', research: 'Recherche' } as Record<string, string>,
+    kinds: {
+      retag: 'Neu-Tagging',
+      reindex: 'Neu-Indexierung',
+      sync: 'Synchronisierung',
+      research: 'Recherche',
+    } as Record<string, string>,
     cancelRequested: 'Abbruch angefordert',
     cancelFailed: 'Abbrechen fehlgeschlagen',
     title: 'Jobs & Tasks',
@@ -73,6 +79,7 @@ function JobsPage() {
     queryFn: () => api<TaskRow[]>('/api/tasks'),
     refetchInterval: (q) => (q.state.data?.some((t) => t.status === 'working') ? 5_000 : false),
   });
+  const { pageItems, pager } = usePagination(tasks.data);
 
   const cancel = async (task: TaskRow) => {
     setBusy(task.id);
@@ -111,7 +118,7 @@ function JobsPage() {
             </tr>
           </thead>
           <tbody>
-            {tasks.data.map((task) => {
+            {pageItems.map((task) => {
               const p = progressOf(task);
               const open = task.status === 'working' || task.status === 'input_required';
               return (
@@ -173,6 +180,7 @@ function JobsPage() {
           </tbody>
         </table>
       ) : null}
+      <TablePager {...pager} />
     </div>
   );
 }

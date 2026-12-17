@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
 import type { AdminWorkspace, Invite, InviteResult } from '@/lib/types';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 const M = defineMessages({
   de: {
@@ -130,6 +131,7 @@ export function WorkspaceInvites({ workspaces }: { workspaces: AdminWorkspace[] 
     await qc.invalidateQueries({ queryKey: ['admin-invites', ws?.id] });
     await qc.invalidateQueries({ queryKey: ['admin-workspaces'] });
   };
+  const { pageItems, pager } = usePagination(invites.data, ws?.id ?? null);
   if (!ws) return null;
 
   const resend = async (i: Invite) => {
@@ -180,7 +182,7 @@ export function WorkspaceInvites({ workspaces }: { workspaces: AdminWorkspace[] 
               </tr>
             </thead>
             <tbody>
-              {invites.data.map((i) => (
+              {pageItems.map((i) => (
                 <tr key={i.id}>
                   <td>{i.email}</td>
                   <td>{i.role === 'admin' ? t.admin : t.member}</td>
@@ -211,6 +213,7 @@ export function WorkspaceInvites({ workspaces }: { workspaces: AdminWorkspace[] 
             </tbody>
           </table>
         ) : null}
+        <TablePager {...pager} />
         {resent && !resent.mailSent ? (
           resent.account === 'existing' ? (
             <div className="notice info small" style={{ marginTop: 8 }}>

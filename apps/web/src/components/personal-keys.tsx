@@ -7,6 +7,7 @@ import { ConfirmDialog, CopyButton, ErrorBox, Loading, useToast } from '@/compon
 import { api } from '@/lib/api';
 import { fmtDate, fmtRelative, neverLabel } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 const M = defineMessages({
   de: {
@@ -95,6 +96,7 @@ export function PersonalKeys({ onCreated }: { onCreated: (key: string) => void }
 
   const active = keys.data?.filter((k) => !state(k)) ?? [];
   const inactive = keys.data?.filter((k) => state(k)) ?? [];
+  const { pageItems, pager } = usePagination([...active, ...inactive]);
 
   return (
     <div className="pkeys">
@@ -156,7 +158,7 @@ export function PersonalKeys({ onCreated }: { onCreated: (key: string) => void }
             </tr>
           </thead>
           <tbody>
-            {[...active, ...inactive].map((k) => (
+            {pageItems.map((k) => (
               <tr key={k.id} className={state(k) ? 'muted' : ''}>
                 <td>
                   <KeyRound className="i" /> {k.name}
@@ -177,6 +179,7 @@ export function PersonalKeys({ onCreated }: { onCreated: (key: string) => void }
           </tbody>
         </table>
       ) : null}
+      <TablePager {...pager} />
 
       {revoke ? (
         <ConfirmDialog

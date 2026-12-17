@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 export const Route = createFileRoute('/_app/admin/skills')({
   component: SkillsPage,
@@ -98,6 +99,7 @@ function SkillsPage() {
   });
   const [editing, setEditing] = useState<TenantSkill | 'new' | null>(null);
   const [removing, setRemoving] = useState<TenantSkill | null>(null);
+  const { pageItems, pager } = usePagination(skills.data);
 
   if (!access.tenantAdmin)
     return (
@@ -151,7 +153,7 @@ function SkillsPage() {
               </tr>
             </thead>
             <tbody>
-              {list.map((s) => (
+              {pageItems.map((s) => (
                 <tr key={s.name}>
                   <td className="mono">
                     <b>{s.name}</b>
@@ -176,6 +178,7 @@ function SkillsPage() {
             </tbody>
           </table>
         ) : null}
+        <TablePager {...pager} />
       </div>
 
       {editing ? (

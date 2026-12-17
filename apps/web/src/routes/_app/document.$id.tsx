@@ -15,6 +15,7 @@ import { useMe, useSettings } from '@/lib/queries';
 import type { DocumentChunk, DocumentDetail } from '@/lib/types';
 import { originalHref } from '@/lib/original';
 import { usePageNames, usePageTitle } from '@/lib/page-title';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 export const Route = createFileRoute('/_app/document/$id')({
   component: DocumentPage,
@@ -108,6 +109,7 @@ function DocumentPage() {
   const access = accessOf(me);
   const doc = useQuery({ queryKey: ['document', id], queryFn: () => api<DocumentDetail>(`/api/documents/${id}`) });
   const d = doc.data;
+  const refs = usePagination(d?.references);
   const wsAdmin = d ? d.workspaceIds.some((w) => access.isWorkspaceAdmin(w)) : false;
   const canEdit = wsAdmin;
   const chunks = useQuery({
@@ -255,7 +257,7 @@ function DocumentPage() {
           {showRefs ? (
             <table className="t" style={{ marginTop: 8 }}>
               <tbody>
-                {d.references.map((r, i) => (
+                {refs.pageItems.map((r, i) => (
                   <tr key={`${r.target}-${i}`}>
                     <td className="small">{r.kind}</td>
                     <td className="small" style={{ overflowWrap: 'anywhere' }}>
@@ -273,6 +275,7 @@ function DocumentPage() {
               </tbody>
             </table>
           ) : null}
+          {showRefs ? <TablePager {...refs.pager} /> : null}
           {showMeta ? (
             <div className="kv small" style={{ marginTop: 8 }}>
               {Object.entries(d.metatags).map(([k, v]) => (

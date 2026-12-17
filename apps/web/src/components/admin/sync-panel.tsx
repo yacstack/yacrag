@@ -11,6 +11,7 @@ import { fmtDateTime, fmtDuration, fmtElapsed, fmtNumber } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
 import type { ConnectorDetail, ConnectorWithSync } from '@/lib/types';
 import { useWorkspace } from '@/lib/workspace';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 const M = defineMessages({
   de: {
@@ -148,6 +149,8 @@ export function SyncPanel() {
       (b.sync.startedAt ?? '').localeCompare(a.sync.startedAt ?? ''),
   );
   const now = useNow(running.length > 0);
+  const sources = usePagination(sorted, workspaceId ?? '');
+  const errors = usePagination(failures);
 
   return (
     <>
@@ -202,7 +205,7 @@ export function SyncPanel() {
             </tr>
           </thead>
           <tbody>
-            {sorted.map((c) => (
+            {sources.pageItems.map((c) => (
               <tr key={c.id}>
                 <td className="small">{fmtDateTime(c.sync.startedAt)}</td>
                 <td>
@@ -240,6 +243,7 @@ export function SyncPanel() {
           </tbody>
         </table>
       ) : null}
+      <TablePager {...sources.pager} />
       <div className="card" style={{ marginTop: 12 }}>
         <h5>{t.errorsPerDocument}</h5>
         {withErrors.length === 0 ? (
@@ -247,7 +251,7 @@ export function SyncPanel() {
         ) : failures.length ? (
           <table className="t">
             <tbody>
-              {failures.map((f, i) => (
+              {errors.pageItems.map((f, i) => (
                 <tr key={i}>
                   <td className="small muted" style={{ whiteSpace: 'nowrap' }}>
                     {fmtDateTime(f.at)}
@@ -268,6 +272,7 @@ export function SyncPanel() {
         ) : (
           <Loading />
         )}
+        <TablePager {...errors.pager} />
         <div className="small muted" style={{ marginTop: 6 }}>
           {t.footer}
         </div>

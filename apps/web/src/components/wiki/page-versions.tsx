@@ -10,6 +10,7 @@ import { defineMessages, useT } from '@/lib/i18n';
 import { toEditorText } from '@/lib/frontmatter';
 import type { WikiVersionText } from '@/lib/types';
 import { DiffView } from './diff-view';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 const M = defineMessages({
   de: {
@@ -61,6 +62,7 @@ export function PageVersions({
     queryFn: () => api<WikiVersion[]>(`/api/wiki/pages/${page.id}/versions`),
   });
   const list = useMemo(() => [...(versions.data ?? [])].sort((a, b) => b.version - a.version), [versions.data]);
+  const { pageItems, pager } = usePagination(list);
   const v = selected ?? list[0]?.version ?? page.version;
   const prevVersion = list.filter((x) => x.version < v).map((x) => x.version)[0];
   const cur = useQuery({
@@ -110,7 +112,7 @@ export function PageVersions({
         {versions.error ? <ErrorBox error={versions.error} /> : null}
         <table className="t">
           <tbody>
-            {list.map((x) => (
+            {pageItems.map((x) => (
               <tr
                 key={x.version}
                 className="clickable"
@@ -135,6 +137,7 @@ export function PageVersions({
             ))}
           </tbody>
         </table>
+        <TablePager {...pager} />
       </div>
       <div>
         <div className="row" style={{ marginBottom: 8 }}>

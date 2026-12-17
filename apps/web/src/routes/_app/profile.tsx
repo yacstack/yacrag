@@ -12,6 +12,7 @@ import { defineMessages, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import type { TaskRow } from '@/lib/types';
 import { usePageNames, usePageTitle } from '@/lib/page-title';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 export const Route = createFileRoute('/_app/profile')({
   component: ProfilePage,
@@ -124,6 +125,7 @@ function ProfilePage() {
     staleTime: Infinity,
   });
   const tasks = useQuery({ queryKey: ['tasks'], queryFn: () => api<TaskRow[]>('/api/tasks'), refetchInterval: 15_000 });
+  const { pageItems: taskRows, pager: taskPager } = usePagination(tasks.data);
   // The MCP endpoint is /mcp below MCP_PUBLIC_URL; the clients need the full address.
   const mcpUrl = web.data?.mcpUrl ? `${web.data.mcpUrl.replace(/\/+$/, '')}/mcp` : null;
   // The key just created, shown once; the guide puts it into its snippets until the page is left.
@@ -225,7 +227,7 @@ function ProfilePage() {
               </tr>
             </thead>
             <tbody>
-              {tasks.data.map((task) => (
+              {taskRows.map((task) => (
                 <tr key={task.id}>
                   <td>
                     {task.kind}
@@ -266,6 +268,7 @@ function ProfilePage() {
             </tbody>
           </table>
         ) : null}
+        <TablePager {...taskPager} />
       </div>
       <div className="card" style={{ marginTop: 12 }}>
         <h5>{t.personalGrants}</h5>

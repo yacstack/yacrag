@@ -12,6 +12,7 @@ import { fmtDate, fmtRelative, neverLabel } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { Checkbox } from '@/components/shadcn/checkbox';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 export const Route = createFileRoute('/_app/admin/api')({
   component: ApiPage,
@@ -147,6 +148,7 @@ function ApiPage() {
   const list = (keys.data ?? []).filter(
     (k) => (showRevoked || !k.revokedAt) && (!workspaceId || k.allWorkspaces || k.workspaceIds.includes(workspaceId)),
   );
+  const { pageItems, pager } = usePagination(list, `${workspaceId ?? ''}|${showRevoked}`);
 
   if (!access.tenantAdmin)
     return (
@@ -187,7 +189,7 @@ function ApiPage() {
               </tr>
             </thead>
             <tbody>
-              {list.map((k) => {
+              {pageItems.map((k) => {
                 const expired = new Date(k.expiresAt).getTime() < now;
                 return (
                   <tr key={k.id}>
@@ -234,6 +236,7 @@ function ApiPage() {
             </tbody>
           </table>
         ) : null}
+        <TablePager {...pager} />
         <div className="small muted" style={{ marginTop: 6 }}>
           {t.hashOnly}
         </div>

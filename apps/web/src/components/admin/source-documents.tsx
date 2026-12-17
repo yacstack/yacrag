@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useEffect, useState } from 'react';
 import { ExternalLink, Search, Trash2 } from 'lucide-react';
 import { ConfirmDialog, ErrorBox, Loading, useToast } from '@/components/ui';
+import { TablePager, usePageSize } from '@/components/table-pager';
 import { accessOf } from '@/lib/access';
 import { api } from '@/lib/api';
 import { fmtDateTime, fmtNumber } from '@/lib/format';
@@ -24,9 +25,6 @@ const M = defineMessages({
     noneForSearch: 'Keine Treffer.',
     open: 'Original öffnen',
     hint: 'Ein Klick auf den Titel zeigt Volltext, Chunks und Attribute des Dokuments.',
-    prev: 'Zurück',
-    next: 'Weiter',
-    range: (from: number, to: number, total: string) => `${from}–${to} von ${total}`,
     delete: 'Löschen',
     deleteTitle: 'Datei löschen?',
     deleteText: (name: string) =>
@@ -45,9 +43,6 @@ const M = defineMessages({
     noneForSearch: 'No matches.',
     open: 'Open original',
     hint: 'Click a title to see the full text, chunks and attributes of the document.',
-    prev: 'Previous',
-    next: 'Next',
-    range: (from: number, to: number, total: string) => `${from}–${to} of ${total}`,
     delete: 'Delete',
     deleteTitle: 'Delete file?',
     deleteText: (name: string) =>
@@ -55,8 +50,6 @@ const M = defineMessages({
     deleted: 'Deleted',
   },
 });
-
-const PAGE = 50;
 
 /** Workspace of an uploaded document (source `upload-<workspace>`); only those can be deleted here. */
 const uploadWorkspace = (connectorId: string) => /^upload-(.+)$/.exec(connectorId)?.[1] ?? null;
@@ -84,7 +77,9 @@ export function DocumentsCard({
   const t = useT(M);
   const [input, setInput] = useState('');
   const [q, setQ] = useState('');
-  const [offset, setOffset] = useState(0);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = usePageSize();
+  const offset = page * pageSize;
   const qc = useQueryClient();
   const toast = useToast();
   const me = useMe();
@@ -102,20 +97,33 @@ export function DocumentsCard({
   useEffect(() => {
     const id = setTimeout(() => {
       setQ(input.trim());
-      setOffset(0);
+      setPage(0);
     }, 300);
     return () => clearTimeout(id);
   }, [input]);
 
   const docs = useQuery({
-    queryKey: ['source-documents', filter.connectorId ?? null, filter.kbId ?? null, filter.workspaceId ?? null, filter.sourceType ?? null, q, offset],
+    queryKey: [
+      'source-documents',
+      filter.connectorId ?? null,
+      filter.kbId ?? null,
+      filter.workspaceId ?? null,
+      filter.sourceType ?? null,
+      q,
+      offset,
+      pageSize,
+    ],
     queryFn: () =>
       api<{ items: DocumentDetail[]; total: number }>('/api/documents', {
-        query: { ...filter, q: q || undefined, limit: PAGE, offset },
+        query: { ...filter, q: q || undefined, limit: pageSize, offset },
       }),
     placeholderData: keepPreviousData,
   });
   const total = docs.data?.total ?? 0;
+  // Rows deleted on the last page: go back to the last page that still has rows.
+  useEffect(() => {
+    if (docs.data && page > 0 && offset >= total) setPage(Math.max(0, Math.ceil(total / pageSize) - 1));
+  }, [docs.data, page, offset, total, pageSize]);
   const items = (docs.data?.items ?? []).filter((d) => !gone.has(d.id));
 
   return (
@@ -126,12 +134,23 @@ export function DocumentsCard({
         </h5>
         <label className="row" style={{ gap: 6, alignItems: 'center', minWidth: 260 }}>
           <Search className="i" aria-hidden />
-          <input className="input" type="search" placeholder={t.search} aria-label={t.search} value={input} onChange={(e) => setInput(e.target.value)} />
+          <input
+            className="input"
+            type="search"
+            placeholder={t.search}
+            aria-label={t.search}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+          />
         </label>
       </div>
       {docs.error ? <ErrorBox error={docs.error} /> : null}
       {docs.isPending ? <Loading /> : null}
-      {docs.data && !items.length ? <div className="small muted" style={{ marginTop: 8 }}>{q ? t.noneForSearch : t.none}</div> : null}
+      {docs.data && !items.length ? (
+        <div className="small muted" style={{ marginTop: 8 }}>
+          {q ? t.noneForSearch : t.none}
+        </div>
+      ) : null}
       {items.length ? (
         <>
           <table className="t" style={{ marginTop: 8 }}>
@@ -155,18 +174,29 @@ export function DocumentsCard({
                     {(() => {
                       // Local originals open only through the platform's protected copy, never by their storage address.
                       const href = originalHref(d, { inline: true });
-                      const label = d.hasFile || !/^https?:\/\//.test(d.source.uri) ? (d.source.path ?? d.source.externalId) : d.source.uri;
+                      const label =
+                        d.hasFile || !/^https?:\/\//.test(d.source.uri)
+                          ? (d.source.path ?? d.source.externalId)
+                          : d.source.uri;
                       return href ? (
                         <div className="small muted">
                           <a href={href} target="_blank" rel="noopener noreferrer" title={t.open} className="muted">
-                            {label} <ExternalLink style={{ width: 12, height: 12, display: 'inline', verticalAlign: '-2px' }} aria-hidden />
+                            {label}{' '}
+                            <ExternalLink
+                              style={{ width: 12, height: 12, display: 'inline', verticalAlign: '-2px' }}
+                              aria-hidden
+                            />
                           </a>
                         </div>
                       ) : (
                         <div className="small muted">{d.source.path ?? d.source.externalId}</div>
                       );
                     })()}
-                    {d.processingMessage ? <div className="small" style={{ color: 'var(--warn)' }}>{d.processingMessage}</div> : null}
+                    {d.processingMessage ? (
+                      <div className="small" style={{ color: 'var(--warn)' }}>
+                        {d.processingMessage}
+                      </div>
+                    ) : null}
                   </td>
                   {sourceNames ? <td className="small">{sourceNames.get(d.connectorId) ?? d.source.type}</td> : null}
                   <td className="small" style={{ whiteSpace: 'nowrap' }}>
@@ -176,7 +206,13 @@ export function DocumentsCard({
                   {items.some(canDelete) ? (
                     <td style={{ textAlign: 'right' }}>
                       {canDelete(d) ? (
-                        <button type="button" className="ib" title={t.delete} aria-label={t.delete} onClick={() => setDeleting(d)}>
+                        <button
+                          type="button"
+                          className="ib"
+                          title={t.delete}
+                          aria-label={t.delete}
+                          onClick={() => setDeleting(d)}
+                        >
                           <Trash2 className="i" />
                         </button>
                       ) : null}
@@ -186,20 +222,18 @@ export function DocumentsCard({
               ))}
             </tbody>
           </table>
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 8, gap: 8 }}>
-            <span className="small muted">
-              {t.range(offset + 1, offset + items.length, fmtNumber(total))} · {t.hint}
-            </span>
-            {total > PAGE ? (
-              <span className="row" style={{ gap: 6 }}>
-                <button type="button" className="btn sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
-                  {t.prev}
-                </button>
-                <button type="button" className="btn sm" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>
-                  {t.next}
-                </button>
-              </span>
-            ) : null}
+          <TablePager
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            onPageChange={setPage}
+            onPageSizeChange={(n) => {
+              setPageSize(n);
+              setPage(0);
+            }}
+          />
+          <div className="small muted" style={{ marginTop: 4 }}>
+            {t.hint}
           </div>
         </>
       ) : null}
@@ -232,12 +266,14 @@ export function DocumentsCard({
 const TM = defineMessages({
   de: {
     tags: 'Schlagwörter dieser Quelle',
-    tagsHint: 'Von der KI beim Import vergeben oder aus der Quelle übernommen; die Zahl nennt die Dokumente. Ein Klick sucht in dieser Quelle.',
+    tagsHint:
+      'Von der KI beim Import vergeben oder aus der Quelle übernommen; die Zahl nennt die Dokumente. Ein Klick sucht in dieser Quelle.',
     noTags: 'Noch keine Schlagwörter.',
   },
   en: {
     tags: 'Keywords of this source',
-    tagsHint: 'Assigned by the AI at import or taken from the source; the number counts the documents. A click searches this source.',
+    tagsHint:
+      'Assigned by the AI at import or taken from the source; the number counts the documents. A click searches this source.',
     noTags: 'No keywords yet.',
   },
 });

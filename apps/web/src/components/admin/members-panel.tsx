@@ -10,6 +10,7 @@ import { defineMessages, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import { useWorkspace } from '@/lib/workspace';
 import type { AdminUser, WorkspaceMember } from '@/lib/types';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 interface PersonRow {
   id: string;
@@ -143,6 +144,7 @@ export function MembersPanel() {
       )
       .sort((a, b) => a.name.localeCompare(b.name, intlLocale()));
   }, [users.data, members, visible, q, workspaceId]);
+  const { pageItems, pager } = usePagination(rows, `${q}|${workspaceId ?? ''}`);
 
   const syncNow = async () => {
     setSyncing(true);
@@ -200,7 +202,7 @@ export function MembersPanel() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => {
+            {pageItems.map((r) => {
               const admins = r.memberships.filter((m) => m.role === 'admin');
               return (
                 <tr key={r.id}>
@@ -232,6 +234,7 @@ export function MembersPanel() {
           </tbody>
         </table>
       ) : null}
+      <TablePager {...pager} />
     </>
   );
 }

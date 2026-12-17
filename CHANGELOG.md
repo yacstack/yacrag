@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.2.5] – 2026-12-17
+
+### Changed
+
+- **Served file type comes from the content:** A document's `mimeType` and the `Content-Type` of `GET /api/documents/:id/file` are now the type found in the file, no longer the type the source or uploader declared. Images go to OCR with their real type. Documents indexed before keep their old value until they are indexed again. Code in [pipeline.ts](packages/core/src/pipeline.ts).
+- **Upload bar shows blocked files:** An upload refused by the file validation shows as failed with its reason, not as done. Code in [push.ts](packages/services/src/push.ts).
+
+### Security
+
+- **File validation, no suspicious or encrypted files:** Every file from every source (uploads, push API, sync agent, all connectors) is checked before it is parsed. It is blocked when its content is not the type its extension or declared MIME type claims, when it is an executable, archive, SVG, UTF-16 text or other unsupported type, a macro-enabled or legacy Office file (`docm`, `xlsm`, `doc`, `xls` …, also when renamed), a password-protected PDF or Office file, a PDF with data hidden after its end (e.g. an appended ZIP) or without an end, or a ZIP over the limits. A blocked file becomes a document with processing status `blocked` and the reason (processing log, push status `blocked`), but no text, chunks, summary or tags, and no language model sees it. Its file is never served (`hasFile: false`, `404 blocked_file`), and `keepCopy` sources keep no copy of it. Type detection uses [`file-type`](https://github.com/sindresorhus/file-type) and runs in the extraction threads. Code in [validate.ts](packages/core/src/validate.ts), docs in [05-ingest-pipeline.md](docs/kb/05-ingest-pipeline.md#5-file-validation-and-language).
+
+## [0.2.4] – 2026-12-17
+
+### Added
+
+- **Pagination for all tables:** Lists in the web app now show a footer with the visible rows („1–25 of 312“), a choice of rows per page (10, 25, 50, 100) and page buttons (first, previous, page numbers, next, last). The footer only appears with more than 10 rows. The chosen page size applies to all tables and is kept in the browser (`kb-page-size`), default 25. A new search or filter goes back to the first page. Documents and Analytics load each page from the API (`limit`/`offset`), all other tables page the list they already loaded: media per folder, drafts, jobs, sources with runs and log, audit log, knowledge bases, workspaces, MCP skills, API keys, members, roles, invitations, group mappings, sync overview and details, wiki spaces, page versions and document references. Code in [table-pager.tsx](apps/web/src/components/table-pager.tsx) and [page-list.ts](apps/web/src/lib/page-list.ts).
+
+### Changed
+
+- **Choose the knowledge base before uploading:** On „My documents“, „Media“ and the sources pages the upload bar now asks „Which knowledge base?“ when the workspace has knowledge bases the person can upload into (workspace admins: every one except the standard one; members: those that already hold the source „Uploads“ or one of its folders). Upload and „From URL“ stay locked until a knowledge base or „None – only All content“ is chosen; `?kb=<id>` preselects it. On a knowledge base's own page the target is fixed and shown. Code in [kb-upload-bar.tsx](apps/web/src/components/kb-upload-bar.tsx) and [kb-upload.ts](apps/web/src/lib/kb-upload.ts).
+
 ## [0.2.3] – 2026-12-17
 
 ### Fixed

@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { ConnectorActions } from '@/components/admin/connector-actions';
 import { SyncPanel } from '@/components/admin/sync-panel';
-import { DOCUMENT_ACCEPT, UploadBar } from '@/components/upload-bar';
+import { DOCUMENT_ACCEPT } from '@/components/upload-bar';
+import { KbUploadBar } from '@/components/kb-upload-bar';
 import { DeleteSourceDialog } from '@/components/admin/delete-source-dialog';
 import { Empty, ErrorBox, Loading, PageHead, SyncStatusBadge } from '@/components/ui';
 import { accessOf } from '@/lib/access';
@@ -15,6 +16,7 @@ import { defineMessages, msg, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import type { ConnectorWithSync } from '@/lib/types';
 import { useWorkspace } from '@/lib/workspace';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 export const Route = createFileRoute('/_app/admin/sources/')({
   validateSearch: (s: Record<string, unknown>): { tab?: 'sync' } => ({ tab: s.tab === 'sync' ? 'sync' : undefined }),
@@ -37,7 +39,8 @@ const M = defineMessages({
     workspaceScope: (name: string) => ` · Workspace ${name}`,
     title: (scope: string) => `Quellen${scope}`,
     uploadDocs: 'Dokumente hochladen',
-    uploadDocsHint: 'PDF, Word, Excel, PowerPoint, Text, Markdown, CSV, HTML bis 25 MB je Datei, in die Quelle „Uploads“ dieses Workspace.',
+    uploadDocsHint:
+      'PDF, Word, Excel, PowerPoint, Text, Markdown, CSV, HTML bis 25 MB je Datei, in die Quelle „Uploads“ dieses Workspace.',
     create: 'Quelle anlegen',
     tabs: 'Ansicht',
     tabList: 'Übersicht',
@@ -70,7 +73,8 @@ const M = defineMessages({
     workspaceScope: (name: string) => ` · Workspace ${name}`,
     title: (scope: string) => `Sources${scope}`,
     uploadDocs: 'Upload documents',
-    uploadDocsHint: 'PDF, Word, Excel, PowerPoint, text, Markdown, CSV, HTML up to 25 MB per file, into the source „Uploads“ of this workspace.',
+    uploadDocsHint:
+      'PDF, Word, Excel, PowerPoint, text, Markdown, CSV, HTML up to 25 MB per file, into the source „Uploads“ of this workspace.',
     create: 'Add source',
     tabs: 'View',
     tabList: 'Overview',
@@ -127,6 +131,7 @@ function SourcesPage() {
   const qc = useQueryClient();
   const wsName = new Map((workspaces.data ?? me.workspaces).map((w) => [w.id, w.name]));
   const list = (connectors.data ?? []).filter((c) => !workspaceId || c.workspaceIds.includes(workspaceId));
+  const { pageItems, pager } = usePagination(list, workspaceId ?? '');
   const scope = workspaceId ? t.workspaceScope(wsName.get(workspaceId) ?? '') : '';
   const tab = Route.useSearch().tab ?? 'list';
   const navigate = useNavigate();
@@ -149,14 +154,22 @@ function SourcesPage() {
             role="tab"
             aria-selected={tab === x}
             className={tab === x ? 'on' : ''}
-            onClick={() => void navigate({ to: '/admin/sources', search: x === 'sync' ? { tab: 'sync' } : {}, replace: true })}
+            onClick={() =>
+              void navigate({ to: '/admin/sources', search: x === 'sync' ? { tab: 'sync' } : {}, replace: true })
+            }
           >
             {x === 'sync' ? t.tabSync : t.tabList}
           </button>
         ))}
       </div>
       {tab === 'list' && workspaceId && access.isWorkspaceAdmin(workspaceId) ? (
-        <UploadBar workspaceId={workspaceId} accept={DOCUMENT_ACCEPT} label={t.uploadDocs} hint={t.uploadDocsHint} onDone={() => void qc.invalidateQueries({ queryKey: ['admin-connectors'] })} />
+        <KbUploadBar
+          workspaceId={workspaceId}
+          accept={DOCUMENT_ACCEPT}
+          label={t.uploadDocs}
+          hint={t.uploadDocsHint}
+          onDone={() => void qc.invalidateQueries({ queryKey: ['admin-connectors'] })}
+        />
       ) : null}
       {tab === 'sync' ? <SyncPanel /> : null}
       {tab === 'list' && connectors.isPending ? <Loading /> : null}
@@ -177,7 +190,7 @@ function SourcesPage() {
             </tr>
           </thead>
           <tbody>
-            {list.map((c) => (
+            {pageItems.map((c) => (
               <tr key={c.id}>
                 <td>
                   <Link
@@ -230,6 +243,7 @@ function SourcesPage() {
           </tbody>
         </table>
       ) : null}
+      <TablePager {...pager} />
       {tab === 'list' ? (
         <div className="small muted" style={{ marginTop: 10 }}>
           {t.footer}

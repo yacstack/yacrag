@@ -11,6 +11,7 @@ import { download, fmtDateTime } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
 import { useMe } from '@/lib/queries';
 import type { AdminUser } from '@/lib/types';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 export const Route = createFileRoute('/_app/admin/audit')({
   component: AuditPage,
@@ -133,6 +134,7 @@ function AuditPage() {
       return true;
     });
   }, [log.data, origin, period, text, names]);
+  const { pageItems, pager } = usePagination(rows, `${origin}|${period}|${text.trim()}`);
 
   const exportCsv = () => {
     const head = t.csvHead;
@@ -186,7 +188,10 @@ function AuditPage() {
           value={origin}
           onChange={(v) => setOrigin(v)}
           aria-label={t.originLabel}
-          options={[{ value: '', label: t.originAll }, ...Object.entries(t.origin).map(([k, v]) => ({ value: k, label: v }))]}
+          options={[
+            { value: '', label: t.originAll },
+            ...Object.entries(t.origin).map(([k, v]) => ({ value: k, label: v })),
+          ]}
         />
         <input
           className="input"
@@ -242,7 +247,7 @@ function AuditPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((e) => (
+              {pageItems.map((e) => (
                 <tr key={e.id}>
                   <td className="small" style={{ whiteSpace: 'nowrap' }}>
                     {fmtDateTime(e.at)}
@@ -263,6 +268,7 @@ function AuditPage() {
               ))}
             </tbody>
           </table>
+          <TablePager {...pager} />
         </>
       ) : null}
     </div>

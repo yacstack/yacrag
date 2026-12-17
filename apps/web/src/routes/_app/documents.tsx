@@ -5,12 +5,12 @@ import { BookPlus, ExternalLink, Search, Trash2 } from 'lucide-react';
 import { AdoptDialog } from '@/components/drafts/adopt-dialog';
 import { DraftPane, DraftStatus, fetchDraft } from '@/components/drafts/draft-pane';
 import { ConfirmDialog, Empty, ErrorBox, Loading, useToast } from '@/components/ui';
-import { DOCUMENT_ACCEPT, UploadBar } from '@/components/upload-bar';
+import { DOCUMENT_ACCEPT } from '@/components/upload-bar';
+import { KbUploadBar } from '@/components/kb-upload-bar';
 import { DocumentsCard } from '@/components/admin/source-documents';
 import { api } from '@/lib/api';
 import { validateChatSearch } from '@/lib/chat-search';
 import { useActiveKb } from '@/lib/kb-scope';
-import { useKbUpload } from '@/lib/kb-upload';
 import { daysUntil, fmtRelative } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
 import { qk, useChats, useDrafts, useMe, useSources } from '@/lib/queries';
@@ -18,6 +18,7 @@ import { useWorkspace } from '@/lib/workspace';
 import type { DraftSummary } from '@/lib/types';
 import type { Draft } from '@yacrag/shared';
 import { usePageTitle } from '@/lib/page-title';
+import { TablePager, usePagination } from '@/components/table-pager';
 
 export const Route = createFileRoute('/_app/documents')({
   validateSearch: validateChatSearch,
@@ -122,8 +123,6 @@ function DraftsPage() {
   // Opened from a knowledge base's sidebar group: its documents instead of uploads and web pages (the standard one is everything).
   const kb = useActiveKb();
   const kbOwn = kb && !kb.isDefault ? kb : null;
-  // Uploads made here go into the knowledge base's folder, so they show up in its list below.
-  const kbUpload = useKbUpload(kbOwn);
   const unassigned = workspaceId ? (allDrafts.data ?? []).filter((d) => !d.workspaceId).length : 0;
   const me = useMe();
   const wsName = workspaceId ? me.workspaces.find((w) => w.id === workspaceId)?.name : null;
@@ -149,6 +148,7 @@ function DraftsPage() {
     if (status === 'changed') return changed(d);
     return true;
   });
+  const { pageItems, pager } = usePagination(rows, `${q.trim()}|${status}|${workspaceId ?? ''}`);
 
   const open = (d: DraftSummary) => {
     if (d.chatId && chatTitle.has(d.chatId))
@@ -179,9 +179,19 @@ function DraftsPage() {
           />
         </label>
       </div>
-      <UploadBar workspaceId={workspaceId} accept={DOCUMENT_ACCEPT} label={t.uploadDocs} hint={t.uploadHint} fromUrl {...kbUpload} />
+      <KbUploadBar
+        workspaceId={workspaceId}
+        accept={DOCUMENT_ACCEPT}
+        label={t.uploadDocs}
+        hint={t.uploadHint}
+        fromUrl
+      />
       {kbOwn ? (
-        <DocumentsCard key={`kb-${kbOwn.id}`} filter={{ workspaceId: kbOwn.workspaceId, kbId: kbOwn.id }} title={t.kbDocsTitle(kbOwn.name)} />
+        <DocumentsCard
+          key={`kb-${kbOwn.id}`}
+          filter={{ workspaceId: kbOwn.workspaceId, kbId: kbOwn.id }}
+          title={t.kbDocsTitle(kbOwn.name)}
+        />
       ) : workspaceId ? (
         <>
           <DocumentsCard key={workspaceId} filter={{ connectorId: `upload-${workspaceId}` }} title={t.uploadedTitle} />
@@ -222,7 +232,7 @@ function DraftsPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((d) => (
+            {pageItems.map((d) => (
               <tr
                 key={d.id}
                 className={d.id === doc ? 'clickable' : undefined}
@@ -282,6 +292,7 @@ function DraftsPage() {
           </tbody>
         </table>
       ) : null}
+      <TablePager {...pager} />
       <div className="notice info small" style={{ marginTop: 12 }}>
         {wsName ? t.shownFrom(wsName) : ''}
         {unassigned ? (
