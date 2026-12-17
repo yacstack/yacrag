@@ -58,3 +58,7 @@ claude.local.md
 
 # Brand kit (logos, palette, generators); moves to its own repo later
 /yacstack/
+
+# Real evaluation sets hold document and workspace IDs of an instance
+eval/*.json
+!eval/questions.example.json

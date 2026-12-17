@@ -14,6 +14,7 @@ import {
 import { SourceColorField } from '@/components/admin/source-color';
 import { ChunkingEditor, ConnectorFields, WorkspaceConfirm, cleanChunking } from '@/components/admin/connector-form';
 import { ErrorBox, Loading, PageHead, useToast } from '@/components/ui';
+import { UploadTarget } from '@/components/kb-upload-bar';
 import { accessOf } from '@/lib/access';
 import { api } from '@/lib/api';
 import {
@@ -85,9 +86,13 @@ const M = defineMessages({
     back: 'Zurück',
     testConnection: 'Verbindung testen',
     next: 'Weiter',
-    kbs: 'Wissensbasen',
+    kbs: 'In welche Wissensbasis?',
     kbsHint:
       'Die Quelle landet sofort in den gewählten Wissensbasen; jede Seite ist dort zu finden, sobald sie indexiert ist. „Alle Inhalte“ enthält jede Quelle ohnehin.',
+    kbNone: 'Keine – nur „Alle Inhalte“',
+    kbNoneHint:
+      'Die Quelle kommt in keine Wissensbasis, nur in „Alle Inhalte“. Später geht das mit dem Stift an der Wissensbasis.',
+    kbMissing: 'Wissensbasis wählen (oder „Keine“)',
   },
   en: {
     steps: ['Type', 'Connection', 'Scope', 'Workspace & permissions', 'Chunking', 'Schedule'],
@@ -127,9 +132,13 @@ const M = defineMessages({
     back: 'Back',
     testConnection: 'Test connection',
     next: 'Next',
-    kbs: 'Knowledge bases',
+    kbs: 'Which knowledge base?',
     kbsHint:
       'The source goes into the chosen knowledge bases right away; each page can be found there as soon as it is indexed. “All content” holds every source anyway.',
+    kbNone: 'None – only “All content”',
+    kbNoneHint:
+      'The source goes into no knowledge base, only into “All content”. You can add it later with the pencil on the knowledge base.',
+    kbMissing: 'Choose a knowledge base (or “None”)',
   },
 });
 
@@ -167,6 +176,7 @@ function NewSourcePage() {
   const [confirmed, setConfirmed] = useState(false);
   const { kb: fromKb } = Route.useSearch();
   const [kbIds, setKbIds] = useState<string[]>(() => (fromKb ? [fromKb] : []));
+  const [kbNone, setKbNone] = useState(false);
   const kbs = useKbs();
   const [chunking, setChunking] = useState<ChunkingConfig | null>(null);
   const [schedule, setSchedule] = useState<Schedule>(() => defaultSchedule(types[0]!.type));
@@ -214,6 +224,8 @@ function NewSourcePage() {
     if (i === 3) {
       if (!selected.length) return [t.pickWorkspace];
       if (!confirmed) return [t.confirmMissing];
+      // Where the source goes must be chosen on purpose, so it is not forgotten.
+      if (kbChoices.length && !chosenKbs.length && !kbNone) return [t.kbMissing];
     }
     if (i === 5 && !scheduleValid(schedule, scheduleRules(type))) return [t.scheduleInvalid];
     return [];
@@ -380,27 +392,43 @@ function NewSourcePage() {
               onConfirmed={setConfirmed}
             />
             {kbChoices.length ? (
-              <>
-                <div className="small muted" style={{ marginTop: 12 }}>
-                  {t.kbs}
-                </div>
-                <div style={{ margin: '4px 0 4px' }}>
-                  {kbChoices.map((k) => (
+              <div style={{ marginTop: 12 }}>
+                <UploadTarget
+                  chosen={chosenKbs.length > 0 || kbNone}
+                  label={t.kbs}
+                  note={chosenKbs.length ? t.kbsHint : kbNone ? t.kbNoneHint : t.kbMissing}
+                >
+                  <div>
+                    {kbChoices.map((k) => (
+                      <button
+                        key={k.id}
+                        type="button"
+                        className={`chip ${chosenKbs.includes(k.id) ? 'on' : ''}`}
+                        aria-pressed={chosenKbs.includes(k.id)}
+                        onClick={() => {
+                          setKbNone(false);
+                          setKbIds(
+                            chosenKbs.includes(k.id) ? chosenKbs.filter((x) => x !== k.id) : [...chosenKbs, k.id],
+                          );
+                        }}
+                      >
+                        {k.name}
+                      </button>
+                    ))}
                     <button
-                      key={k.id}
                       type="button"
-                      className={`chip ${chosenKbs.includes(k.id) ? 'on' : ''}`}
-                      aria-pressed={chosenKbs.includes(k.id)}
-                      onClick={() =>
-                        setKbIds(chosenKbs.includes(k.id) ? chosenKbs.filter((x) => x !== k.id) : [...chosenKbs, k.id])
-                      }
+                      className={`chip ${kbNone ? 'on' : ''}`}
+                      aria-pressed={kbNone}
+                      onClick={() => {
+                        setKbIds([]);
+                        setKbNone(!kbNone);
+                      }}
                     >
-                      {k.name}
+                      {t.kbNone}
                     </button>
-                  ))}
-                </div>
-                <div className="small muted">{t.kbsHint}</div>
-              </>
+                  </div>
+                </UploadTarget>
+              </div>
             ) : null}
           </>
         ) : null}
