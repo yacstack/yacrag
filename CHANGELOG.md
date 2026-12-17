@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.7] – 2026-12-18
+
+### Changed
+
+- **Source wizard asks for the knowledge base:** When the chosen workspaces have knowledge bases, step „Workspace & permissions“ of „Add source“ shows the highlighted box „Which knowledge base?“, the same one the upload bar uses. The wizard only goes on once at least one knowledge base or „None – only All content“ is chosen; `?kb=<id>` still preselects one. Before, the list was optional and easy to skip, so new sources often ended up only in „All content“. Code in [sources.new.tsx](apps/web/src/routes/_app/admin/sources.new.tsx), docs in [13-web-app.md](docs/kb/13-web-app.md).
+
 ## [0.2.6] – 2026-12-17
 
 ### Added
