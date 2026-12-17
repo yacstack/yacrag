@@ -10,6 +10,7 @@ import { DocumentsCard } from '@/components/admin/source-documents';
 import { api } from '@/lib/api';
 import { validateChatSearch } from '@/lib/chat-search';
 import { useActiveKb } from '@/lib/kb-scope';
+import { useKbUpload } from '@/lib/kb-upload';
 import { daysUntil, fmtRelative } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
 import { qk, useChats, useDrafts, useMe, useSources } from '@/lib/queries';
@@ -121,6 +122,8 @@ function DraftsPage() {
   // Opened from a knowledge base's sidebar group: its documents instead of uploads and web pages (the standard one is everything).
   const kb = useActiveKb();
   const kbOwn = kb && !kb.isDefault ? kb : null;
+  // Uploads made here go into the knowledge base's folder, so they show up in its list below.
+  const kbUpload = useKbUpload(kbOwn);
   const unassigned = workspaceId ? (allDrafts.data ?? []).filter((d) => !d.workspaceId).length : 0;
   const me = useMe();
   const wsName = workspaceId ? me.workspaces.find((w) => w.id === workspaceId)?.name : null;
@@ -176,7 +179,7 @@ function DraftsPage() {
           />
         </label>
       </div>
-      <UploadBar workspaceId={workspaceId} accept={DOCUMENT_ACCEPT} label={t.uploadDocs} hint={t.uploadHint} fromUrl />
+      <UploadBar workspaceId={workspaceId} accept={DOCUMENT_ACCEPT} label={t.uploadDocs} hint={t.uploadHint} fromUrl {...kbUpload} />
       {kbOwn ? (
         <DocumentsCard key={`kb-${kbOwn.id}`} filter={{ workspaceId: kbOwn.workspaceId, kbId: kbOwn.id }} title={t.kbDocsTitle(kbOwn.name)} />
       ) : workspaceId ? (

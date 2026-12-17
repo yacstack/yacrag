@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.3] – 2026-12-17
+
+### Fixed
+
+- **Uploads from a knowledge base land in it:** „My documents“ and „Media“ opened from a knowledge base (`?kb=<id>`) uploaded into the top level of the source „Uploads“, so the files were indexed but did not belong to the knowledge base and its list stayed empty. Now they go into the knowledge base's folder there, like uploads on the admin page; a workspace admin's first upload adds that folder to the knowledge base. For members, uploads go into that folder only once it exists; until then they still go to the top level. Code in [kb-upload.ts](apps/web/src/lib/kb-upload.ts), docs in [13-web-app.md](docs/kb/13-web-app.md).
+- **Chats only under their knowledge base:** A chat that asked a knowledge base other than the standard one appeared under that knowledge base and again under „Alle Inhalte“. Now it appears only under its knowledge base; „Alle Inhalte“ keeps the chats that asked no other one. Code in [_app.tsx](apps/web/src/routes/_app.tsx).
+
 ## [0.2.2] – 2026-12-17
 
 ### Added

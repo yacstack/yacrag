@@ -560,16 +560,24 @@ function Shell({ me }: { me: MeResponse }) {
     const showWs = new Set(list.map((k) => k.workspaceId)).size > 1;
     if (!list.length) return [{ id: 'all', kb: null, name: t.allContent, color: null, wsName: null, chats: all }];
     const firstDefault = list.find((k) => k.isDefault)?.id;
+    // A chat that asked a listed knowledge base other than the standard one is filed there only.
+    const own = new Set(list.filter((k) => !k.isDefault).map((k) => k.id));
+    const filed = (c: ChatSummary) => c.kbIds.some((id) => own.has(id));
     return list.map((k) => ({
       id: k.id,
       kb: k,
       name: k.name,
       color: k.color,
       wsName: showWs ? (wsName.get(k.workspaceId) ?? null) : null,
-      // The standard knowledge base holds everything of its workspace, so all of its chats; chats without a
-      // workspace go to the first one. Other knowledge bases hold the chats that asked them.
+      // The standard knowledge base holds the chats of its workspace that are not filed under another one (or that
+      // asked it as well); chats without a workspace go to the first one. Other knowledge bases hold the chats that
+      // asked them.
       chats: k.isDefault
-        ? all.filter((c) => c.workspaceId === k.workspaceId || (c.workspaceId === null && k.id === firstDefault))
+        ? all.filter(
+            (c) =>
+              (c.workspaceId === k.workspaceId || (c.workspaceId === null && k.id === firstDefault)) &&
+              (!filed(c) || c.kbIds.includes(k.id)),
+          )
         : all.filter((c) => c.kbIds.includes(k.id)),
     }));
   }, [kbs.data, chats.data, me.workspaces, t.allContent]);

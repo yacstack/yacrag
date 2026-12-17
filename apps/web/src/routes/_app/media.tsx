@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Film, Image, Music } from 'lucide-react';
 import { Empty, ErrorBox, Loading } from '@/components/ui';
-import { validateKbSearch } from '@/lib/kb-scope';
+import { useActiveKb, validateKbSearch } from '@/lib/kb-scope';
+import { useKbUpload } from '@/lib/kb-upload';
 import { MEDIA_ACCEPT, UploadBar } from '@/components/upload-bar';
 import { api } from '@/lib/api';
 import { fmtDate, intlLocale, sourceLabel } from '@/lib/format';
@@ -79,6 +80,8 @@ function MediaPage() {
   const locale = useLocale();
   const { workspaceId } = useWorkspace();
   const { kb } = Route.useSearch();
+  // Opened from a knowledge base: uploads go into its folder, so they show up here.
+  const kbUpload = useKbUpload(useActiveKb());
   const docs = useQuery({
     queryKey: ['documents', 'media', workspaceId, kb],
     queryFn: async () => {
@@ -121,7 +124,7 @@ function MediaPage() {
 
   return (
     <div className="content">
-      <UploadBar workspaceId={workspaceId} accept={MEDIA_ACCEPT} hint={t.uploadHint} fromUrl onDone={() => void docs.refetch()} />
+      <UploadBar workspaceId={workspaceId} accept={MEDIA_ACCEPT} hint={t.uploadHint} fromUrl onDone={() => void docs.refetch()} {...kbUpload} />
       <div className="split">
         <div className="card tree" style={{ alignSelf: 'start' }}>
           <b>{t.tree}</b>

@@ -12,6 +12,7 @@ import { AccentField } from '@/components/kb-branding';
 import { sameValues, useGuardedClose } from '@/lib/unsaved';
 import { DocumentsCard } from '@/components/admin/source-documents';
 import { DOCUMENT_ACCEPT, UploadBar } from '@/components/upload-bar';
+import { useKbUpload } from '@/lib/kb-upload';
 import { colorStyle } from '@/lib/color';
 import { defineMessages, useT } from '@/lib/i18n';
 import { qk, useKbs, useMe, useSettings, useSpaces } from '@/lib/queries';
@@ -302,9 +303,6 @@ function KnowledgeBasesPage() {
   );
 }
 
-/** Folder of the source „Uploads“ that uploads from a knowledge base go to: its name, without slashes. */
-const kbUploadFolder = (name: string) => name.replace(/[/\\]+/g, '-').trim() || 'Wissensbasis';
-
 /**
  * What a knowledge base holds: its sources, folders and wiki spaces, then every document the chat searches in it.
  * Admins upload here: into the source „Uploads“, for any other than the standard one into a folder of the
@@ -312,29 +310,7 @@ const kbUploadFolder = (name: string) => name.replace(/[/\\]+/g, '-').trim() || 
  */
 function KbContents({ kb, workspaceId, canEdit }: { kb: KnowledgeBase; workspaceId: string; canEdit: boolean }) {
   const t = useT(M);
-  const qc = useQueryClient();
-  const uploadId = `upload-${workspaceId}`;
-  const ownFolder = kb.folders.find((f) => f.sourceId === uploadId)?.path;
-  const folder = kb.isDefault ? undefined : (ownFolder ?? kbUploadFolder(kb.name));
-  const prepare =
-    kb.isDefault || ownFolder || kb.sourceIds.includes(uploadId)
-      ? undefined
-      : async () => {
-          const body: KnowledgeBaseInput = {
-            workspaceId,
-            name: kb.name,
-            sourceIds: kb.sourceIds,
-            wikiSpaceIds: kb.wikiSpaceIds,
-            folders: [...kb.folders, { sourceId: uploadId, path: folder! }],
-            color: kb.color,
-            analytics: kb.analytics,
-            title: kb.title,
-            accentLight: kb.accentLight,
-            accentDark: kb.accentDark,
-          };
-          await api(`/api/admin/kbs/${kb.id}`, { method: 'PUT', body });
-          await qc.invalidateQueries({ queryKey: qk.kbs });
-        };
+  const { folder, prepare } = useKbUpload(kb);
   const connectors = useConnectors();
   const spaces = useSpaces();
   const names = new Map((connectors.data ?? []).map((c) => [c.id, c.name]));
