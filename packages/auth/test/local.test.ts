@@ -83,7 +83,7 @@ describe.each(['pg', 'mysql'])('local accounts on %s', (d) => {
     expect(await login.acceptInvite('x'.repeat(43), { name: 'X', password })).toBe('invalid');
     const both = await Promise.all([
       login.acceptInvite(token, { name: 'Anna', password }),
-      login.acceptInvite(token, { name: 'Other', password }),
+      login.acceptInvite(token, { name: 'Anna', password }),
     ]);
     expect(both.sort()).toEqual(['created', 'invalid']);
     expect(await login.inviteEmail(token)).toBeNull();
