@@ -11,7 +11,9 @@ import { Agent, fetch as undiciFetch } from 'undici';
  */
 export class BlockedAddressError extends SourceUnreachableError {
   constructor(what: string) {
-    super(`Adresse nicht erlaubt: ${what} ist eine interne Adresse. Workspace-Admins können nur öffentliche Adressen anbinden.`);
+    super(
+      `Adresse nicht erlaubt: ${what} ist eine interne Adresse. Workspace-Admins können nur öffentliche Adressen anbinden.`,
+    );
   }
 }
 
@@ -133,7 +135,10 @@ export const NO_DOMAIN_RULES: DomainRules = { allow: [], deny: [] };
 
 /** An entry as stored: lower case, without scheme, path, port, `*.` and dots at the ends; null if empty. */
 export function normalizeDomain(entry: string): string | null {
-  let d = entry.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '');
+  let d = entry
+    .trim()
+    .toLowerCase()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//, '');
   if (d.startsWith('[')) d = d.slice(1, d.indexOf(']') > 0 ? d.indexOf(']') : undefined);
   else if (isIP(d) !== 6) {
     const cut = d.search(/[/?#]/);
@@ -149,10 +154,16 @@ export class DomainNotAllowedError extends SourceUnreachableError {}
 
 /** Throws when the host is on the deny list, or an allow list exists and does not cover it. */
 export function checkDomain(host: string, rules: DomainRules = NO_DOMAIN_RULES) {
-  const h = host.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
-  if (rules.deny.some((e) => coveredBy(h, e))) throw new DomainNotAllowedError(`Domain nicht erlaubt: ${h} ist gesperrt.`);
+  const h = host
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '');
+  if (rules.deny.some((e) => coveredBy(h, e)))
+    throw new DomainNotAllowedError(`Domain nicht erlaubt: ${h} ist gesperrt.`);
   if (rules.allow.length && !rules.allow.some((e) => coveredBy(h, e)))
-    throw new DomainNotAllowedError(`Domain nicht erlaubt: ${h} ist nicht freigegeben. Freigegeben: ${rules.allow.join(', ')}.`);
+    throw new DomainNotAllowedError(
+      `Domain nicht erlaubt: ${h} ist nicht freigegeben. Freigegeben: ${rules.allow.join(', ')}.`,
+    );
 }
 
 /** Domain rules read once per connector instance, i.e. once per sync run. */
@@ -178,13 +189,15 @@ export async function assertPublicUrl(
   } catch {
     throw new SourceUnreachableError(`Ungültige Adresse: ${raw}`);
   }
-  if (!protocols.includes(u.protocol)) throw new SourceUnreachableError(`Protokoll ${u.protocol} nicht erlaubt (nur ${protocols.join(', ')})`);
+  if (!protocols.includes(u.protocol))
+    throw new SourceUnreachableError(`Protokoll ${u.protocol} nicht erlaubt (nur ${protocols.join(', ')})`);
   const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   checkDomain(host, rules);
   const port = portOf(u);
   const own = await ownAddresses();
   const checkOwn = (ip: string) => {
-    if (!WEB_PORTS.has(port) && isOwnAddress(ip, own)) throw new OwnServerPortError(host === ip ? ip : `${host} (${ip})`, port);
+    if (!WEB_PORTS.has(port) && isOwnAddress(ip, own))
+      throw new OwnServerPortError(host === ip ? ip : `${host} (${ip})`, port);
   };
   if (isIP(host)) {
     if (isPrivateAddress(host)) throw new BlockedAddressError(host);
@@ -208,18 +221,22 @@ export async function assertPublicUrl(
  * DNS lookup for HTTP agents that refuses internal addresses at connect time (no DNS rebinding), and the platform's
  * own server unless `port` is a web port.
  */
-export const publicLookup = (port: number): LookupFunction => (hostname, options, callback) => {
-  dnsLookup(hostname, { ...options, all: true }, (err, addresses) => {
-    if (err) return callback(err, '', 0);
-    const list = addresses as unknown as { address: string; family: number }[];
-    const bad = list.find((a) => isPrivateAddress(a.address));
-    if (bad || !list.length) return callback(new BlockedAddressError(`${hostname} (${bad?.address ?? 'keine Adresse'})`), '', 0);
-    const own = WEB_PORTS.has(port) ? undefined : list.find((a) => isOwnAddress(a.address));
-    if (own) return callback(new OwnServerPortError(`${hostname} (${own.address})`, port), '', 0);
-    if ((options as { all?: boolean }).all) return (callback as unknown as (e: null, a: typeof list) => void)(null, list);
-    callback(null, list[0]!.address, list[0]!.family);
-  });
-};
+export const publicLookup =
+  (port: number): LookupFunction =>
+  (hostname, options, callback) => {
+    dnsLookup(hostname, { ...options, all: true }, (err, addresses) => {
+      if (err) return callback(err, '', 0);
+      const list = addresses as unknown as { address: string; family: number }[];
+      const bad = list.find((a) => isPrivateAddress(a.address));
+      if (bad || !list.length)
+        return callback(new BlockedAddressError(`${hostname} (${bad?.address ?? 'keine Adresse'})`), '', 0);
+      const own = WEB_PORTS.has(port) ? undefined : list.find((a) => isOwnAddress(a.address));
+      if (own) return callback(new OwnServerPortError(`${hostname} (${own.address})`, port), '', 0);
+      if ((options as { all?: boolean }).all)
+        return (callback as unknown as (e: null, a: typeof list) => void)(null, list);
+      callback(null, list[0]!.address, list[0]!.family);
+    });
+  };
 
 const REDIRECTS = [301, 302, 303, 307, 308];
 
@@ -240,7 +257,11 @@ const agentFor = (port: number) => {
  * `redirect: 'manual'` the redirect comes back as it is: a caller that sends credentials in headers (WebDAV Basic
  * auth) must not have them forwarded to wherever a `Location` points.
  */
-export async function publicFetch(url: string, init: RequestInit = {}, rules: DomainRules = NO_DOMAIN_RULES): Promise<Response> {
+export async function publicFetch(
+  url: string,
+  init: RequestInit = {},
+  rules: DomainRules = NO_DOMAIN_RULES,
+): Promise<Response> {
   let current = url;
   let method = init.method ?? 'GET';
   let body = init.body;

@@ -109,7 +109,9 @@ describe('markdownToHtml: Obsidian syntax', () => {
   });
 
   it('uses the type as title when none is given, and keeps plain quotes', () => {
-    expect(markdownToHtml('> [!note]\n> Inhalt', { origin: ORIGIN })).toContain('<div class="callout-title">Note</div>');
+    expect(markdownToHtml('> [!note]\n> Inhalt', { origin: ORIGIN })).toContain(
+      '<div class="callout-title">Note</div>',
+    );
     expect(markdownToHtml('> nur Zitat', { origin: ORIGIN })).toContain('<blockquote>');
   });
 
@@ -126,7 +128,11 @@ describe('markdownToHtml: Obsidian syntax', () => {
   });
 
   it('styles resolved wikilinks and turns embeds into links', () => {
-    const md = resolveWikilinks('Siehe [[Urlaub]] und ![[Urlaub|Regeln]]', [{ title: 'Urlaub', path: 'hr/urlaub' }], (p) => `/w?path=${p}`);
+    const md = resolveWikilinks(
+      'Siehe [[Urlaub]] und ![[Urlaub|Regeln]]',
+      [{ title: 'Urlaub', path: 'hr/urlaub' }],
+      (p) => `/w?path=${p}`,
+    );
     const html = markdownToHtml(md, { origin: ORIGIN });
     expect(html).toContain('<a class="wikilink" href="/w?path=hr/urlaub">Urlaub</a>');
     expect(html).toContain('<a class="wikilink" href="/w?path=hr/urlaub">Regeln</a>');
@@ -152,7 +158,12 @@ describe('markdownToHtml: Mermaid and image embeds', () => {
   });
 
   it('turns ![[bild.png]] into an image when a file URL is known', () => {
-    const md = resolveWikilinks('![[Plan 1.png]] und ![[Seite]]', [{ title: 'Seite', path: 's' }], (p) => `/w/${p}`, (n) => `/f/${encodeURIComponent(n)}`);
+    const md = resolveWikilinks(
+      '![[Plan 1.png]] und ![[Seite]]',
+      [{ title: 'Seite', path: 's' }],
+      (p) => `/w/${p}`,
+      (n) => `/f/${encodeURIComponent(n)}`,
+    );
     expect(md).toContain('![Plan 1.png](/f/Plan%201.png)');
     expect(md).toContain('[Seite](/w/s "kb-wikilink")');
     expect(markdownToHtml(md, { origin: ORIGIN })).toContain('<img src="/f/Plan%201.png" alt="Plan 1.png">');

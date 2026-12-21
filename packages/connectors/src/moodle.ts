@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
-import { DEFAULT_MAX_DOCUMENT_BYTES, SourceUnreachableError, type ChangeEvent, type Connector, type RawDocument, type SourceRef } from '@yacrag/core';
+import {
+  DEFAULT_MAX_DOCUMENT_BYTES,
+  SourceUnreachableError,
+  type ChangeEvent,
+  type Connector,
+  type RawDocument,
+  type SourceRef,
+} from '@yacrag/core';
 import { withoutTrailingSlashes } from '@yacrag/shared';
 import { ensureOk, fetchWithRetry, readBodyLimited, readJsonLimited } from './http.ts';
 import { rulesOnce, type DomainRules } from './net-guard.ts';
@@ -89,7 +96,17 @@ interface MPost {
 
 /** What `fetchDocument` needs, carried from the listing in the ref's hint. */
 type Item =
-  | { kind: 'file'; course: CourseInfo; section: string; module: string; modname: string; cmid: number; file: MContent; title?: string; chapterId?: string }
+  | {
+      kind: 'file';
+      course: CourseInfo;
+      section: string;
+      module: string;
+      modname: string;
+      cmid: number;
+      file: MContent;
+      title?: string;
+      chapterId?: string;
+    }
   | { kind: 'label'; course: CourseInfo; section: string; module: string; cmid: number; html: string }
   | { kind: 'discussion'; course: CourseInfo; module: string; cmid: number; discussion: MDiscussion };
 
@@ -114,7 +131,8 @@ const HTML_MODULES = new Set(['page', 'book']);
 const SITE_COURSE = 1;
 const PER_PAGE = 100;
 
-const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const iso = (sec: number | null | undefined) => (sec ? new Date(sec * 1000).toISOString() : undefined);
 const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
 
@@ -126,7 +144,12 @@ interface MoodleError {
   error?: string;
 }
 const isError = (v: unknown): v is MoodleError =>
-  Boolean(v && typeof v === 'object' && !Array.isArray(v) && ('exception' in v || ('errorcode' in v && ('message' in v || 'error' in v))));
+  Boolean(
+    v &&
+    typeof v === 'object' &&
+    !Array.isArray(v) &&
+    ('exception' in v || ('errorcode' in v && ('message' in v || 'error' in v))),
+  );
 /** Error codes that mean the token is no longer valid: the admin has to enter a new one. */
 const REAUTH = new Set(['invalidtoken', 'accessexception_token', 'usernotfullysetup', 'restoredaccountresetpassword']);
 
@@ -145,7 +168,11 @@ export class MoodleConnector implements Connector {
     readonly id: string,
     private readonly cfg: MoodleConfig,
     private readonly token: string,
-    private readonly opts: { maxDocumentBytes?: number; publicOnly?: boolean; domains?: () => Promise<DomainRules> } = {},
+    private readonly opts: {
+      maxDocumentBytes?: number;
+      publicOnly?: boolean;
+      domains?: () => Promise<DomainRules>;
+    } = {},
   ) {
     this.base = withoutTrailingSlashes(cfg.baseUrl);
     this.domains = rulesOnce(opts.domains);
@@ -160,7 +187,11 @@ export class MoodleConnector implements Connector {
 
   private async fetch(url: string, init: RequestInit = {}) {
     try {
-      return await fetchWithRetry(url, init, { label: 'Moodle', publicOnly: this.opts.publicOnly, domains: this.domains });
+      return await fetchWithRetry(url, init, {
+        label: 'Moodle',
+        publicOnly: this.opts.publicOnly,
+        domains: this.domains,
+      });
     } catch (e) {
       throw this.mask(e);
     }
@@ -188,15 +219,23 @@ export class MoodleConnector implements Connector {
   private moodleError(fn: string, e: MoodleError) {
     const code = e.errorcode ?? '';
     const text = e.message ?? e.error ?? code;
-    if (code === 'accessexception' || code === 'servicenotavailable' || /webservice_access_exception/.test(e.exception ?? ''))
+    if (
+      code === 'accessexception' ||
+      code === 'servicenotavailable' ||
+      /webservice_access_exception/.test(e.exception ?? '')
+    )
       return new SourceUnreachableError(`Moodle: Funktion ${fn} ist im externen Dienst nicht freigegeben (${text})`);
     return new SourceUnreachableError(`Moodle (${fn}): ${text}`, REAUTH.has(code));
   }
 
   async siteInfo() {
-    return this.call<{ sitename: string; release?: string; userid: number; downloadfiles?: number; functions?: { name: string }[] }>(
-      'core_webservice_get_site_info',
-    );
+    return this.call<{
+      sitename: string;
+      release?: string;
+      userid: number;
+      downloadfiles?: number;
+      functions?: { name: string }[];
+    }>('core_webservice_get_site_info');
   }
 
   /** The courses to read: the configured ones, those of the configured categories, else the account's own. */
@@ -207,8 +246,20 @@ export class MoodleConnector implements Connector {
     const add = (cs: MCourse[]) => {
       for (const c of cs) if (c.id !== SITE_COURSE && c.visible !== 0) found.set(c.id, c);
     };
-    if (ids.length) add((await this.call<{ courses: MCourse[] }>('core_course_get_courses_by_field', { field: 'ids', value: ids.join(',') })).courses);
-    for (const cat of cats) add((await this.call<{ courses: MCourse[] }>('core_course_get_courses_by_field', { field: 'category', value: cat })).courses);
+    if (ids.length)
+      add(
+        (
+          await this.call<{ courses: MCourse[] }>('core_course_get_courses_by_field', {
+            field: 'ids',
+            value: ids.join(','),
+          })
+        ).courses,
+      );
+    for (const cat of cats)
+      add(
+        (await this.call<{ courses: MCourse[] }>('core_course_get_courses_by_field', { field: 'category', value: cat }))
+          .courses,
+      );
     if (!ids.length && !cats.length) {
       const { userid } = await this.siteInfo();
       add(await this.call<MCourse[]>('core_enrol_get_users_courses', { userid }));
@@ -217,7 +268,12 @@ export class MoodleConnector implements Connector {
   }
 
   private courseInfo(c: MCourse): CourseInfo {
-    return { id: c.id, shortname: c.shortname, fullname: c.fullname, ...(c.categoryname ? { category: c.categoryname } : {}) };
+    return {
+      id: c.id,
+      shortname: c.shortname,
+      fullname: c.fullname,
+      ...(c.categoryname ? { category: c.categoryname } : {}),
+    };
   }
 
   /** Everything of one course except forum discussions, and the course modules of its visible forums. */
@@ -246,11 +302,22 @@ export class MoodleConnector implements Connector {
             out.push({
               externalId: `${c.id}/${m.id}${dir}${f.filename}`,
               version: `${f.timemodified ?? 0}-${f.filesize ?? 0}`,
-              item: { kind: 'file', ...base, modname: m.modname, file: f, title: chapterId ? chapters.get(chapterId) : undefined, chapterId },
+              item: {
+                kind: 'file',
+                ...base,
+                modname: m.modname,
+                file: f,
+                title: chapterId ? chapters.get(chapterId) : undefined,
+                chapterId,
+              },
             });
           }
         } else if (pages && m.modname === 'label' && m.description?.trim()) {
-          out.push({ externalId: `${c.id}/${m.id}/label`, version: sha1(m.description), item: { kind: 'label', ...base, html: m.description } });
+          out.push({
+            externalId: `${c.id}/${m.id}/label`,
+            version: sha1(m.description),
+            item: { kind: 'label', ...base, html: m.description },
+          });
         }
       }
     }
@@ -268,7 +335,11 @@ export class MoodleConnector implements Connector {
       const c = byId.get(f.course);
       if (!c || !visibleCms.has(f.cmid)) continue;
       for (let page = 0; ; page++) {
-        const r = await this.call<{ discussions: MDiscussion[] }>('mod_forum_get_forum_discussions', { forumid: f.id, page, perpage: PER_PAGE });
+        const r = await this.call<{ discussions: MDiscussion[] }>('mod_forum_get_forum_discussions', {
+          forumid: f.id,
+          page,
+          perpage: PER_PAGE,
+        });
         for (const d of r.discussions ?? []) {
           yield {
             externalId: `${c.id}/${f.cmid}/d/${d.discussion}`,
@@ -286,21 +357,30 @@ export class MoodleConnector implements Connector {
     const visibleCms = new Set<number>();
     for (const c of courses) {
       const { items, forums } = await this.courseItems(c);
-      for (const x of items) yield { op: 'upsert', ref: { externalId: x.externalId, hint: { item: x.item } }, version: x.version };
+      for (const x of items)
+        yield { op: 'upsert', ref: { externalId: x.externalId, hint: { item: x.item } }, version: x.version };
       for (const cm of forums) visibleCms.add(cm);
     }
     if (this.cfg.forums) {
-      for await (const x of this.discussions(courses, visibleCms)) yield { op: 'upsert', ref: { externalId: x.externalId, hint: { item: x.item } }, version: x.version };
+      for await (const x of this.discussions(courses, visibleCms))
+        yield { op: 'upsert', ref: { externalId: x.externalId, hint: { item: x.item } }, version: x.version };
     }
   }
 
   /** The item behind an ID when the ref has no hint: read its course again. */
   private async findItem(externalId: string): Promise<Item> {
     const [courseId, cmid, kind, discussion] = externalId.split('/');
-    const c = (await this.call<{ courses: MCourse[] }>('core_course_get_courses_by_field', { field: 'id', value: Number(courseId) })).courses[0];
+    const c = (
+      await this.call<{ courses: MCourse[] }>('core_course_get_courses_by_field', {
+        field: 'id',
+        value: Number(courseId),
+      })
+    ).courses[0];
     if (!c) throw new Error(`Moodle: Kurs ${courseId} nicht gefunden`);
     if (kind === 'd' && discussion) {
-      const forum = (await this.call<MForum[]>('mod_forum_get_forums_by_courses', { 'courseids[0]': c.id })).find((f) => String(f.cmid) === cmid);
+      const forum = (await this.call<MForum[]>('mod_forum_get_forums_by_courses', { 'courseids[0]': c.id })).find(
+        (f) => String(f.cmid) === cmid,
+      );
       return {
         kind: 'discussion',
         course: this.courseInfo(c),
@@ -338,7 +418,8 @@ export class MoodleConnector implements Connector {
     } catch {
       throw new Error('Moodle: ungültige Dateiadresse');
     }
-    if (u.origin !== new URL(this.base).origin) throw new Error(`Moodle: Datei liegt nicht auf ${new URL(this.base).host}`);
+    if (u.origin !== new URL(this.base).origin)
+      throw new Error(`Moodle: Datei liegt nicht auf ${new URL(this.base).host}`);
     u.searchParams.set('token', this.token);
     const res = await this.fetch(u.toString());
     try {
@@ -366,7 +447,13 @@ export class MoodleConnector implements Connector {
     const html = HTML_MODULES.has(it.modname);
     const title = it.title ?? (html ? it.module : it.file.filename);
     const dir = (it.file.filepath ?? '/').replace(/^\/|\/$/g, '');
-    const path = [it.course.fullname, it.section, it.module, it.modname === 'folder' ? dir : '', html ? (it.title ?? '') : it.file.filename]
+    const path = [
+      it.course.fullname,
+      it.section,
+      it.module,
+      it.modname === 'folder' ? dir : '',
+      html ? (it.title ?? '') : it.file.filename,
+    ]
       .filter(Boolean)
       .join('/');
     return {
@@ -388,7 +475,8 @@ export class MoodleConnector implements Connector {
   /** Link for citations: the file itself (opens after the Moodle login), the page or the book chapter. */
   private fileUri(it: Extract<Item, { kind: 'file' }>) {
     if (it.modname === 'page') return `${this.base}/mod/page/view.php?id=${it.cmid}`;
-    if (it.modname === 'book') return `${this.base}/mod/book/view.php?id=${it.cmid}${it.chapterId ? `&chapterid=${it.chapterId}` : ''}`;
+    if (it.modname === 'book')
+      return `${this.base}/mod/book/view.php?id=${it.cmid}${it.chapterId ? `&chapterid=${it.chapterId}` : ''}`;
     const u = new URL(it.file.fileurl!);
     u.pathname = u.pathname.replace(/\/webservice\/pluginfile\.php/, '/pluginfile.php');
     u.searchParams.delete('token');
@@ -411,8 +499,15 @@ export class MoodleConnector implements Connector {
     };
   }
 
-  private async discussionDocument(externalId: string, it: Extract<Item, { kind: 'discussion' }>): Promise<RawDocument> {
-    const r = await this.call<{ posts: MPost[] }>('mod_forum_get_discussion_posts', { discussionid: it.discussion.discussion, sortby: 'created', sortdirection: 'ASC' });
+  private async discussionDocument(
+    externalId: string,
+    it: Extract<Item, { kind: 'discussion' }>,
+  ): Promise<RawDocument> {
+    const r = await this.call<{ posts: MPost[] }>('mod_forum_get_discussion_posts', {
+      discussionid: it.discussion.discussion,
+      sortby: 'created',
+      sortdirection: 'ASC',
+    });
     const posts = [...(r.posts ?? [])].sort((a, b) => a.timecreated - b.timecreated);
     const title = it.discussion.name || posts[0]?.subject || `Diskussion ${it.discussion.discussion}`;
     const html = posts
@@ -446,12 +541,21 @@ export class MoodleConnector implements Connector {
       const need = ['core_course_get_contents'];
       if (this.cfg.courses?.length || this.cfg.categories?.length) need.push('core_course_get_courses_by_field');
       else need.push('core_enrol_get_users_courses');
-      if (this.cfg.forums) need.push('mod_forum_get_forums_by_courses', 'mod_forum_get_forum_discussions', 'mod_forum_get_discussion_posts');
+      if (this.cfg.forums)
+        need.push(
+          'mod_forum_get_forums_by_courses',
+          'mod_forum_get_forum_discussions',
+          'mod_forum_get_discussion_posts',
+        );
       const missing = have.size ? need.filter((n) => !have.has(n)) : [];
       if (missing.length) return { ok: false, message: `Im externen Dienst fehlen Funktionen: ${missing.join(', ')}` };
-      if (info.downloadfiles === 0) return { ok: false, message: 'Im externen Dienst ist „Dateien herunterladen“ nicht eingeschaltet' };
+      if (info.downloadfiles === 0)
+        return { ok: false, message: 'Im externen Dienst ist „Dateien herunterladen“ nicht eingeschaltet' };
       const courses = await this.courses();
-      return { ok: true, message: `${info.sitename}${info.release ? ` (Moodle ${info.release.split(' ')[0]})` : ''}: ${courses.length} Kurse sichtbar` };
+      return {
+        ok: true,
+        message: `${info.sitename}${info.release ? ` (Moodle ${info.release.split(' ')[0]})` : ''}: ${courses.length} Kurse sichtbar`,
+      };
     } catch (e) {
       return { ok: false, message: this.mask(e).message };
     }

@@ -1,11 +1,5 @@
 import type { PoolClient } from 'pg';
-import {
-  tsConfigFor,
-  type ChunkPosition,
-  type DocumentAttributes,
-  type Reference,
-  type Tag,
-} from '@yacrag/shared';
+import { tsConfigFor, type ChunkPosition, type DocumentAttributes, type Reference, type Tag } from '@yacrag/shared';
 import type { RagDb } from './client.ts';
 import type { RagTx } from './types.ts';
 import { folderPattern, type RetrieveScope } from './retriever.ts';
@@ -421,9 +415,10 @@ export class PgDocumentStore {
   async patch(id: string, patch: Record<string, unknown>): Promise<void> {
     await this.transaction(async (client) => {
       const row = (
-        await client.query<{ manual: Record<string, unknown> }>('SELECT manual FROM documents WHERE id = $1 FOR UPDATE', [
-          id,
-        ])
+        await client.query<{ manual: Record<string, unknown> }>(
+          'SELECT manual FROM documents WHERE id = $1 FOR UPDATE',
+          [id],
+        )
       ).rows[0];
       if (!row) return;
       const manual = { ...row.manual, ...patch };

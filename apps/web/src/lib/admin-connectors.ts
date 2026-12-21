@@ -76,20 +76,24 @@ const M = defineMessages({
     excludePlaceholder: '**/Archiv/**',
     uriBase: 'Basis-URL für Quellenlinks (optional)',
     folderPath: 'Pfad auf dem Server',
-    folderPathHint: 'Den Pfad nennt Ihnen die IT, nachdem sie den Ordner auf dem Server eingebunden hat. Er beginnt mit „/“.',
+    folderPathHint:
+      'Den Pfad nennt Ihnen die IT, nachdem sie den Ordner auf dem Server eingebunden hat. Er beginnt mit „/“.',
     folderPathPlaceholder: '/mnt/share/handbuch',
     folderUriBasePlaceholder: 'https://files.example/handbuch',
-    folderUriBaseHint: 'Optional: Ist derselbe Ordner auch im Browser erreichbar, hier dessen Adresse eintragen. Dann öffnen Links in Suche und Chat die Datei; sonst zeigen sie nur den Pfad.',
+    folderUriBaseHint:
+      'Optional: Ist derselbe Ordner auch im Browser erreichbar, hier dessen Adresse eintragen. Dann öffnen Links in Suche und Chat die Datei; sonst zeigen sie nur den Pfad.',
     obsidianHint: 'Nur ankreuzen, wenn der Ordner ein Notizbuch der App Obsidian ist.',
     obsidian: 'Obsidian-Vault (.obsidian/ überspringen)',
     s3Platform: 'Plattform-Zugang verwenden',
     s3PlatformHint:
       'Für einen weiteren Bucket beim selben Anbieter wie die Plattform: Dann sind keine eigenen Schlüssel nötig, Adresse und Region kommen von der Plattform. Der Bucket der Plattform selbst ist als Quelle gesperrt.',
     s3BucketHint: 'Name des Speicherbereichs beim Anbieter, z. B. „firma-dokumente“.',
-    s3EndpointHint: 'Adresse des Speichers. Leer lassen bei Amazon S3; bei anderen Anbietern steht sie in deren Anleitung, z. B. https://fsn1.your-objectstorage.com.',
+    s3EndpointHint:
+      'Adresse des Speichers. Leer lassen bei Amazon S3; bei anderen Anbietern steht sie in deren Anleitung, z. B. https://fsn1.your-objectstorage.com.',
     s3RegionHint: 'Rechenzentrum des Anbieters, z. B. eu-central-1. Leer lassen, wenn der Anbieter keine nennt.',
     s3PathStyleHint: 'Nur ankreuzen, wenn der Anbieter es verlangt (meist bei MinIO oder SeaweedFS im eigenen Haus).',
-    s3KeyHint: 'Zugangsschlüssel vom Anbieter oder der IT, wie Benutzername (Access Key ID) und Passwort (Secret Access Key). Wird verschlüsselt gespeichert.',
+    s3KeyHint:
+      'Zugangsschlüssel vom Anbieter oder der IT, wie Benutzername (Access Key ID) und Passwort (Secret Access Key). Wird verschlüsselt gespeichert.',
     s3PrefixHint: 'Nur diesen Ordner im Bucket lesen. Leer = der ganze Bucket.',
     push: 'Änderungen sofort übernehmen (Graph-Benachrichtigungen)',
     pushHint:
@@ -102,7 +106,8 @@ const M = defineMessages({
     s3PathStyle: 'Path-Style-Adressierung (MinIO, SeaweedFS)',
     s3Prefix: 'Präfix (optional)',
     s3PrefixPlaceholder: 'belege/',
-    s3UriBaseHint: 'Optional: Sind die Dateien auch im Browser erreichbar, hier die Adresse davor eintragen. Dann öffnen Links in Suche und Chat die Datei.',
+    s3UriBaseHint:
+      'Optional: Sind die Dateien auch im Browser erreichbar, hier die Adresse davor eintragen. Dann öffnen Links in Suche und Chat die Datei.',
     bookstackUrl: 'BookStack-URL',
     tokenId: 'Token-ID',
     tokenSecret: 'Token-Secret',
@@ -110,9 +115,11 @@ const M = defineMessages({
     moodleUrl: 'Moodle-Adresse',
     moodleUrlHint: 'Startseite der Moodle-Installation, z. B. https://moodle.example.de.',
     moodleToken: 'Webservice-Token',
-    moodleTokenHint: 'Token des Sync-Kontos für den externen Dienst (Website-Administration → Server → Webservices → Tokens verwalten). Wird verschlüsselt gespeichert.',
+    moodleTokenHint:
+      'Token des Sync-Kontos für den externen Dienst (Website-Administration → Server → Webservices → Tokens verwalten). Wird verschlüsselt gespeichert.',
     moodleCourses: 'Nur diese Kurse (IDs, eine Zeile je Kurs)',
-    moodleCoursesHint: 'Die ID steht in der Kursadresse: …/course/view.php?id=42. Ohne Kurse und Kategorien: alle Kurse, in die das Sync-Konto eingeschrieben ist.',
+    moodleCoursesHint:
+      'Die ID steht in der Kursadresse: …/course/view.php?id=42. Ohne Kurse und Kategorien: alle Kurse, in die das Sync-Konto eingeschrieben ist.',
     moodleCategories: 'Alle Kurse dieser Kategorien (IDs, eine Zeile je Kategorie)',
     moodleFiles: 'Dateien und Verzeichnisse',
     moodlePages: 'Textseiten, Bücher und Textfelder',
@@ -125,7 +132,8 @@ const M = defineMessages({
     webdavPasswordHint:
       'Nextcloud und ownCloud: ein App-Passwort des Sync-Kontos (Einstellungen → Sicherheit → „Neues App-Passwort erstellen“), nicht das Anmeldepasswort; es lässt sich jederzeit widerrufen. ILIAS: das Passwort des Kontos. Wird verschlüsselt gespeichert.',
     webdavPath: 'Startordner (optional)',
-    webdavPathHint: 'Nur diesen Ordner unterhalb der WebDAV-Adresse lesen, z. B. „Abteilungen/Lehre“. Leer = alles, was das Konto unter der Adresse sieht.',
+    webdavPathHint:
+      'Nur diesen Ordner unterhalb der WebDAV-Adresse lesen, z. B. „Abteilungen/Lehre“. Leer = alles, was das Konto unter der Adresse sieht.',
     webdavUriBaseHint:
       'Nur für andere Server als Nextcloud und ownCloud (die öffnen die Datei in ihrer eigenen Ansicht): Adresse, unter der die Dateien im Browser zu öffnen sind; der Pfad wird angehängt. Ohne Angabe verlinken Suche und Chat die WebDAV-Adresse.',
     startUrl: 'Startadresse',
@@ -232,17 +240,20 @@ const M = defineMessages({
     folderPathHint: 'IT gives you the path after mounting the folder on the server. It starts with “/”.',
     folderPathPlaceholder: '/mnt/share/handbook',
     folderUriBasePlaceholder: 'https://files.example/handbook',
-    folderUriBaseHint: 'Optional: if the same folder can be opened in the browser, enter its address. Links in search and chat then open the file; otherwise they only show the path.',
+    folderUriBaseHint:
+      'Optional: if the same folder can be opened in the browser, enter its address. Links in search and chat then open the file; otherwise they only show the path.',
     obsidianHint: 'Only tick this if the folder is a notebook of the Obsidian app.',
     obsidian: 'Obsidian vault (skip .obsidian/)',
     s3Platform: 'Use the platform access',
     s3PlatformHint:
       'For another bucket at the same provider as the platform: no own keys are needed then; address and region come from the platform. The platform’s own bucket is blocked as a source.',
     s3BucketHint: 'Name of the storage area at the provider, e.g. “company-documents”.',
-    s3EndpointHint: 'Address of the storage. Leave empty for Amazon S3; other providers name it in their guide, e.g. https://fsn1.your-objectstorage.com.',
+    s3EndpointHint:
+      'Address of the storage. Leave empty for Amazon S3; other providers name it in their guide, e.g. https://fsn1.your-objectstorage.com.',
     s3RegionHint: 'Data centre of the provider, e.g. eu-central-1. Leave empty if the provider names none.',
     s3PathStyleHint: 'Only tick this if the provider asks for it (mostly MinIO or SeaweedFS run in-house).',
-    s3KeyHint: 'Access key from the provider or IT, like a user name (access key ID) and password (secret access key). Stored encrypted.',
+    s3KeyHint:
+      'Access key from the provider or IT, like a user name (access key ID) and password (secret access key). Stored encrypted.',
     s3PrefixHint: 'Read only this folder in the bucket. Empty = the whole bucket.',
     push: 'Apply changes at once (Graph notifications)',
     pushHint:
@@ -255,7 +266,8 @@ const M = defineMessages({
     s3PathStyle: 'Path-style addressing (MinIO, SeaweedFS)',
     s3Prefix: 'Prefix (optional)',
     s3PrefixPlaceholder: 'receipts/',
-    s3UriBaseHint: 'Optional: if the files can also be opened in the browser, enter the address in front of them. Links in search and chat then open the file.',
+    s3UriBaseHint:
+      'Optional: if the files can also be opened in the browser, enter the address in front of them. Links in search and chat then open the file.',
     bookstackUrl: 'BookStack URL',
     tokenId: 'Token ID',
     tokenSecret: 'Token secret',
@@ -263,9 +275,11 @@ const M = defineMessages({
     moodleUrl: 'Moodle address',
     moodleUrlHint: 'Start page of the Moodle site, e.g. https://moodle.example.org.',
     moodleToken: 'Web service token',
-    moodleTokenHint: 'Token of the sync account for the external service (Site administration → Server → Web services → Manage tokens). Stored encrypted.',
+    moodleTokenHint:
+      'Token of the sync account for the external service (Site administration → Server → Web services → Manage tokens). Stored encrypted.',
     moodleCourses: 'Only these courses (IDs, one course per line)',
-    moodleCoursesHint: 'The ID is in the course address: …/course/view.php?id=42. Without courses and categories: every course the sync account is enrolled in.',
+    moodleCoursesHint:
+      'The ID is in the course address: …/course/view.php?id=42. Without courses and categories: every course the sync account is enrolled in.',
     moodleCategories: 'All courses of these categories (IDs, one category per line)',
     moodleFiles: 'Files and folders',
     moodlePages: 'Pages, books and text fields',
@@ -278,7 +292,8 @@ const M = defineMessages({
     webdavPasswordHint:
       'Nextcloud and ownCloud: an app password of the sync account (Settings → Security → “Create new app password”), not the login password; it can be revoked at any time. ILIAS: the account’s password. Stored encrypted.',
     webdavPath: 'Start folder (optional)',
-    webdavPathHint: 'Read only this folder below the WebDAV address, e.g. “Departments/Teaching”. Empty = everything the account sees below the address.',
+    webdavPathHint:
+      'Read only this folder below the WebDAV address, e.g. “Departments/Teaching”. Empty = everything the account sees below the address.',
     webdavUriBaseHint:
       'Only for servers other than Nextcloud and ownCloud (those open the file in their own view): the address where the files open in the browser; the path is appended. Without it, search and chat link the WebDAV address.',
     startUrl: 'Start address',
@@ -338,10 +353,20 @@ export const canKeepCopy = (type: string) => (KEEP_COPY_TYPES as readonly string
 export const isExperimental = isExperimentalSourceType;
 export const experimentalText = () => ({ label: tx('experimental'), hint: tx('experimentalHint') });
 
-const CREATABLE: CreatableType[] = ['sharepoint', 's3', 'bookstack', 'moodle', 'webdav', 'web', 'folder', 'git', 'agent'];
+const CREATABLE: CreatableType[] = [
+  'sharepoint',
+  's3',
+  'bookstack',
+  'moodle',
+  'webdav',
+  'web',
+  'folder',
+  'git',
+  'agent',
+];
 
-export const CONNECTOR_TYPES: { type: CreatableType; label: string; auth: string; hint: string; about?: string }[] = CREATABLE.map(
-  (type) => ({
+export const CONNECTOR_TYPES: { type: CreatableType; label: string; auth: string; hint: string; about?: string }[] =
+  CREATABLE.map((type) => ({
     type,
     get label() {
       return msg(M).types[type].label;
@@ -357,8 +382,7 @@ export const CONNECTOR_TYPES: { type: CreatableType; label: string; auth: string
       const info = msg(M).types[type];
       return 'about' in info ? info.about : undefined;
     },
-  }),
-);
+  }));
 
 export const typeLabel = (t: string) =>
   CONNECTOR_TYPES.find((c) => c.type === t)?.label ?? (t === 'wiki' || t === 'api' || t === 'upload' ? tx(t) : t);
@@ -995,7 +1019,8 @@ export type FieldValues = Record<string, string | boolean>;
 
 /** Values a new source starts with. Website: crawl, depth 1, 10 documents. */
 export function defaultValues(type: CreatableType): FieldValues {
-  if (type === 'web') return { mode: 'crawl', depth: String(WEB_DEFAULT_DEPTH), maxPages: String(WEB_DEFAULT_MAX_PAGES) };
+  if (type === 'web')
+    return { mode: 'crawl', depth: String(WEB_DEFAULT_DEPTH), maxPages: String(WEB_DEFAULT_MAX_PAGES) };
   if (type === 'sharepoint') return { auth: 'application' };
   if (type === 'moodle') return { files: true, pages: true, forums: true };
   return {};

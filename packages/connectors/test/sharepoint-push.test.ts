@@ -18,7 +18,11 @@ function mockGraph(routes: Record<string, (init: RequestInit) => Response>) {
 }
 
 const connector = () =>
-  new SharepointConnector('sp1', { tenantId: 't1', site: 'contoso.sharepoint.com:/sites/hr', auth: 'application', drives: ['Dokumente'] }, { clientId: 'c', clientSecret: 's' });
+  new SharepointConnector(
+    'sp1',
+    { tenantId: 't1', site: 'contoso.sharepoint.com:/sites/hr', auth: 'application', drives: ['Dokumente'] },
+    { clientId: 'c', clientSecret: 's' },
+  );
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -33,7 +37,8 @@ describe('SharePoint change notifications (Graph subscriptions)', () => {
             { id: 'd2', name: 'Archiv', driveType: 'documentLibrary' },
           ],
         }),
-      'POST /subscriptions': () => Response.json({ id: 'sub1', expirationDateTime: '2027-01-05T00:00:00Z' }, { status: 201 }),
+      'POST /subscriptions': () =>
+        Response.json({ id: 'sub1', expirationDateTime: '2027-01-05T00:00:00Z' }, { status: 201 }),
     });
     const c = connector();
     const resources = await c.pushResources();
@@ -53,12 +58,15 @@ describe('SharePoint change notifications (Graph subscriptions)', () => {
   it('renews, reports a vanished subscription as 404 and ignores 404 on delete', async () => {
     mockGraph({
       'PATCH /subscriptions/ok': () => Response.json({ expirationDateTime: '2027-02-01T00:00:00Z' }),
-      'PATCH /subscriptions/gone': () => Response.json({ error: { code: 'ResourceNotFound', message: 'gone' } }, { status: 404 }),
+      'PATCH /subscriptions/gone': () =>
+        Response.json({ error: { code: 'ResourceNotFound', message: 'gone' } }, { status: 404 }),
       'DELETE /subscriptions/gone': () => new Response('{}', { status: 404 }),
       'DELETE /subscriptions/ok': () => new Response(null, { status: 204 }),
     });
     const c = connector();
-    expect(await c.renewSubscription('ok', new Date('2027-02-01T00:00:00Z'))).toEqual({ expiresAt: '2027-02-01T00:00:00Z' });
+    expect(await c.renewSubscription('ok', new Date('2027-02-01T00:00:00Z'))).toEqual({
+      expiresAt: '2027-02-01T00:00:00Z',
+    });
     const err = await c.renewSubscription('gone', new Date()).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(GraphError);
     expect((err as GraphError).status).toBe(404);

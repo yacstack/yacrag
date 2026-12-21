@@ -50,7 +50,11 @@ export const mimeOf = (t: Filetype) => MIME[t];
  * listed (and ambiguous ones like `application/vnd.ms-excel`, which Windows also sends for CSV) are no claim.
  */
 export const MIME_ALIASES: Record<string, Filetype> = {
-  ...Object.fromEntries(Object.entries(MIME).filter(([t]) => t !== 'other').map(([t, m]) => [m, t as Filetype])),
+  ...Object.fromEntries(
+    Object.entries(MIME)
+      .filter(([t]) => t !== 'other')
+      .map(([t, m]) => [m, t as Filetype]),
+  ),
   'application/x-pdf': 'pdf',
   'application/acrobat': 'pdf',
   'image/jpg': 'jpg',
@@ -103,10 +107,46 @@ export const isMedia = (t: Filetype) => t === 'mp3' || t === 'mp4';
 
 /** ISO 639-3 (franc) → ISO 639-1. Only languages that matter for stemming and the UI. */
 const ISO3: Record<string, string> = {
-  deu: 'de', eng: 'en', fra: 'fr', spa: 'es', ita: 'it', nld: 'nl', por: 'pt', pol: 'pl', ces: 'cs', dan: 'da',
-  swe: 'sv', nob: 'no', nno: 'no', fin: 'fi', hun: 'hu', ron: 'ro', rus: 'ru', ukr: 'uk', tur: 'tr', ell: 'el',
-  arb: 'ar', heb: 'he', hin: 'hi', ind: 'id', lit: 'lt', srp: 'sr', hrv: 'hr', slk: 'sk', slv: 'sl', bul: 'bg',
-  cat: 'ca', eus: 'eu', gle: 'ga', tam: 'ta', npi: 'ne', zho: 'zh', cmn: 'zh', jpn: 'ja', kor: 'ko', vie: 'vi',
+  deu: 'de',
+  eng: 'en',
+  fra: 'fr',
+  spa: 'es',
+  ita: 'it',
+  nld: 'nl',
+  por: 'pt',
+  pol: 'pl',
+  ces: 'cs',
+  dan: 'da',
+  swe: 'sv',
+  nob: 'no',
+  nno: 'no',
+  fin: 'fi',
+  hun: 'hu',
+  ron: 'ro',
+  rus: 'ru',
+  ukr: 'uk',
+  tur: 'tr',
+  ell: 'el',
+  arb: 'ar',
+  heb: 'he',
+  hin: 'hi',
+  ind: 'id',
+  lit: 'lt',
+  srp: 'sr',
+  hrv: 'hr',
+  slk: 'sk',
+  slv: 'sl',
+  bul: 'bg',
+  cat: 'ca',
+  eus: 'eu',
+  gle: 'ga',
+  tam: 'ta',
+  npi: 'ne',
+  zho: 'zh',
+  cmn: 'zh',
+  jpn: 'ja',
+  kor: 'ko',
+  vie: 'vi',
 };
 
 /** Detects the main language of a text (FR-ING-04, A14); `und` if unsure. */

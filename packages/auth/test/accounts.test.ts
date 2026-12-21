@@ -4,7 +4,12 @@ import { KeycloakAccounts } from '../src/accounts.ts';
 type Call = { url: string; method: string; body?: string };
 
 /** Fake Keycloak: token endpoint, user search, user create, execute-actions mail. */
-function fakeKeycloak(opts: { existing?: boolean; createStatus?: number; mailStatus?: number; requiredActions?: string[] }) {
+function fakeKeycloak(opts: {
+  existing?: boolean;
+  createStatus?: number;
+  mailStatus?: number;
+  requiredActions?: string[];
+}) {
   const calls: Call[] = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     calls.push({ url, method: init.method ?? 'GET', body: typeof init.body === 'string' ? init.body : undefined });

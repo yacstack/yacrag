@@ -55,12 +55,11 @@ function FilePreview({ d, page }: { d: DocumentDetail; page?: number }) {
   if (!d.hasFile) return null;
   const src = fileUrl(d, true);
   if (IMAGE.test(d.mimeType))
-    return (
-      <img className="srcsheet-img" src={src} alt={d.title} onError={(e) => (e.currentTarget.hidden = true)} />
-    );
+    return <img className="srcsheet-img" src={src} alt={d.title} onError={(e) => (e.currentTarget.hidden = true)} />;
   if (d.mimeType === 'application/pdf')
     return <iframe className="srcsheet-pdf" src={page ? `${src}#page=${page}` : src} title={d.title} />;
-  if (d.mimeType.startsWith('audio/')) return <audio className="srcsheet-media" controls preload="metadata" src={src} />;
+  if (d.mimeType.startsWith('audio/'))
+    return <audio className="srcsheet-media" controls preload="metadata" src={src} />;
   if (d.mimeType.startsWith('video/')) return <video className="srcsheet-img" controls preload="metadata" src={src} />;
   return null;
 }

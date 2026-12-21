@@ -64,7 +64,9 @@ export class PgSyncStateStore {
    * Marked as `error` while holding the lock, so a new run cannot start in between. Returns the connector ids.
    */
   async recoverStale(): Promise<string[]> {
-    const res = await this.db.pool.query<{ connector_id: string }>("SELECT connector_id FROM sync_state WHERE status = 'running'");
+    const res = await this.db.pool.query<{ connector_id: string }>(
+      "SELECT connector_id FROM sync_state WHERE status = 'running'",
+    );
     const recovered: string[] = [];
     for (const { connector_id: id } of res.rows) {
       const lock = await this.tryLock(id);
@@ -108,7 +110,9 @@ export class PgSyncStateStore {
 
   /** Change-notification state of a source (subscriptions, last error); null if it never had push. */
   async pushState<T = PushState>(connectorId: string): Promise<T | null> {
-    const res = await this.db.pool.query<{ push: T | null }>('SELECT push FROM sync_state WHERE connector_id = $1', [connectorId]);
+    const res = await this.db.pool.query<{ push: T | null }>('SELECT push FROM sync_state WHERE connector_id = $1', [
+      connectorId,
+    ]);
     return res.rows[0]?.push ?? null;
   }
 
@@ -419,7 +423,16 @@ export class PgTaskStore {
   }
 
   /** A finished task (completed, failed, cancelled) stays as it is: a cancel during the last step wins. */
-  async update(id: string, patch: { status?: TaskStatus; statusMessage?: string | null; result?: unknown; error?: string | null; jobId?: string }) {
+  async update(
+    id: string,
+    patch: {
+      status?: TaskStatus;
+      statusMessage?: string | null;
+      result?: unknown;
+      error?: string | null;
+      jobId?: string;
+    },
+  ) {
     await this.db.pool.query(
       `UPDATE mcp_tasks SET status = COALESCE($2, status), status_message = COALESCE($3, status_message),
          result = COALESCE($4, result), error = COALESCE($5, error), job_id = COALESCE($6, job_id), updated_at = now()
@@ -468,7 +481,9 @@ export class PgTaskStore {
   }
 
   async isCancelled(id: string): Promise<boolean> {
-    const res = await this.db.pool.query<{ c: boolean }>('SELECT cancel_requested AS c FROM mcp_tasks WHERE id = $1', [id]);
+    const res = await this.db.pool.query<{ c: boolean }>('SELECT cancel_requested AS c FROM mcp_tasks WHERE id = $1', [
+      id,
+    ]);
     return res.rows[0]?.c ?? false;
   }
 }

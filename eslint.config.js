@@ -2,7 +2,19 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dev/**', 'yacstack/**', 'temp/**', '**/dist/**', '**/.output/**', '**/node_modules/**', 'docs/**', '**/drizzle/**', '**/routeTree.gen.ts'] },
+  {
+    ignores: [
+      'dev/**',
+      'yacstack/**',
+      'temp/**',
+      '**/dist/**',
+      '**/.output/**',
+      '**/node_modules/**',
+      'docs/**',
+      '**/drizzle/**',
+      '**/routeTree.gen.ts',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -10,5 +22,8 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
-  { files: ['scripts/**/*.mjs', 'apps/*/scripts/**/*.mjs', '.claude/hooks/**/*.mjs'], languageOptions: { globals: { console: 'readonly', process: 'readonly' } } },
+  {
+    files: ['scripts/**/*.mjs', 'apps/*/scripts/**/*.mjs', '.claude/hooks/**/*.mjs'],
+    languageOptions: { globals: { console: 'readonly', process: 'readonly' } },
+  },
 );

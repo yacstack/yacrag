@@ -1,6 +1,24 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { ConnectorCreate, ConnectorInput, SCHEDULE_ONCE, GroupMappingInput, SWITCHABLE_SOURCE_TYPES, InviteInput, KnowledgeBaseInput, RoleGrantInput, ServiceKeyInput, WorkspaceCreateInput, WorkspaceInput, Appearance, DocumentTypeLabels, HybridSearch, isTimeZone, PROMPT_DEFAULTS, type PromptKey } from '@yacrag/shared';
+import {
+  ConnectorCreate,
+  ConnectorInput,
+  SCHEDULE_ONCE,
+  GroupMappingInput,
+  SWITCHABLE_SOURCE_TYPES,
+  InviteInput,
+  KnowledgeBaseInput,
+  RoleGrantInput,
+  ServiceKeyInput,
+  WorkspaceCreateInput,
+  WorkspaceInput,
+  Appearance,
+  DocumentTypeLabels,
+  HybridSearch,
+  isTimeZone,
+  PROMPT_DEFAULTS,
+  type PromptKey,
+} from '@yacrag/shared';
 import type { Runtime } from '@yacrag/services';
 import type { Services } from './app.ts';
 import { body, query, uuid, who, type Env } from './http.ts';
@@ -41,7 +59,14 @@ const SettingsPatch = z
     /** System prompt of every chat; empty = none. */
     chatSystemPrompt: z.string().max(20_000),
     /** Instructions to the language model (Einstellungen → Prompts); empty = default. */
-    prompts: z.object(Object.fromEntries(Object.keys(PROMPT_DEFAULTS).map((k) => [k, z.string().max(20_000)])) as Record<PromptKey, z.ZodString>).partial(),
+    prompts: z
+      .object(
+        Object.fromEntries(Object.keys(PROMPT_DEFAULTS).map((k) => [k, z.string().max(20_000)])) as Record<
+          PromptKey,
+          z.ZodString
+        >,
+      )
+      .partial(),
   })
   .partial();
 
@@ -53,7 +78,9 @@ export function adminRoutes(_rt: Runtime, svc: Services) {
   const a = svc.admin;
 
   r.get('/api/admin/workspaces', async (c) => c.json(await a.workspaces(who(c))));
-  r.post('/api/admin/workspaces', async (c) => c.json(await a.createWorkspace(who(c), await body(c, WorkspaceCreateInput)), 201));
+  r.post('/api/admin/workspaces', async (c) =>
+    c.json(await a.createWorkspace(who(c), await body(c, WorkspaceCreateInput)), 201),
+  );
   r.put('/api/admin/workspaces/:id', async (c) => {
     await a.updateWorkspace(who(c), uuid(c.req.param('id')), await body(c, WorkspaceInput));
     return c.body(null, 204);
@@ -64,7 +91,9 @@ export function adminRoutes(_rt: Runtime, svc: Services) {
   });
   r.get('/api/admin/workspaces/:id/members', async (c) => c.json(await a.members(who(c), uuid(c.req.param('id')))));
   r.get('/api/admin/workspaces/:id/invites', async (c) => c.json(await a.invites(who(c), uuid(c.req.param('id')))));
-  r.post('/api/admin/workspaces/:id/invites', async (c) => c.json(await a.invite(who(c), uuid(c.req.param('id')), await body(c, InviteInput)), 201));
+  r.post('/api/admin/workspaces/:id/invites', async (c) =>
+    c.json(await a.invite(who(c), uuid(c.req.param('id')), await body(c, InviteInput)), 201),
+  );
   r.post('/api/admin/workspaces/:id/invites/:inviteId/resend', async (c) =>
     c.json(await a.resendInvite(who(c), uuid(c.req.param('id')), uuid(c.req.param('inviteId')))),
   );
@@ -78,7 +107,9 @@ export function adminRoutes(_rt: Runtime, svc: Services) {
     const q = query(c, z.object({ workspaceId: z.uuid(), sourceId: z.string().min(1).max(100) }));
     return c.json(await svc.kbs.folders(who(c), q.workspaceId, q.sourceId));
   });
-  r.put('/api/admin/kbs/:id', async (c) => c.json(await svc.kbs.update(who(c), uuid(c.req.param('id')), await body(c, KnowledgeBaseInput))));
+  r.put('/api/admin/kbs/:id', async (c) =>
+    c.json(await svc.kbs.update(who(c), uuid(c.req.param('id')), await body(c, KnowledgeBaseInput))),
+  );
   r.delete('/api/admin/kbs/:id', async (c) => {
     await svc.kbs.delete(who(c), uuid(c.req.param('id')));
     return c.body(null, 204);
@@ -92,7 +123,9 @@ export function adminRoutes(_rt: Runtime, svc: Services) {
   });
 
   r.get('/api/admin/mappings', async (c) => c.json(await a.mappings(who(c))));
-  r.post('/api/admin/mappings', async (c) => c.json(await a.createMapping(who(c), await body(c, GroupMappingInput)), 201));
+  r.post('/api/admin/mappings', async (c) =>
+    c.json(await a.createMapping(who(c), await body(c, GroupMappingInput)), 201),
+  );
   r.delete('/api/admin/mappings/:id', async (c) => {
     await a.deleteMapping(who(c), uuid(c.req.param('id')));
     return c.body(null, 204);
@@ -102,17 +135,27 @@ export function adminRoutes(_rt: Runtime, svc: Services) {
 
   r.get('/api/admin/connectors', async (c) => c.json(await a.connectors(who(c))));
   r.post('/api/admin/connectors', async (c) => {
-    const raw = (await c.req.raw.clone().json().catch(() => ({}))) as Record<string, unknown>;
+    const raw = (await c.req.raw
+      .clone()
+      .json()
+      .catch(() => ({}))) as Record<string, unknown>;
     const input = await body(c, ConnectorCreate);
     // Website sources fetch once unless the request names a schedule (Zod would fill in the 15-minute default).
     if (input.type === 'web' && !('scheduleMinutes' in raw)) input.scheduleMinutes = SCHEDULE_ONCE;
     return c.json(await a.createConnector(who(c), input), 201);
   });
-  r.post('/api/admin/connectors/test', async (c) => c.json(await a.testConnector(who(c), { def: await body(c, ConnectorInput) })));
+  r.post('/api/admin/connectors/test', async (c) =>
+    c.json(await a.testConnector(who(c), { def: await body(c, ConnectorInput) })),
+  );
   r.get('/api/admin/connectors/:id', async (c) => c.json(await a.connectorDetail(who(c), c.req.param('id'))));
-  r.get('/api/admin/connectors/:id/runs/:runId', async (c) => c.json(await a.syncRun(who(c), c.req.param('id'), c.req.param('runId'))));
+  r.get('/api/admin/connectors/:id/runs/:runId', async (c) =>
+    c.json(await a.syncRun(who(c), c.req.param('id'), c.req.param('runId'))),
+  );
   r.patch('/api/admin/connectors/:id', async (c) => {
-    const raw = (await c.req.raw.clone().json().catch(() => ({}))) as Record<string, unknown>;
+    const raw = (await c.req.raw
+      .clone()
+      .json()
+      .catch(() => ({}))) as Record<string, unknown>;
     const parsed = await body(c, ConnectorPatch);
     // Zod fills defaults (paused, scheduleMinutes) for absent keys; a PATCH changes only what was sent.
     const patch = Object.fromEntries(Object.entries(parsed).filter(([k]) => k in raw)) as typeof parsed;
@@ -126,7 +169,10 @@ export function adminRoutes(_rt: Runtime, svc: Services) {
   r.post('/api/admin/connectors/:id/sync', async (c) => {
     const { full, reindex } = query(
       c,
-      z.object({ full: z.enum(['true', 'false']).default('false'), reindex: z.enum(['true', 'false']).default('false') }),
+      z.object({
+        full: z.enum(['true', 'false']).default('false'),
+        reindex: z.enum(['true', 'false']).default('false'),
+      }),
     );
     return c.json(await a.sync(who(c), c.req.param('id'), full === 'true', reindex === 'true'), 202);
   });
@@ -134,12 +180,16 @@ export function adminRoutes(_rt: Runtime, svc: Services) {
     await a.cancelSync(who(c), c.req.param('id'));
     return c.body(null, 202);
   });
-  r.post('/api/admin/connectors/:id/webhook', async (c) => c.json(await a.createWebhook(who(c), c.req.param('id')), 201));
+  r.post('/api/admin/connectors/:id/webhook', async (c) =>
+    c.json(await a.createWebhook(who(c), c.req.param('id')), 201),
+  );
   r.delete('/api/admin/connectors/:id/webhook', async (c) => {
     await a.deleteWebhook(who(c), c.req.param('id'));
     return c.body(null, 204);
   });
-  r.post('/api/admin/connectors/:id/test', async (c) => c.json(await a.testConnector(who(c), { id: c.req.param('id') })));
+  r.post('/api/admin/connectors/:id/test', async (c) =>
+    c.json(await a.testConnector(who(c), { id: c.req.param('id') })),
+  );
 
   r.get('/api/admin/keys', async (c) => c.json(await a.keys(who(c))));
   r.post('/api/admin/keys', async (c) => c.json(await a.createKey(who(c), await body(c, ServiceKeyInput)), 201));
@@ -184,7 +234,14 @@ export function adminRoutes(_rt: Runtime, svc: Services) {
     return c.json(await svc.chat.categorize(who(c), b));
   });
   r.get('/api/admin/audit', async (c) => {
-    const q = query(c, z.object({ limit: z.coerce.number().int().min(1).max(1000).default(200), actor: z.string().optional(), action: z.string().optional() }));
+    const q = query(
+      c,
+      z.object({
+        limit: z.coerce.number().int().min(1).max(1000).default(200),
+        actor: z.string().optional(),
+        action: z.string().optional(),
+      }),
+    );
     return c.json(await a.auditLog(who(c), q));
   });
 

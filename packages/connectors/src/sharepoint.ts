@@ -1,4 +1,11 @@
-import { DEFAULT_MAX_DOCUMENT_BYTES, SourceUnreachableError, type ChangeEvent, type Connector, type RawDocument, type SourceRef } from '@yacrag/core';
+import {
+  DEFAULT_MAX_DOCUMENT_BYTES,
+  SourceUnreachableError,
+  type ChangeEvent,
+  type Connector,
+  type RawDocument,
+  type SourceRef,
+} from '@yacrag/core';
 import { sharepointSite } from '@yacrag/shared';
 import { ensureOk, fetchWithRetry, readBodyLimited, readJsonLimited } from './http.ts';
 import type { ConnectorLimits } from './limits.ts';
@@ -84,10 +91,22 @@ export class SharepointConnector implements Connector {
       body.set('refresh_token', this.secrets.refreshToken);
       body.set('scope', 'offline_access Sites.Read.All Files.Read.All');
     }
-    const res = await fetchWithRetry(`https://login.microsoftonline.com/${this.cfg.tenantId}/oauth2/v2.0/token`, { method: 'POST', body }, { label: 'Entra' });
-    const json = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; refresh_token?: string; error?: string };
+    const res = await fetchWithRetry(
+      `https://login.microsoftonline.com/${this.cfg.tenantId}/oauth2/v2.0/token`,
+      { method: 'POST', body },
+      { label: 'Entra' },
+    );
+    const json = (await res.json().catch(() => ({}))) as {
+      access_token?: string;
+      expires_in?: number;
+      refresh_token?: string;
+      error?: string;
+    };
     if (!res.ok || !json.access_token) {
-      throw new SourceUnreachableError(`Anmeldung an Graph fehlgeschlagen: ${json.error ?? res.status}`, json.error === 'invalid_grant' || res.status === 400 || res.status === 401);
+      throw new SourceUnreachableError(
+        `Anmeldung an Graph fehlgeschlagen: ${json.error ?? res.status}`,
+        json.error === 'invalid_grant' || res.status === 400 || res.status === 401,
+      );
     }
     if (json.refresh_token && json.refresh_token !== this.secrets.refreshToken && this.onSecrets) {
       this.secrets.refreshToken = json.refresh_token;
@@ -99,7 +118,11 @@ export class SharepointConnector implements Connector {
 
   private async graph<T>(urlOrPath: string): Promise<T> {
     const url = urlOrPath.startsWith('http') ? urlOrPath : `${GRAPH}${urlOrPath}`;
-    const res = await fetchWithRetry(url, { headers: { Authorization: `Bearer ${await this.accessToken()}` } }, { label: 'Graph' });
+    const res = await fetchWithRetry(
+      url,
+      { headers: { Authorization: `Bearer ${await this.accessToken()}` } },
+      { label: 'Graph' },
+    );
     await ensureOk(res, 'Graph');
     return readJsonLimited<T>(res, 'Graph', this.maxBytes);
   }
@@ -112,7 +135,9 @@ export class SharepointConnector implements Connector {
   }
 
   private async drives(): Promise<{ id: string; name: string }[]> {
-    const all = await this.graph<{ value: { id: string; name: string; driveType: string }[] }>(`/sites/${await this.site()}/drives`);
+    const all = await this.graph<{ value: { id: string; name: string; driveType: string }[] }>(
+      `/sites/${await this.site()}/drives`,
+    );
     const wanted = new Set(this.cfg.drives ?? []);
     return all.value.filter((d) => d.driveType === 'documentLibrary' && (!wanted.size || wanted.has(d.name)));
   }
@@ -120,13 +145,17 @@ export class SharepointConnector implements Connector {
   async *listChanges(cursor: string | null, opts: { full: boolean }): AsyncIterable<ChangeEvent> {
     const links: Record<string, string> = cursor && !opts.full ? JSON.parse(cursor) : {};
     for (const d of await this.drives()) {
-      let url: string | undefined = links[d.id] ?? `${GRAPH}/drives/${d.id}/root/delta?$select=id,name,deleted,file,folder,eTag,cTag,webUrl,lastModifiedDateTime,createdDateTime,createdBy,lastModifiedBy,parentReference`;
+      let url: string | undefined =
+        links[d.id] ??
+        `${GRAPH}/drives/${d.id}/root/delta?$select=id,name,deleted,file,folder,eTag,cTag,webUrl,lastModifiedDateTime,createdDateTime,createdBy,lastModifiedBy,parentReference`;
       while (url) {
-        const page: { value: DriveItem[]; '@odata.nextLink'?: string; '@odata.deltaLink'?: string } = await this.graph(url);
+        const page: { value: DriveItem[]; '@odata.nextLink'?: string; '@odata.deltaLink'?: string } =
+          await this.graph(url);
         for (const it of page.value) {
           const externalId = `${d.id}:${it.id}`;
           if (it.deleted) yield { op: 'delete', ref: { externalId } };
-          else if (it.file) yield { op: 'upsert', ref: { externalId, hint: { item: it } }, version: it.cTag ?? it.eTag };
+          else if (it.file)
+            yield { op: 'upsert', ref: { externalId, hint: { item: it } }, version: it.cTag ?? it.eTag };
         }
         url = page['@odata.nextLink'];
         if (page['@odata.deltaLink']) {
@@ -139,7 +168,8 @@ export class SharepointConnector implements Connector {
 
   async fetchDocument(ref: SourceRef): Promise<RawDocument> {
     const [driveId, itemId] = ref.externalId.split(':');
-    const it = (ref.hint?.item as DriveItem | undefined) ?? (await this.graph<DriveItem>(`/drives/${driveId}/items/${itemId}`));
+    const it =
+      (ref.hint?.item as DriveItem | undefined) ?? (await this.graph<DriveItem>(`/drives/${driveId}/items/${itemId}`));
     let body: Buffer;
     let name = it.name;
     if (/\.aspx$/i.test(it.name)) {
@@ -147,16 +177,28 @@ export class SharepointConnector implements Connector {
       const pages = await this.graph<{ value: { canvasLayout?: unknown; title?: string }[] }>(
         `/sites/${await this.site()}/pages/microsoft.graph.sitePage?$filter=name eq '${it.name.replace(/'/g, "''")}'&$expand=canvasLayout`,
       );
-      const html = JSON.stringify(pages.value[0]?.canvasLayout ?? {}).match(/"innerHtml":"((?:[^"\\]|\\.)*)"/g)?.map((m) => JSON.parse(`{${m}}`).innerHtml as string).join('\n') ?? '';
-      body = Buffer.from(`<html><head><title>${pages.value[0]?.title ?? it.name}</title></head><body><main>${html}</main></body></html>`);
+      const html =
+        JSON.stringify(pages.value[0]?.canvasLayout ?? {})
+          .match(/"innerHtml":"((?:[^"\\]|\\.)*)"/g)
+          ?.map((m) => JSON.parse(`{${m}}`).innerHtml as string)
+          .join('\n') ?? '';
+      body = Buffer.from(
+        `<html><head><title>${pages.value[0]?.title ?? it.name}</title></head><body><main>${html}</main></body></html>`,
+      );
       name = it.name.replace(/\.aspx$/i, '.html');
     } else {
-      const res = await fetchWithRetry(`${GRAPH}/drives/${driveId}/items/${itemId}/content`, { headers: { Authorization: `Bearer ${await this.accessToken()}` } }, { label: 'Graph' });
+      const res = await fetchWithRetry(
+        `${GRAPH}/drives/${driveId}/items/${itemId}/content`,
+        { headers: { Authorization: `Bearer ${await this.accessToken()}` } },
+        { label: 'Graph' },
+      );
       await ensureOk(res, 'Graph');
       body = await readBodyLimited(res, this.maxBytes, it.name);
     }
     // SharePoint columns (e.g. "Gültig bis") as metatags for the mapping (FR-ATT-02).
-    const fields = await this.graph<{ fields?: Record<string, unknown> }>(`/drives/${driveId}/items/${itemId}/listItem?$expand=fields`).catch(() => ({ fields: {} }));
+    const fields = await this.graph<{ fields?: Record<string, unknown> }>(
+      `/drives/${driveId}/items/${itemId}/listItem?$expand=fields`,
+    ).catch(() => ({ fields: {} }));
     const metatags: Record<string, string> = {};
     for (const [k, v] of Object.entries(fields.fields ?? {})) {
       if (k.startsWith('@') || k.startsWith('_') || v == null || typeof v === 'object') continue;
@@ -192,7 +234,10 @@ export class SharepointConnector implements Connector {
     if (res.status === 204) return null;
     if (!res.ok) {
       const err = (await res.json().catch(() => ({}))) as { error?: { code?: string; message?: string } };
-      throw new GraphError(res.status, `Graph ${res.status}: ${err.error?.code ?? ''} ${err.error?.message ?? ''}`.trim());
+      throw new GraphError(
+        res.status,
+        `Graph ${res.status}: ${err.error?.code ?? ''} ${err.error?.message ?? ''}`.trim(),
+      );
     }
     return readJsonLimited<T>(res, 'Graph', this.maxBytes);
   }
@@ -215,9 +260,13 @@ export class SharepointConnector implements Connector {
   }
 
   async renewSubscription(id: string, expiresAt: Date) {
-    const s = await this.graphSend<{ expirationDateTime: string }>('PATCH', `/subscriptions/${encodeURIComponent(id)}`, {
-      expirationDateTime: expiresAt.toISOString(),
-    });
+    const s = await this.graphSend<{ expirationDateTime: string }>(
+      'PATCH',
+      `/subscriptions/${encodeURIComponent(id)}`,
+      {
+        expirationDateTime: expiresAt.toISOString(),
+      },
+    );
     return { expiresAt: s?.expirationDateTime ?? expiresAt.toISOString() };
   }
 

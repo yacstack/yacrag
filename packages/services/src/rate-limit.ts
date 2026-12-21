@@ -57,5 +57,7 @@ export function enforceRateLimit(rt: Runtime, p: Principal, kind: RateKind): voi
   const wait = l.take(kind, `${p.kind}:${p.id}`);
   if (wait === null) return;
   log('warn', 'rate.limited', { kind, actor: p.id, actorType: p.kind, retryAfter: wait });
-  throw new ServiceError(429, 'rate_limited', `Zu viele Anfragen, bitte in ${wait} s erneut versuchen`, { retryAfter: wait });
+  throw new ServiceError(429, 'rate_limited', `Zu viele Anfragen, bitte in ${wait} s erneut versuchen`, {
+    retryAfter: wait,
+  });
 }

@@ -25,7 +25,9 @@ const minHit5 = Number(opt('min-hit5', '0'));
 const base = (process.env.YACRAG_URL ?? '').replace(/\/+$/, '');
 const key = process.env.YACRAG_KEY ?? '';
 if (!file || !base || !key || !['search', 'chat'].includes(mode)) {
-  console.error('Usage: YACRAG_URL=… YACRAG_KEY=… node scripts/eval.mjs <questions.json> [--mode search|chat] [--min-hit5 0.8]');
+  console.error(
+    'Usage: YACRAG_URL=… YACRAG_KEY=… node scripts/eval.mjs <questions.json> [--mode search|chat] [--min-hit5 0.8]',
+  );
   process.exit(2);
 }
 
@@ -35,7 +37,10 @@ const headers = { authorization: `Bearer ${key}`, 'content-type': 'application/j
 
 const matches = (expect) => (hit) =>
   (expect.documentId && hit.documentId === expect.documentId) ||
-  (expect.title && String(hit.title ?? '').toLowerCase().includes(expect.title.toLowerCase()));
+  (expect.title &&
+    String(hit.title ?? '')
+      .toLowerCase()
+      .includes(expect.title.toLowerCase()));
 
 /** Documents in ranked order, each once. */
 async function rankedDocs(c) {
@@ -48,7 +53,11 @@ async function rankedDocs(c) {
     if (!res.ok) throw new Error(`search: HTTP ${res.status}`);
     return (await res.json()).hits;
   }
-  const res = await fetch(`${base}/api/chat`, { method: 'POST', headers, body: JSON.stringify({ message: c.question, workspaceId: c.workspaceId }) });
+  const res = await fetch(`${base}/api/chat`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ message: c.question, workspaceId: c.workspaceId }),
+  });
   if (!res.ok) throw new Error(`chat: HTTP ${res.status}`);
   // AI SDK UI message stream: `data:` lines with JSON chunks; the sources are the last `data-citations` part.
   const chunks = (await res.text())

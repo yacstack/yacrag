@@ -8,10 +8,12 @@ import type { Runtime } from './runtime.ts';
 const base = (publicUrl: string) => withoutTrailingSlashes(publicUrl);
 
 /** URL an external system calls to start a sync of the source (with the source's webhook token). */
-export const sourceHookUrl = (publicUrl: string, connectorId: string) => `${base(publicUrl)}/api/hooks/sources/${connectorId}`;
+export const sourceHookUrl = (publicUrl: string, connectorId: string) =>
+  `${base(publicUrl)}/api/hooks/sources/${connectorId}`;
 
 /** URL Microsoft Graph sends change notifications of a SharePoint source to. */
-export const graphHookUrl = (publicUrl: string, connectorId: string) => `${base(publicUrl)}/api/hooks/graph/${connectorId}`;
+export const graphHookUrl = (publicUrl: string, connectorId: string) =>
+  `${base(publicUrl)}/api/hooks/graph/${connectorId}`;
 
 /** A new webhook token: shown once, stored as SHA-256 only. */
 export function newWebhookToken(): { token: string; hash: string } {
@@ -79,7 +81,8 @@ export class HookService {
       const sub = subs.find((s) => s.id === n.subscriptionId);
       return Boolean(sub && n.clientState && safeEqual(n.clientState, sub.clientState));
     });
-    if (valid.length < items.length) log('warn', 'hook.graph_rejected', { connectorId, rejected: items.length - valid.length });
+    if (valid.length < items.length)
+      log('warn', 'hook.graph_rejected', { connectorId, rejected: items.length - valid.length });
     const c = await this.rt.app.connectors.get(connectorId);
     if (valid.length && c && !c.paused) {
       await queueSync(this.rt, connectorId, 'webhook');

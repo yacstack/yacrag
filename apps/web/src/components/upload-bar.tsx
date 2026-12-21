@@ -21,7 +21,8 @@ import {
 export const UPLOAD_MAX = 25 * 1024 * 1024;
 
 /** Pictures, audio and video (media page). */
-export const MEDIA_ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,audio/mpeg,video/mp4,.png,.jpg,.jpeg,.gif,.webp,.mp3,.mp4';
+export const MEDIA_ACCEPT =
+  'image/png,image/jpeg,image/gif,image/webp,audio/mpeg,video/mp4,.png,.jpg,.jpeg,.gif,.webp,.mp3,.mp4';
 /** Documents the ingest pipeline reads (source „Uploads“). */
 export const DOCUMENT_ACCEPT = '.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.html,.htm';
 
@@ -41,7 +42,8 @@ const M = defineMessages({
     tooLarge: 'größer als 25 MB',
     failed: (n: number) => (n === 1 ? '1 Datei nicht hochgeladen' : `${n} Dateien nicht hochgeladen`),
     uploading: 'Hochladen',
-    progress: (done: number, files: number, loaded: string, bytes: string) => `${done} von ${files} Dateien · ${loaded} von ${bytes} MB`,
+    progress: (done: number, files: number, loaded: string, bytes: string) =>
+      `${done} von ${files} Dateien · ${loaded} von ${bytes} MB`,
     current: 'Gerade:',
     problems: (n: number) => (n === 1 ? '1 Fehler' : `${n} Fehler`),
     cancel: 'Abbrechen',
@@ -66,7 +68,8 @@ const M = defineMessages({
     tooLarge: 'larger than 25 MB',
     failed: (n: number) => (n === 1 ? '1 file not uploaded' : `${n} files not uploaded`),
     uploading: 'Uploading',
-    progress: (done: number, files: number, loaded: string, bytes: string) => `${done} of ${files} files · ${loaded} of ${bytes} MB`,
+    progress: (done: number, files: number, loaded: string, bytes: string) =>
+      `${done} of ${files} files · ${loaded} of ${bytes} MB`,
     current: 'Now:',
     problems: (n: number) => (n === 1 ? '1 error' : `${n} errors`),
     cancel: 'Cancel',
@@ -209,7 +212,13 @@ export function UploadBar({
     const ok = indexing.length - failed.length;
     if (ok) toast.ok(t.indexed(ok));
     if (failed.length)
-      toast.error(failureList(failed.map((i) => ({ name: i.name, reason: i.message ?? t.noReason })), t.more), t.indexFailed(failed.length));
+      toast.error(
+        failureList(
+          failed.map((i) => ({ name: i.name, reason: i.message ?? t.noReason })),
+          t.more,
+        ),
+        t.indexFailed(failed.length),
+      );
     setIndexing([]);
   }, [uploading, indexing, watching]);
 
@@ -270,7 +279,13 @@ export function UploadBar({
       const failed = list.filter((x) => x.state === 'failed' || x.state === 'skipped');
       if (ctl.signal.aborted) toast.ok(t.cancelled(s.done));
       if (failed.length)
-        toast.error(failureList(failed.map((x) => ({ name: x.name, reason: x.error ?? '' })), t.more), t.failed(failed.length));
+        toast.error(
+          failureList(
+            failed.map((x) => ({ name: x.name, reason: x.error ?? '' })),
+            t.more,
+          ),
+          t.failed(failed.length),
+        );
     } finally {
       abort.current = null;
       setItems(null);
@@ -315,15 +330,31 @@ export function UploadBar({
     <div style={{ marginBottom: 12 }}>
       {target}
       <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <input ref={input} type="file" multiple accept={accept} hidden onChange={(e) => void upload([...(e.target.files ?? [])])} />
-        <button type="button" className="btn pri sm" disabled={!workspaceId || Boolean(needsTarget) || uploading} onClick={() => input.current?.click()}>
+        <input
+          ref={input}
+          type="file"
+          multiple
+          accept={accept}
+          hidden
+          onChange={(e) => void upload([...(e.target.files ?? [])])}
+        />
+        <button
+          type="button"
+          className="btn pri sm"
+          disabled={!workspaceId || Boolean(needsTarget) || uploading}
+          onClick={() => input.current?.click()}
+        >
           {uploading ? <span className="spinner" /> : <Upload className="i" />}
           {label ?? t.upload}
         </button>
         {fromUrl ? (
           <Popover open={urlOpen} onOpenChange={setUrlOpen}>
             <PopoverTrigger asChild>
-              <button type="button" className="btn sm" disabled={!workspaceId || Boolean(needsTarget) || uploading || urlBusy}>
+              <button
+                type="button"
+                className="btn sm"
+                disabled={!workspaceId || Boolean(needsTarget) || uploading || urlBusy}
+              >
                 {urlBusy ? <span className="spinner" /> : <Link2 className="i" />}
                 {t.fromUrl}
               </button>
@@ -339,7 +370,14 @@ export function UploadBar({
                 <label htmlFor="upload-url" className="text-sm font-medium">
                   {t.urlLabel}
                 </label>
-                <Input id="upload-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…/video.mp4" autoFocus />
+                <Input
+                  id="upload-url"
+                  type="url"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="https://…/video.mp4"
+                  autoFocus
+                />
                 <p className="text-xs text-muted-foreground">{t.urlHint}</p>
                 <Button type="submit" size="sm" disabled={urlBusy || !url.trim()} className="self-end">
                   {t.urlSubmit}
@@ -354,7 +392,10 @@ export function UploadBar({
             {t.cancel}
           </button>
         ) : (
-          <span className={needsTarget && workspaceId ? 'small' : 'small muted'} style={needsTarget && workspaceId ? { color: 'var(--warn)', fontWeight: 600 } : undefined}>
+          <span
+            className={needsTarget && workspaceId ? 'small' : 'small muted'}
+            style={needsTarget && workspaceId ? { color: 'var(--warn)', fontWeight: 600 } : undefined}
+          >
             {workspaceId ? (needsTarget ?? hint) : t.pickWorkspace}
           </span>
         )}
@@ -366,13 +407,18 @@ export function UploadBar({
               <b>{t.uploading}</b> · {t.progress(s.done + s.failed + s.skipped, s.files, mb(s.loaded), mb(s.bytes))}
             </span>
             <span>
-              {s.failed + s.skipped ? <span style={{ color: 'var(--err)' }}>{t.problems(s.failed + s.skipped)} · </span> : null}
+              {s.failed + s.skipped ? (
+                <span style={{ color: 'var(--err)' }}>{t.problems(s.failed + s.skipped)} · </span>
+              ) : null}
               {s.percent} %
             </span>
           </div>
           <Bar percent={s.percent} />
           {s.running.length ? (
-            <div className="muted" style={{ marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div
+              className="muted"
+              style={{ marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            >
               {t.current} {s.running.join(', ')}
             </div>
           ) : null}
@@ -391,7 +437,10 @@ export function UploadBar({
             </span>
           </div>
           <Bar percent={ix.percent} />
-          <div className="muted" style={{ marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div
+            className="muted"
+            style={{ marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          >
             {ix.running.length ? `${t.current} ${ix.running.join(', ')}` : t.indexHint}
           </div>
         </div>

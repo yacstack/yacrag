@@ -82,13 +82,17 @@ export function parseRobots(input: string): (path: string) => boolean {
       cur.agents.push(v.toLowerCase());
       continue;
     }
-    if (!cur || !v || v.length > ROBOTS_MAX_RULE_LENGTH || cur.dis.length + cur.allow.length >= ROBOTS_MAX_RULES) continue;
+    if (!cur || !v || v.length > ROBOTS_MAX_RULE_LENGTH || cur.dis.length + cur.allow.length >= ROBOTS_MAX_RULES)
+      continue;
     if (k === 'disallow') cur.dis.push(v);
     else if (k === 'allow') cur.allow.push(v);
   }
-  const g = groups.find((x) => x.agents.some((a) => a !== '*' && ROBOTS_AGENTS.some((t) => t.startsWith(a)))) ?? groups.find((x) => x.agents.includes('*'));
+  const g =
+    groups.find((x) => x.agents.some((a) => a !== '*' && ROBOTS_AGENTS.some((t) => t.startsWith(a)))) ??
+    groups.find((x) => x.agents.includes('*'));
   if (!g) return () => true;
-  const longest = (rules: string[], path: string) => rules.reduce((n, r) => (r.length > n && robotsRuleMatches(r, path) ? r.length : n), -1);
+  const longest = (rules: string[], path: string) =>
+    rules.reduce((n, r) => (r.length > n && robotsRuleMatches(r, path) ? r.length : n), -1);
   return (path) => {
     const d = longest(g.dis, path);
     return d < 0 || longest(g.allow, path) >= d;
@@ -126,7 +130,8 @@ function mainOf(html: string): string {
   return firstElement(html, 'main') ?? firstElement(html, 'article') ?? html;
 }
 
-const validDate = (v: string | undefined) => (v && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : undefined);
+const validDate = (v: string | undefined) =>
+  v && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : undefined;
 
 /**
  * Date the page gives itself: Open Graph / schema.org meta (modified before published), else the first
@@ -238,7 +243,11 @@ export class WebConnector implements Connector {
 
   private async get(url: string) {
     await sleep(this.cfg.delayMs ?? 300);
-    const res = await fetchWithRetry(url, { headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml,application/pdf,*/*' } }, { label: 'Webseite', publicOnly: this.publicOnly, domains: this.domains });
+    const res = await fetchWithRetry(
+      url,
+      { headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml,application/pdf,*/*' } },
+      { label: 'Webseite', publicOnly: this.publicOnly, domains: this.domains },
+    );
     if (res.status === 404 || res.status === 410) {
       await res.body?.cancel().catch(() => undefined);
       throw new PageGoneError(url, res.status);
@@ -256,7 +265,9 @@ export class WebConnector implements Connector {
     const origin = new URL(this.cfg.startUrl).origin;
     try {
       const init = { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(15_000) };
-      const res = this.publicOnly ? await publicFetch(`${origin}/robots.txt`, init, await this.domains()) : await fetch(`${origin}/robots.txt`, init);
+      const res = this.publicOnly
+        ? await publicFetch(`${origin}/robots.txt`, init, await this.domains())
+        : await fetch(`${origin}/robots.txt`, init);
       if (!res.ok) {
         await res.body?.cancel().catch(() => undefined);
         this.allowed = () => true;
@@ -287,7 +298,9 @@ export class WebConnector implements Connector {
         errors.push((e as Error).message);
       }
     }
-    throw new SourceUnreachableError(`Keine Sitemap gefunden (${errors.join('; ')}). Sitemap-URL direkt angeben oder Modus „Crawl“ wählen.`);
+    throw new SourceUnreachableError(
+      `Keine Sitemap gefunden (${errors.join('; ')}). Sitemap-URL direkt angeben oder Modus „Crawl“ wählen.`,
+    );
   }
 
   /**
@@ -302,7 +315,9 @@ export class WebConnector implements Connector {
     const { body } = await this.get(url);
     const xml = body.toString('utf8');
     if (/<sitemapindex/i.test(xml) && depth < 3) {
-      const subs = [...elementTexts(xml, 'loc')].map((s) => s.trim()).filter((s) => s && !s.includes('<') && this.onSite(s));
+      const subs = [...elementTexts(xml, 'loc')]
+        .map((s) => s.trim())
+        .filter((s) => s && !s.includes('<') && this.onSite(s));
       const take = subs.slice(0, Math.max(0, budget.sitemaps));
       budget.sitemaps -= take.length;
       return (await mapLimit(take, SITEMAP_CONCURRENCY, (s) => this.sitemapUrls(s, budget, depth + 1))).flat();
@@ -324,7 +339,9 @@ export class WebConnector implements Connector {
     await this.loadRobots();
     const max = this.cfg.maxPages ?? 500;
     if ((this.cfg.mode ?? 'crawl') === 'sitemap') {
-      const urls = /\.xml($|\?)/.test(this.cfg.startUrl) ? await this.sitemapUrls(this.cfg.startUrl) : await this.siteSitemapUrls();
+      const urls = /\.xml($|\?)/.test(this.cfg.startUrl)
+        ? await this.sitemapUrls(this.cfg.startUrl)
+        : await this.siteSitemapUrls();
       let n = 0;
       for (const u of urls) {
         if (!this.ok(u.loc) || this.followOnly(u.loc)) continue;
@@ -386,7 +403,8 @@ export class WebConnector implements Connector {
       body: page.body,
       mimeType: page.type.split(';')[0],
       version: versionOf(page),
-      timestamp: (!isPdf && page.type.includes('html') ? pageDate(page.body.toString('utf8')) : undefined) ??
+      timestamp:
+        (!isPdf && page.type.includes('html') ? pageDate(page.body.toString('utf8')) : undefined) ??
         (page.lastModified ? new Date(page.lastModified).toISOString() : undefined),
     };
   }

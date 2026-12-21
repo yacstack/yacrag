@@ -18,7 +18,21 @@ export interface SyncOptions {
 }
 
 const IGNORED_DIRS = new Set(['.git', '.obsidian', '.trash', 'node_modules', '.DS_Store']);
-const DEFAULT_EXT = ['.md', '.txt', '.pdf', '.docx', '.pptx', '.xlsx', '.csv', '.html', '.htm', '.png', '.jpg', '.jpeg', '.webp'];
+const DEFAULT_EXT = [
+  '.md',
+  '.txt',
+  '.pdf',
+  '.docx',
+  '.pptx',
+  '.xlsx',
+  '.csv',
+  '.html',
+  '.htm',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+];
 
 const MIME: Record<string, string> = {
   '.md': 'text/markdown',
@@ -36,7 +50,10 @@ const MIME: Record<string, string> = {
   '.webp': 'image/webp',
 };
 
-export async function* walk(root: string, include = DEFAULT_EXT): AsyncGenerator<{ abs: string; id: string; size: number }> {
+export async function* walk(
+  root: string,
+  include = DEFAULT_EXT,
+): AsyncGenerator<{ abs: string; id: string; size: number }> {
   const stack = [root];
   while (stack.length) {
     const dir = stack.pop()!;
@@ -66,7 +83,9 @@ async function api(o: SyncOptions, method: string, path: string, body?: Buffer, 
   }
 }
 
-export async function syncOnce(o: SyncOptions): Promise<{ uploaded: number; deleted: number; unchanged: number; failed: number }> {
+export async function syncOnce(
+  o: SyncOptions,
+): Promise<{ uploaded: number; deleted: number; unchanged: number; failed: number }> {
   const m = await api(o, 'GET', `/api/agent/${o.connectorId}/manifest`);
   if (!m.ok) throw new Error(`Manifest: HTTP ${m.status} ${await m.text()}`);
   const remote = ((await m.json()) as { items: Record<string, string> }).items;
@@ -90,9 +109,15 @@ export async function syncOnce(o: SyncOptions): Promise<{ uploaded: number; dele
       continue;
     }
     const name = f.id.split('/').pop()!;
-    const res = await api(o, 'PUT', `/api/agent/${o.connectorId}/items/${enc(f.id)}?name=${encodeURIComponent(name)}`, body, {
-      'content-type': MIME[extname(name).toLowerCase()] ?? 'application/octet-stream',
-    });
+    const res = await api(
+      o,
+      'PUT',
+      `/api/agent/${o.connectorId}/items/${enc(f.id)}?name=${encodeURIComponent(name)}`,
+      body,
+      {
+        'content-type': MIME[extname(name).toLowerCase()] ?? 'application/octet-stream',
+      },
+    );
     if (res.ok) {
       stats.uploaded++;
       o.log(`hochgeladen: ${f.id}`);

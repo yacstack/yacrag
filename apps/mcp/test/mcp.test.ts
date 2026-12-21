@@ -66,9 +66,13 @@ function fakeRuntime() {
       const r = rows.get(id);
       return r && r.owner === owner ? r : null;
     },
-    async update(id: string, patch: { status?: TaskStatus; statusMessage?: string | null; result?: unknown; error?: string | null }) {
+    async update(
+      id: string,
+      patch: { status?: TaskStatus; statusMessage?: string | null; result?: unknown; error?: string | null },
+    ) {
       const r = rows.get(id);
-      if (r && !['completed', 'failed', 'cancelled'].includes(r.status)) rows.set(id, { ...r, ...patch, updatedAt: now() });
+      if (r && !['completed', 'failed', 'cancelled'].includes(r.status))
+        rows.set(id, { ...r, ...patch, updatedAt: now() });
     },
     async resume(id: string, owner: string) {
       const r = rows.get(id);
@@ -116,7 +120,10 @@ function fakeRuntime() {
     c: { INSTANCE_NAME: 'Testplattform', PUBLIC_URL: 'https://kb.example' },
     app: {
       settings: { get: async (k: string, d: unknown) => settings[k] ?? d },
-      connectors: { list: async () => connectors, get: async (id: string) => connectors.find((c) => c.id === id) ?? null },
+      connectors: {
+        list: async () => connectors,
+        get: async (id: string) => connectors.find((c) => c.id === id) ?? null,
+      },
       audit: { add: async () => undefined },
       wiki: { getSpace: async (id: string) => ({ id, workspaceId: 'w1', name: 'Team' }) },
     },
@@ -213,7 +220,15 @@ describe('discovery and tools', () => {
     expect((r.content as { text: string }[])[0]!.text).toContain('## [1] [Urlaub](https://kb.example/document/');
     expect(r.structuredContent).toMatchObject({
       query: 'Urlaub',
-      hits: [{ n: 1, title: 'Urlaub', link: 'https://kb.example/document/0b7e3c2a-1f4d-4c5e-9a6b-7c8d9e0f1a2b', where: 'Personal › Urlaub', tags: ['Urlaub'] }],
+      hits: [
+        {
+          n: 1,
+          title: 'Urlaub',
+          link: 'https://kb.example/document/0b7e3c2a-1f4d-4c5e-9a6b-7c8d9e0f1a2b',
+          where: 'Personal › Urlaub',
+          tags: ['Urlaub'],
+        },
+      ],
     });
     const tool = (await c.listTools()).tools.find((t) => t.name === 'search')!;
     expect(tool.outputSchema).toMatchObject({ type: 'object' });
@@ -370,7 +385,12 @@ describe('admin runs (FR-MCP-08/09)', () => {
     const s = setup();
     const all = await call(s, 'reindex', { confirm: true }, { token: 'wsAdmin' });
     expect(all.result?.isError).toBe(true);
-    const foreign = await call(s, 'sync_source', { connectorId: FOREIGN, confirm: true }, { token: 'wsAdmin', tasks: true });
+    const foreign = await call(
+      s,
+      'sync_source',
+      { connectorId: FOREIGN, confirm: true },
+      { token: 'wsAdmin', tasks: true },
+    );
     expect(foreign.result?.isError).toBe(true);
     expect(s.jobs).toHaveLength(0);
     const own = await call(s, 'sync_source', { connectorId: SOURCE, confirm: true }, { token: 'wsAdmin' });
@@ -398,7 +418,9 @@ describe('admin runs (FR-MCP-08/09)', () => {
     });
     expect(s.jobs).toHaveLength(0);
     // confirm: true from the model does not skip the person's answer.
-    expect((await call(s, 'retag', { confirm: true }, { elicitation: true })).result?.resultType).toBe('input_required');
+    expect((await call(s, 'retag', { confirm: true }, { elicitation: true })).result?.resultType).toBe(
+      'input_required',
+    );
     const declined = await call(s, 'retag', {}, { elicitation: true, inputResponses: decline });
     expect(textOf(declined.result)).toMatchObject({ started: false });
     expect(s.jobs).toHaveLength(0);
@@ -419,12 +441,19 @@ describe('admin runs (FR-MCP-08/09)', () => {
     const taskId = created.result!.taskId as string;
     expect(s.jobs).toHaveLength(0);
     const waiting = (await rpc(s, 'tasks/get', { taskId }, 'tenantAdmin')).result!;
-    expect(waiting).toMatchObject({ status: 'input_required', inputRequests: { confirm: { params: { mode: 'form' } } } });
-    expect(String((waiting.inputRequests as { confirm: { params: { message: string } } }).confirm.params.message)).toContain('Handbuch');
+    expect(waiting).toMatchObject({
+      status: 'input_required',
+      inputRequests: { confirm: { params: { mode: 'form' } } },
+    });
+    expect(
+      String((waiting.inputRequests as { confirm: { params: { message: string } } }).confirm.params.message),
+    ).toContain('Handbuch');
 
     // Someone else cannot answer it.
     expect((await rpc(s, 'tasks/update', { taskId, inputResponses: accept }, 'wsAdmin')).error?.code).toBe(-32602);
-    expect((await rpc(s, 'tasks/update', { taskId, inputResponses: accept }, 'tenantAdmin')).result).toEqual({ resultType: 'complete' });
+    expect((await rpc(s, 'tasks/update', { taskId, inputResponses: accept }, 'tenantAdmin')).result).toEqual({
+      resultType: 'complete',
+    });
     expect((await rpc(s, 'tasks/get', { taskId }, 'tenantAdmin')).result).toMatchObject({ status: 'working' });
     expect(s.jobs).toEqual([{ taskId, kind: 'sync', input: { connectorId: SOURCE } }]);
     // A second answer changes nothing.
@@ -506,7 +535,11 @@ describe('tenant skills (FR-MCP-07)', () => {
     const c = await connect(s, true);
     const skills = new SkillsClient(c);
     const { skills: list } = await skills.list();
-    expect(list.map((x) => x.frontmatter.name).sort()).toEqual(['schlagworte-nutzen', 'support-tickets', 'wissensbasis-recherche']);
+    expect(list.map((x) => x.frontmatter.name).sort()).toEqual([
+      'schlagworte-nutzen',
+      'support-tickets',
+      'wissensbasis-recherche',
+    ]);
     const mine = list.find((x) => x.frontmatter.name === 'support-tickets')!;
     expect(mine.frontmatter.description).toBe('Support-Tickets: wie suchen: mit Nummer');
     const file = await skills.read(mine);

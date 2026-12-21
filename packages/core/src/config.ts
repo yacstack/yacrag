@@ -84,7 +84,12 @@ const Env = z.object({
   SUPERADMIN_EMAILS: z
     .string()
     .default('')
-    .transform((s) => s.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)),
+    .transform((s) =>
+      s
+        .split(',')
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean),
+    ),
   /** Invitations create missing Keycloak accounts through the sync client (needs `manage-users`). */
   INVITE_CREATE_ACCOUNTS: z
     .enum(['true', 'false'])
@@ -193,7 +198,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   // Local admin (FR-IAM-13): both or neither, password ≥ 16 characters and not a placeholder.
   let admin: Config['admin'] = null;
-  if (Boolean(c.ADMIN_USER) !== Boolean(c.ADMIN_PASSWORD)) problems.push('ADMIN_USER and ADMIN_PASSWORD must be set together');
+  if (Boolean(c.ADMIN_USER) !== Boolean(c.ADMIN_PASSWORD))
+    problems.push('ADMIN_USER and ADMIN_PASSWORD must be set together');
   else if (c.ADMIN_USER && c.ADMIN_PASSWORD) {
     if (c.ADMIN_PASSWORD.length < 16) problems.push('ADMIN_PASSWORD must have at least 16 characters');
     else if (PLACEHOLDERS.includes(c.ADMIN_PASSWORD.toLowerCase())) problems.push('ADMIN_PASSWORD is a placeholder');
@@ -202,12 +208,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (c.AUTH_PROVIDER !== 'none') {
     if (!c.AUTH_CLIENT_ID || !c.AUTH_CLIENT_SECRET) problems.push('AUTH_CLIENT_ID and AUTH_CLIENT_SECRET are required');
     if (c.AUTH_PROVIDER === 'keycloak' && !c.AUTH_ISSUER) problems.push('AUTH_ISSUER is required for Keycloak');
-    if (c.AUTH_PROVIDER === 'entra' && (!c.AUTH_TENANT_ID || ['common', 'organizations', 'consumers'].includes(c.AUTH_TENANT_ID)))
+    if (
+      c.AUTH_PROVIDER === 'entra' &&
+      (!c.AUTH_TENANT_ID || ['common', 'organizations', 'consumers'].includes(c.AUTH_TENANT_ID))
+    )
       problems.push('AUTH_TENANT_ID must name one Entra tenant');
   }
-  if (c.AUTH_PROVIDER === 'none' && !admin) problems.push('No login configured: set AUTH_PROVIDER or ADMIN_USER/ADMIN_PASSWORD');
+  if (c.AUTH_PROVIDER === 'none' && !admin)
+    problems.push('No login configured: set AUTH_PROVIDER or ADMIN_USER/ADMIN_PASSWORD');
   if (c.RERANK_PROVIDER === 'http' && !c.RERANK_MODEL) problems.push('RERANK_PROVIDER=http needs RERANK_MODEL');
-  if (c.RERANK_PROVIDER === 'http' && !(c.RERANK_BASE_URL ?? c.LLM_BASE_URL)) problems.push('RERANK_PROVIDER=http needs RERANK_BASE_URL or LLM_BASE_URL');
+  if (c.RERANK_PROVIDER === 'http' && !(c.RERANK_BASE_URL ?? c.LLM_BASE_URL))
+    problems.push('RERANK_PROVIDER=http needs RERANK_BASE_URL or LLM_BASE_URL');
   if (c.TRANSCRIPTION_PROVIDER === 'openai-compatible' && !c.TRANSCRIPTION_BASE_URL)
     problems.push('TRANSCRIPTION_PROVIDER=openai-compatible needs TRANSCRIPTION_BASE_URL');
   if (c.EMBEDDING_PROVIDER === 'hash' && (c.APP_STAGE === 'productive' || c.APP_STAGE === 'staging'))

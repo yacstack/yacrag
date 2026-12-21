@@ -2,7 +2,15 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, BookOpen, ChevronDown, FileText, Pencil, Pin, PinOff, RotateCcw, Square, Trash2 } from 'lucide-react';
-import { isEmptyKb, linkableSourceUri, type Citation, type ChatFeedback, type ChatMessage, type Draft, type SearchFilters } from '@yacrag/shared';
+import {
+  isEmptyKb,
+  linkableSourceUri,
+  type Citation,
+  type ChatFeedback,
+  type ChatMessage,
+  type Draft,
+  type SearchFilters,
+} from '@yacrag/shared';
 import { AppSelect } from '@/components/app-select';
 import { DraftPane } from '@/components/drafts/draft-pane';
 import { Markdown } from '@/components/markdown';

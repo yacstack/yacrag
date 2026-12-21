@@ -19,8 +19,14 @@ describe('prompts', () => {
     const next = await h.json('PUT', '/api/admin/settings', { body: { prompts: { summary: 'Ein Satz.' } } });
     expect(next.prompts).toEqual({ ...PROMPT_DEFAULTS, summary: 'Ein Satz.' });
     await h.json('PUT', '/api/admin/settings', { body: { prompts: { research: 'Kurz.' } } });
-    expect((await h.json('GET', '/api/admin/settings')).prompts).toEqual({ ...PROMPT_DEFAULTS, summary: 'Ein Satz.', research: 'Kurz.' });
-    await h.json('PUT', '/api/admin/settings', { body: { prompts: { summary: '  ', research: PROMPT_DEFAULTS.research } } });
+    expect((await h.json('GET', '/api/admin/settings')).prompts).toEqual({
+      ...PROMPT_DEFAULTS,
+      summary: 'Ein Satz.',
+      research: 'Kurz.',
+    });
+    await h.json('PUT', '/api/admin/settings', {
+      body: { prompts: { summary: '  ', research: PROMPT_DEFAULTS.research } },
+    });
     expect((await h.json('GET', '/api/admin/settings')).prompts).toEqual(PROMPT_DEFAULTS);
   });
 

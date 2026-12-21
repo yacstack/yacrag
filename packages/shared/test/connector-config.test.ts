@@ -47,7 +47,9 @@ describe('parseConnectorConfig', () => {
   });
 
   it('reads Moodle course and category IDs from text and refuses bad ones', () => {
-    expect(parseConnectorConfig('moodle', { baseUrl: 'https://moodle.example.de', courses: ['42', 57], forums: true })).toEqual({
+    expect(
+      parseConnectorConfig('moodle', { baseUrl: 'https://moodle.example.de', courses: ['42', 57], forums: true }),
+    ).toEqual({
       ok: true,
       config: { baseUrl: 'https://moodle.example.de', courses: [42, 57], forums: true },
     });
@@ -58,10 +60,12 @@ describe('parseConnectorConfig', () => {
 
   it('accepts WebDAV addresses with https only and a clean start folder', () => {
     const baseUrl = 'https://cloud.example.org/remote.php/dav/files/svc-kb/';
-    expect(parseConnectorConfig('webdav', { baseUrl, path: '/Abteilungen/Lehre/', exclude: ['**/Archiv/**'] })).toEqual({
-      ok: true,
-      config: { baseUrl, path: 'Abteilungen/Lehre', exclude: ['**/Archiv/**'] },
-    });
+    expect(parseConnectorConfig('webdav', { baseUrl, path: '/Abteilungen/Lehre/', exclude: ['**/Archiv/**'] })).toEqual(
+      {
+        ok: true,
+        config: { baseUrl, path: 'Abteilungen/Lehre', exclude: ['**/Archiv/**'] },
+      },
+    );
     expect(ok('webdav', { baseUrl: 'https://ilias.example.org/webdav.php/client/ref_123/' })).toBe(true);
     expect(ok('webdav', { baseUrl: 'http://cloud.example.org/remote.php/dav/files/svc/' })).toBe(false);
     expect(ok('webdav', { baseUrl: 'https://svc:pw@cloud.example.org/dav/' })).toBe(false);
@@ -89,7 +93,12 @@ describe('parseConnectorConfig', () => {
 
 describe('SharePoint push and knowledge base folders', () => {
   it('keeps the push switch of a SharePoint source', () => {
-    const r = parseConnectorConfig('sharepoint', { tenantId: 't1', site: 'contoso.sharepoint.com:/sites/hr', auth: 'application', push: true });
+    const r = parseConnectorConfig('sharepoint', {
+      tenantId: 't1',
+      site: 'contoso.sharepoint.com:/sites/hr',
+      auth: 'application',
+      push: true,
+    });
     expect(r).toMatchObject({ ok: true, config: { push: true } });
   });
 
@@ -105,7 +114,9 @@ describe('SharePoint push and knowledge base folders', () => {
 
   it('refuses an empty folder path; an empty knowledge base is refused by the service (the standard one has no lists)', () => {
     const ws = '0b6f5a4e-1c1d-4d2e-9f3a-5b6c7d8e9f00';
-    expect(KnowledgeBaseInput.safeParse({ workspaceId: ws, name: 'x', folders: [{ sourceId: 's', path: '/' }] }).success).toBe(false);
+    expect(
+      KnowledgeBaseInput.safeParse({ workspaceId: ws, name: 'x', folders: [{ sourceId: 's', path: '/' }] }).success,
+    ).toBe(false);
     expect(KnowledgeBaseInput.safeParse({ workspaceId: ws, name: 'x' }).success).toBe(true);
   });
 });
@@ -114,10 +125,14 @@ describe('sharepointSite', () => {
   it('turns a pasted address into the Graph form', () => {
     const want = 'firma.sharepoint.com:/sites/Knowledge';
     expect(sharepointSite('https://firma.sharepoint.com/sites/Knowledge')).toBe(want);
-    expect(sharepointSite(' https://Firma.sharepoint.com/sites/Knowledge/Freigegebene%20Dokumente/Forms/AllItems.aspx ')).toBe(want);
+    expect(
+      sharepointSite(' https://Firma.sharepoint.com/sites/Knowledge/Freigegebene%20Dokumente/Forms/AllItems.aspx '),
+    ).toBe(want);
     expect(sharepointSite('firma.sharepoint.com/sites/Knowledge/')).toBe(want);
     expect(sharepointSite(want)).toBe(want);
-    expect(sharepointSite('https://firma.sharepoint.com/teams/Projekt%20A')).toBe('firma.sharepoint.com:/teams/Projekt A');
+    expect(sharepointSite('https://firma.sharepoint.com/teams/Projekt%20A')).toBe(
+      'firma.sharepoint.com:/teams/Projekt A',
+    );
     expect(sharepointSite('https://firma.sharepoint.com/')).toBe('firma.sharepoint.com');
   });
 

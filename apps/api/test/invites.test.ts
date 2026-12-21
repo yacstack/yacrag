@@ -13,7 +13,9 @@ describe('invitations', () => {
   let inviteId: string;
 
   it('store the address; without Keycloak provisioning no account is created', async () => {
-    const r = await h.json('POST', `/api/admin/workspaces/${ws}/invites`, { body: { email: 'Neu@Example.org', role: 'member' } });
+    const r = await h.json('POST', `/api/admin/workspaces/${ws}/invites`, {
+      body: { email: 'Neu@Example.org', role: 'member' },
+    });
     expect(r).toMatchObject({ account: 'unmanaged', mailSent: false, invite: { email: 'neu@example.org' } });
     inviteId = r.invite.id;
   });
@@ -28,9 +30,13 @@ describe('invitations', () => {
     const unknown = '00000000-0000-4000-8000-000000000000';
     expect((await h.call('POST', `/api/admin/workspaces/${ws}/invites/${unknown}/resend`)).status).toBe(404);
     expect((await h.call('POST', `/api/admin/workspaces/${other}/invites/${inviteId}/resend`)).status).toBe(404);
-    await h.json('POST', '/api/admin/mappings', { body: { idpGroup: 'team', workspaceId: ws, workspaceRole: 'member', tenantRole: null } });
+    await h.json('POST', '/api/admin/mappings', {
+      body: { idpGroup: 'team', workspaceId: ws, workspaceRole: 'member', tenantRole: null },
+    });
     const member = await h.person('Member', ['team']);
-    expect((await h.call('POST', `/api/admin/workspaces/${ws}/invites/${inviteId}/resend`, { as: member })).status).toBe(403);
+    expect(
+      (await h.call('POST', `/api/admin/workspaces/${ws}/invites/${inviteId}/resend`, { as: member })).status,
+    ).toBe(403);
   });
 
   it('grants access once the person signs in with the verified address; then no resend', async () => {

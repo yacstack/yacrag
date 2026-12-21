@@ -124,7 +124,11 @@ export interface Transcriber {
   readonly name: string;
   readonly available: boolean;
   /** Speech in an audio or video file as text; `segments` is empty when the model gives no timestamps. */
-  transcribe(body: Buffer, mimeType: string, fileName: string): Promise<{ text: string; segments: TranscriptSegment[]; language?: string }>;
+  transcribe(
+    body: Buffer,
+    mimeType: string,
+    fileName: string,
+  ): Promise<{ text: string; segments: TranscriptSegment[]; language?: string }>;
 }
 
 /* -------------------------------------------------------------- Chunker ---- */
@@ -181,7 +185,11 @@ export interface Tagger {
 export interface Reranker {
   readonly available: boolean;
   /** `items` ordered by relevance to `query`, each with its score (0–1); `topN` keeps the best ones. */
-  rerank<T extends { content: string }>(query: string, items: T[], topN?: number): Promise<{ item: T; score: number }[]>;
+  rerank<T extends { content: string }>(
+    query: string,
+    items: T[],
+    topN?: number,
+  ): Promise<{ item: T; score: number }[]>;
 }
 
 /* ------------------------------------------------------------------ LLM ---- */

@@ -12,7 +12,9 @@ export async function uploadWikiImage(spaceId: string, file: File): Promise<{ na
 }
 
 /** URL of a stored wiki image, for Obsidian embeds `![[name.png]]`. */
-export const wikiFileUrl = (spaceId: string, name: string) => `/api/wiki/spaces/${spaceId}/files/${encodeURIComponent(name)}`;
+export const wikiFileUrl = (spaceId: string, name: string) =>
+  `/api/wiki/spaces/${spaceId}/files/${encodeURIComponent(name)}`;
 
 /** Markdown for an uploaded image: alt text from the name without extension. */
-export const imageMarkdown = (f: { name: string; url: string }) => `![${f.name.replace(/\.[^.]+$/, '').replace(/[[\]]/g, '')}](${f.url})`;
+export const imageMarkdown = (f: { name: string; url: string }) =>
+  `![${f.name.replace(/\.[^.]+$/, '').replace(/[[\]]/g, '')}](${f.url})`;

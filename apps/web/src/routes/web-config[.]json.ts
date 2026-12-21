@@ -4,7 +4,8 @@ import { createFileRoute } from '@tanstack/react-router';
 export const Route = createFileRoute('/web-config.json')({
   server: {
     handlers: {
-      GET: () => Response.json({ mcpUrl: process.env.MCP_PUBLIC_URL || null }, { headers: { 'cache-control': 'no-store' } }),
+      GET: () =>
+        Response.json({ mcpUrl: process.env.MCP_PUBLIC_URL || null }, { headers: { 'cache-control': 'no-store' } }),
     },
   },
 });

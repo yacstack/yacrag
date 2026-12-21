@@ -25,10 +25,19 @@ export interface StoredObject {
 export interface Storage {
   /** Creates the bucket or folder if it is missing (development, S3_CREATE_BUCKET). */
   prepare(): Promise<void>;
-  put(key: string, body: Buffer | string, contentType?: string, meta?: Record<string, string>): Promise<{ etag: string }>;
-  get(
+  put(
     key: string,
-  ): Promise<{ body: Buffer; etag: string; contentType: string | undefined; lastModified?: Date; meta: Record<string, string> } | null>;
+    body: Buffer | string,
+    contentType?: string,
+    meta?: Record<string, string>,
+  ): Promise<{ etag: string }>;
+  get(key: string): Promise<{
+    body: Buffer;
+    etag: string;
+    contentType: string | undefined;
+    lastModified?: Date;
+    meta: Record<string, string>;
+  } | null>;
   getText(key: string): Promise<string | null>;
   head(key: string): Promise<{ etag: string; size: number; lastModified?: Date } | null>;
   delete(key: string): Promise<void>;
@@ -104,16 +113,31 @@ export class S3Storage implements Storage {
     }
   }
 
-  async put(key: string, body: Buffer | string, contentType = 'application/octet-stream', meta?: Record<string, string>) {
+  async put(
+    key: string,
+    body: Buffer | string,
+    contentType = 'application/octet-stream',
+    meta?: Record<string, string>,
+  ) {
     const res = await this.client.send(
-      new PutObjectCommand({ Bucket: this.bucket, Key: this.full(key), Body: body, ContentType: contentType, Metadata: meta }),
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: this.full(key),
+        Body: body,
+        ContentType: contentType,
+        Metadata: meta,
+      }),
     );
     return { etag: (res.ETag ?? '').replace(/"/g, '') };
   }
 
-  async get(
-    key: string,
-  ): Promise<{ body: Buffer; etag: string; contentType: string | undefined; lastModified?: Date; meta: Record<string, string> } | null> {
+  async get(key: string): Promise<{
+    body: Buffer;
+    etag: string;
+    contentType: string | undefined;
+    lastModified?: Date;
+    meta: Record<string, string>;
+  } | null> {
     try {
       const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: this.full(key) }));
       const bytes = await res.Body!.transformToByteArray();
@@ -125,7 +149,10 @@ export class S3Storage implements Storage {
         meta: res.Metadata ?? {},
       };
     } catch (e) {
-      if ((e as { name?: string }).name === 'NoSuchKey' || (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404)
+      if (
+        (e as { name?: string }).name === 'NoSuchKey' ||
+        (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404
+      )
         return null;
       throw e;
     }
@@ -153,7 +180,11 @@ export class S3Storage implements Storage {
     let token: string | undefined;
     do {
       const res = await this.client.send(
-        new ListObjectsV2Command({ Bucket: bucket, Prefix: absolute ? prefix : this.full(prefix), ContinuationToken: token }),
+        new ListObjectsV2Command({
+          Bucket: bucket,
+          Prefix: absolute ? prefix : this.full(prefix),
+          ContinuationToken: token,
+        }),
       );
       for (const o of res.Contents ?? []) {
         if (!o.Key) continue;
@@ -188,7 +219,12 @@ export async function copyStorage(
     } else {
       const obj = await from.get(o.key);
       if (!obj) continue; // deleted meanwhile
-      await to.put(o.key, obj.body, obj.contentType ?? 'application/octet-stream', Object.keys(obj.meta).length ? obj.meta : undefined);
+      await to.put(
+        o.key,
+        obj.body,
+        obj.contentType ?? 'application/octet-stream',
+        Object.keys(obj.meta).length ? obj.meta : undefined,
+      );
       stats.copied++;
       stats.bytes += obj.body.length;
     }

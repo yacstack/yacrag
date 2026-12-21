@@ -1,7 +1,13 @@
 import { hasScope, isWorkspaceAdmin, workspaceIds, type Principal } from '@yacrag/auth';
 import type { DocumentRow, RetrievedChunk } from '@yacrag/db-rag';
 import { log } from '@yacrag/core';
-import { HYBRID_DEFAULTS, type DocumentPatch, type HybridSearch, type SearchHit, type SearchRequest } from '@yacrag/shared';
+import {
+  HYBRID_DEFAULTS,
+  type DocumentPatch,
+  type HybridSearch,
+  type SearchHit,
+  type SearchRequest,
+} from '@yacrag/shared';
 import { badRequest, forbidden, notFound } from './errors.ts';
 import { kbScope } from './knowledge-bases.ts';
 import type { Runtime } from './runtime.ts';
@@ -55,7 +61,8 @@ export function searchableWorkspaces(p: Principal): string[] {
 export async function hybridOf(rt: Runtime, override?: Partial<HybridSearch>): Promise<HybridSearch> {
   const stored = await rt.app.settings.get<{ hybridSearch?: Partial<HybridSearch> }>('instance', {});
   const h = { ...HYBRID_DEFAULTS, ...stored.hybridSearch, ...override };
-  if (h.vectorWeight <= 0 && h.keywordWeight <= 0) throw badRequest('Mindestens eine Gewichtung (Vektor oder BM25) muss größer als 0 sein');
+  if (h.vectorWeight <= 0 && h.keywordWeight <= 0)
+    throw badRequest('Mindestens eine Gewichtung (Vektor oder BM25) muss größer als 0 sein');
   return h;
 }
 
@@ -93,12 +100,24 @@ export async function retrieve(
 }
 
 /** Cross-encoder order and minimum (`RERANK_MIN_SCORE`); if the reranker fails, the fused order stays. */
-async function rerankHits(rt: Runtime, query: string, hits: RetrievedChunk[], limit: number): Promise<RetrievedChunk[]> {
+async function rerankHits(
+  rt: Runtime,
+  query: string,
+  hits: RetrievedChunk[],
+  limit: number,
+): Promise<RetrievedChunk[]> {
   try {
-    const ranked = await rt.reranker.rerank(query, hits.map((c) => ({ ...c, content: c.context?.trim() || c.content })), limit);
+    const ranked = await rt.reranker.rerank(
+      query,
+      hits.map((c) => ({ ...c, content: c.context?.trim() || c.content })),
+      limit,
+    );
     return ranked
       .filter((r) => r.score >= rt.c.RERANK_MIN_SCORE)
-      .map(({ item, score }) => ({ ...hits.find((c) => c.chunkId === item.chunkId)!, scoring: { ...item.scoring, rerank: score } }));
+      .map(({ item, score }) => ({
+        ...hits.find((c) => c.chunkId === item.chunkId)!,
+        scoring: { ...item.scoring, rerank: score },
+      }));
   } catch (e) {
     log('warn', 'search.rerank_failed', { error: (e as Error).message });
     return hits.slice(0, limit);
@@ -141,6 +160,12 @@ export async function patchDocument(rt: Runtime, p: Principal, id: string, patch
   const isAdmin = p.kind !== 'service_key' && d.workspaceIds.some((w) => isWorkspaceAdmin(p, w));
   if (!isAdmin) throw forbidden();
   await rt.docs.patch(id, patch as Record<string, unknown>);
-  await rt.app.audit.add({ actor: p.id, actorType: p.actorType, action: 'document.patch', target: id, details: { fields: Object.keys(patch) } });
+  await rt.app.audit.add({
+    actor: p.id,
+    actorType: p.actorType,
+    action: 'document.patch',
+    target: id,
+    details: { fields: Object.keys(patch) },
+  });
   return (await rt.docs.getById(id))!;
 }

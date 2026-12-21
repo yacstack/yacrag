@@ -2,7 +2,14 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { FlaskConical, RotateCcw, Save, Search, SlidersHorizontal } from 'lucide-react';
-import { FILETYPES, HYBRID_DEFAULTS, type DocumentStatus, type HybridSearch, type SearchFilters, type SearchHit } from '@yacrag/shared';
+import {
+  FILETYPES,
+  HYBRID_DEFAULTS,
+  type DocumentStatus,
+  type HybridSearch,
+  type SearchFilters,
+  type SearchHit,
+} from '@yacrag/shared';
 import { HybridFields, hybridDiff, hybridValid, sameHybrid } from '@/components/hybrid-search';
 import { HitCard, HitModal } from '@/components/search-hit';
 import { Empty, ErrorBox, Loading, useToast } from '@/components/ui';
@@ -48,7 +55,8 @@ const M = defineMessages({
     noHits: 'Keine Treffer. Filter lockern oder anders formulieren.',
     tune: 'Feineinstellung',
     tuneTitle: 'Hybride Suche ausprobieren',
-    tuneHint: 'Regler verschieben: Die Suche läuft sofort mit den neuen Werten, nur für dich. Jeder Treffer zeigt, wie sich sein Platz gegenüber dem Standard verändert.',
+    tuneHint:
+      'Regler verschieben: Die Suche läuft sofort mit den neuen Werten, nur für dich. Jeder Treffer zeigt, wie sich sein Platz gegenüber dem Standard verändert.',
     tuneActive: 'Testwerte aktiv. ▲/▼ zeigen den Platz gegenüber dem Standard, „neu“ fehlt im Standard-Ergebnis.',
     tuneReset: 'Zurücksetzen',
     lab: 'Labor',
@@ -86,7 +94,8 @@ const M = defineMessages({
     noHits: 'No results. Loosen the filters or rephrase.',
     tune: 'Fine-tuning',
     tuneTitle: 'Try the hybrid search',
-    tuneHint: 'Move the sliders: the search runs right away with the new values, for you only. Each hit shows how its rank changed against the default.',
+    tuneHint:
+      'Move the sliders: the search runs right away with the new values, for you only. Each hit shows how its rank changed against the default.',
     tuneActive: 'Test values active. ▲/▼ show the rank against the default, “new” is missing from the default result.',
     tuneReset: 'Reset',
     lab: 'Lab',
@@ -213,13 +222,18 @@ function SearchPage() {
     [override, baseline.data],
   );
   const dropped =
-    baseRank && results.data ? [...baseRank.keys()].filter((id) => !results.data.hits.some((h) => h.chunkId === id)).length : 0;
+    baseRank && results.data
+      ? [...baseRank.keys()].filter((id) => !results.data.hits.some((h) => h.chunkId === id)).length
+      : 0;
 
   const saveTuning = async () => {
     if (!tuning) return;
     setSavingTune(true);
     try {
-      const next = await api<InstanceSettings>('/api/admin/settings', { method: 'PUT', body: { hybridSearch: tuning } });
+      const next = await api<InstanceSettings>('/api/admin/settings', {
+        method: 'PUT',
+        body: { hybridSearch: tuning },
+      });
       qc.setQueryData(qk.settings, next);
       setTuning(null);
       toast.ok(t.tuneSaved);

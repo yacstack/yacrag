@@ -1,13 +1,34 @@
 import { createHash } from 'node:crypto';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
-import { embedMany, generateText, isStepCount, streamText, tool, type EmbeddingModel, type LanguageModel, type ModelMessage } from 'ai';
+import {
+  embedMany,
+  generateText,
+  isStepCount,
+  streamText,
+  tool,
+  type EmbeddingModel,
+  type LanguageModel,
+  type ModelMessage,
+} from 'ai';
 import { PROMPT_DEFAULTS, withoutTrailingSlashes } from '@yacrag/shared';
 import { z } from 'zod';
 import type { Config } from './config.ts';
 import { log } from './log.ts';
 import { aiTelemetry } from './telemetry.ts';
-import type { AnswerEvent, ChatTurn, Embedder, LlmProvider, OcrEngine, Reranker, SearchTool, Tagger, TaggerInput, Transcriber, TranscriptSegment } from './types.ts';
+import type {
+  AnswerEvent,
+  ChatTurn,
+  Embedder,
+  LlmProvider,
+  OcrEngine,
+  Reranker,
+  SearchTool,
+  Tagger,
+  TaggerInput,
+  Transcriber,
+  TranscriptSegment,
+} from './types.ts';
 
 /* ------------------------------------------------------------ Embedder ---- */
 
@@ -22,10 +43,17 @@ export class AiEmbedder implements Embedder {
   async embed(texts: string[]): Promise<number[][]> {
     const out: number[][] = [];
     for (let i = 0; i < texts.length; i += 64) {
-      const { embeddings } = await embedMany({ model: this.m, values: texts.slice(i, i + 64), maxRetries: 3, experimental_telemetry: aiTelemetry('embed') });
+      const { embeddings } = await embedMany({
+        model: this.m,
+        values: texts.slice(i, i + 64),
+        maxRetries: 3,
+        experimental_telemetry: aiTelemetry('embed'),
+      });
       for (const e of embeddings) {
         if (e.length !== this.dimensions)
-          throw new Error(`Embedding model returned ${e.length} dimensions, EMBEDDING_DIMENSIONS is ${this.dimensions}`);
+          throw new Error(
+            `Embedding model returned ${e.length} dimensions, EMBEDDING_DIMENSIONS is ${this.dimensions}`,
+          );
         out.push(e);
       }
     }
@@ -44,8 +72,16 @@ export class HashEmbedder implements Embedder {
   async embed(texts: string[]): Promise<number[][]> {
     return texts.map((t) => {
       const v = new Array<number>(this.dimensions).fill(0);
-      const words = t.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
-      const feats = [...words, ...words.flatMap((w) => (w.length > 3 ? [...Array(w.length - 2)].map((_, i) => `#${w.slice(i, i + 3)}`) : []))];
+      const words = t
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+        .split(/\s+/)
+        .filter(Boolean);
+      const feats = [
+        ...words,
+        ...words.flatMap((w) => (w.length > 3 ? [...Array(w.length - 2)].map((_, i) => `#${w.slice(i, i + 3)}`) : [])),
+      ];
       for (const f of feats) {
         const h = createHash('md5').update(f).digest();
         const idx = h.readUInt32LE(0) % this.dimensions;
@@ -63,7 +99,11 @@ export function createEmbedder(c: Config): Embedder {
     const p = createOpenAI({ apiKey: c.EMBEDDING_API_KEY, baseURL: c.EMBEDDING_BASE_URL });
     return new AiEmbedder(p.embeddingModel(c.EMBEDDING_MODEL), c.EMBEDDING_MODEL, c.EMBEDDING_DIMENSIONS);
   }
-  const p = createOpenAICompatible({ name: 'embeddings', baseURL: c.EMBEDDING_BASE_URL ?? 'http://localhost:11434/v1', apiKey: c.EMBEDDING_API_KEY });
+  const p = createOpenAICompatible({
+    name: 'embeddings',
+    baseURL: c.EMBEDDING_BASE_URL ?? 'http://localhost:11434/v1',
+    apiKey: c.EMBEDDING_API_KEY,
+  });
   return new AiEmbedder(p.embeddingModel(c.EMBEDDING_MODEL), c.EMBEDDING_MODEL, c.EMBEDDING_DIMENSIONS);
 }
 
@@ -109,14 +149,19 @@ export class AiLlm implements LlmProvider {
       tools: { search },
       // The first step always searches (small models otherwise answer from their own knowledge); the last one answers.
       prepareStep: ({ stepNumber }) =>
-        stepNumber === 0 ? { toolChoice: 'required' as const } : stepNumber >= steps - 1 ? { toolChoice: 'none' as const } : {},
+        stepNumber === 0
+          ? { toolChoice: 'required' as const }
+          : stepNumber >= steps - 1
+            ? { toolChoice: 'none' as const }
+            : {},
       stopWhen: isStepCount(steps),
       abortSignal: opts.signal,
       experimental_telemetry: aiTelemetry(opts.task ?? 'answer'),
     });
     for await (const part of res.fullStream) {
       if (part.type === 'text-delta') yield { type: 'text', text: part.text };
-      else if (part.type === 'tool-result') yield { type: 'searched', query: String((part.input as { query?: unknown }).query ?? '') };
+      else if (part.type === 'tool-result')
+        yield { type: 'searched', query: String((part.input as { query?: unknown }).query ?? '') };
       else if (part.type === 'tool-error') log('warn', 'llm.search_failed', { error: String(part.error) });
       else if (part.type === 'error') throw part.error instanceof Error ? part.error : new Error(String(part.error));
     }
@@ -129,10 +174,23 @@ export function toModelMessages(turns: ChatTurn[]): ModelMessage[] {
     if (t.role === 'user' || !t.searches?.length) return [{ role: t.role, content: t.content }];
     const calls = t.searches.map((s, j) => ({ id: `h${i}-${j}`, ...s }));
     return [
-      { role: 'assistant', content: calls.map((c) => ({ type: 'tool-call' as const, toolCallId: c.id, toolName: 'search', input: { query: c.query } })) },
+      {
+        role: 'assistant',
+        content: calls.map((c) => ({
+          type: 'tool-call' as const,
+          toolCallId: c.id,
+          toolName: 'search',
+          input: { query: c.query },
+        })),
+      },
       {
         role: 'tool',
-        content: calls.map((c) => ({ type: 'tool-result' as const, toolCallId: c.id, toolName: 'search', output: { type: 'text' as const, value: c.result } })),
+        content: calls.map((c) => ({
+          type: 'tool-result' as const,
+          toolCallId: c.id,
+          toolName: 'search',
+          output: { type: 'text' as const, value: c.result },
+        })),
       },
       { role: 'assistant', content: t.content },
     ];
@@ -161,7 +219,11 @@ export class ExtractiveLlm implements LlmProvider {
     if (!blocks.length) return;
     yield { type: 'text', text: 'Kein Sprachmodell konfiguriert. Die passendsten Stellen aus den Dokumenten:\n\n' };
     for (const b of blocks) {
-      const text = (b[2] ?? '').replace(/\n---\s*$/, '').trim().replace(/\s+/g, ' ').slice(0, 400);
+      const text = (b[2] ?? '')
+        .replace(/\n---\s*$/, '')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .slice(0, 400);
       yield { type: 'text', text: `- ${text} [${b[1]}]\n` };
     }
   }
@@ -174,7 +236,11 @@ export function createLlm(c: Config, model: string = c.LLM_MODEL): LlmProvider {
     const p = createOpenAI({ apiKey: c.LLM_API_KEY, baseURL: c.LLM_BASE_URL });
     return new AiLlm(p(model), model);
   }
-  const p = createOpenAICompatible({ name: 'llm', baseURL: c.LLM_BASE_URL ?? 'http://localhost:11434/v1', apiKey: c.LLM_API_KEY });
+  const p = createOpenAICompatible({
+    name: 'llm',
+    baseURL: c.LLM_BASE_URL ?? 'http://localhost:11434/v1',
+    apiKey: c.LLM_API_KEY,
+  });
   return new AiLlm(p(model), model);
 }
 
@@ -184,7 +250,9 @@ export function createLlm(c: Config, model: string = c.LLM_MODEL): LlmProvider {
  */
 export async function listLlmModels(c: Config, fetcher: typeof fetch = fetch): Promise<string[]> {
   if (c.LLM_PROVIDER === 'none') return [];
-  const base = withoutTrailingSlashes(c.LLM_BASE_URL ?? (c.LLM_PROVIDER === 'openai' ? 'https://api.openai.com/v1' : 'http://localhost:11434/v1'));
+  const base = withoutTrailingSlashes(
+    c.LLM_BASE_URL ?? (c.LLM_PROVIDER === 'openai' ? 'https://api.openai.com/v1' : 'http://localhost:11434/v1'),
+  );
   const ids = new Set<string>([c.LLM_MODEL]);
   try {
     const res = await fetcher(`${base}/models`, {
@@ -246,8 +314,12 @@ export class NoOcr implements OcrEngine {
 export function createOcr(c: Config): OcrEngine {
   if (c.OCR_PROVIDER === 'none' || c.LLM_PROVIDER === 'none') return new NoOcr();
   const model = c.VISION_MODEL ?? c.LLM_MODEL;
-  if (c.LLM_PROVIDER === 'openai') return new VisionOcr(createOpenAI({ apiKey: c.LLM_API_KEY, baseURL: c.LLM_BASE_URL })(model), model);
-  return new VisionOcr(createOpenAICompatible({ name: 'vision', baseURL: c.LLM_BASE_URL ?? '', apiKey: c.LLM_API_KEY })(model), model);
+  if (c.LLM_PROVIDER === 'openai')
+    return new VisionOcr(createOpenAI({ apiKey: c.LLM_API_KEY, baseURL: c.LLM_BASE_URL })(model), model);
+  return new VisionOcr(
+    createOpenAICompatible({ name: 'vision', baseURL: c.LLM_BASE_URL ?? '', apiKey: c.LLM_API_KEY })(model),
+    model,
+  );
 }
 
 /* -------------------------------------------------------- Transcription ---- */
@@ -278,14 +350,27 @@ export class HttpTranscriber implements Transcriber {
     this.name = `transcription:${model}`;
   }
 
-  async transcribe(body: Buffer, mimeType: string, fileName: string): Promise<{ text: string; segments: TranscriptSegment[]; language?: string }> {
+  async transcribe(
+    body: Buffer,
+    mimeType: string,
+    fileName: string,
+  ): Promise<{ text: string; segments: TranscriptSegment[]; language?: string }> {
     let res = await this.post(body, mimeType, fileName, true);
     if (res.status === 400) res = await this.post(body, mimeType, fileName, false);
-    if (!res.ok) throw new Error(`Transkription: HTTP ${res.status} ${(await res.text().catch(() => '')).slice(0, 300)}`.trim());
-    const out = (await res.json()) as { text?: unknown; language?: unknown; segments?: { start?: unknown; end?: unknown; text?: unknown }[] };
+    if (!res.ok)
+      throw new Error(`Transkription: HTTP ${res.status} ${(await res.text().catch(() => '')).slice(0, 300)}`.trim());
+    const out = (await res.json()) as {
+      text?: unknown;
+      language?: unknown;
+      segments?: { start?: unknown; end?: unknown; text?: unknown }[];
+    };
     const segments = (Array.isArray(out.segments) ? out.segments : [])
       .filter((g) => typeof g.start === 'number' && typeof g.text === 'string' && g.text.trim())
-      .map((g) => ({ start: g.start as number, end: typeof g.end === 'number' ? g.end : (g.start as number), text: (g.text as string).trim() }));
+      .map((g) => ({
+        start: g.start as number,
+        end: typeof g.end === 'number' ? g.end : (g.start as number),
+        text: (g.text as string).trim(),
+      }));
     return {
       text: typeof out.text === 'string' ? out.text.trim() : segments.map((g) => g.text).join(' '),
       segments,
@@ -317,7 +402,12 @@ export function createTranscriber(c: Config): Transcriber {
 
 /* -------------------------------------------------------------- Tagger ---- */
 
-const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim();
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
 
 /** A tag as stored: no leading `#`, quotes or list marks, single spaces, at most 60 characters. */
 export function cleanTag(raw: string): string {
@@ -427,12 +517,24 @@ export class HttpReranker implements Reranker {
     private readonly fetcher: typeof fetch = fetch,
   ) {}
 
-  async rerank<T extends { content: string }>(query: string, items: T[], topN?: number): Promise<{ item: T; score: number }[]> {
+  async rerank<T extends { content: string }>(
+    query: string,
+    items: T[],
+    topN?: number,
+  ): Promise<{ item: T; score: number }[]> {
     if (!items.length) return [];
     const res = await this.fetcher(`${this.base.replace(/\/+$/, '')}/rerank`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...(this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}) },
-      body: JSON.stringify({ model: this.model, query, documents: items.map((i) => i.content.slice(0, 8000)), top_n: topN ?? items.length }),
+      headers: {
+        'content-type': 'application/json',
+        ...(this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}),
+      },
+      body: JSON.stringify({
+        model: this.model,
+        query,
+        documents: items.map((i) => i.content.slice(0, 8000)),
+        top_n: topN ?? items.length,
+      }),
       signal: AbortSignal.timeout(20_000),
     });
     if (!res.ok) throw new Error(`rerank: HTTP ${res.status}`);

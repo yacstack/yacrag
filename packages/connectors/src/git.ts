@@ -2,7 +2,14 @@ import { execFile } from 'node:child_process';
 import { lstat, mkdir, realpath, stat } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
-import { DEFAULT_MAX_DOCUMENT_BYTES, SourceUnreachableError, type ChangeEvent, type Connector, type RawDocument, type SourceRef } from '@yacrag/core';
+import {
+  DEFAULT_MAX_DOCUMENT_BYTES,
+  SourceUnreachableError,
+  type ChangeEvent,
+  type Connector,
+  type RawDocument,
+  type SourceRef,
+} from '@yacrag/core';
 import { plainHttpsUrl } from '@yacrag/shared';
 import { included } from './folder.ts';
 import { readFileLimited, type ConnectorLimits } from './limits.ts';
@@ -75,10 +82,14 @@ export class GitConnector implements Connector {
     const u = new URL(this.cfg.url);
     const ip = addrs[0]!.includes(':') ? `[${addrs[0]}]` : addrs[0]!;
     return [
-      '-c', 'protocol.allow=never',
-      '-c', 'protocol.https.allow=always',
-      '-c', 'http.followRedirects=false',
-      '-c', `http.curloptResolve=${u.hostname}:${u.port || 443}:${ip}`,
+      '-c',
+      'protocol.allow=never',
+      '-c',
+      'protocol.https.allow=always',
+      '-c',
+      'http.followRedirects=false',
+      '-c',
+      `http.curloptResolve=${u.hostname}:${u.port || 443}:${ip}`,
     ];
   }
 
@@ -113,10 +124,17 @@ export class GitConnector implements Connector {
     const branch = this.cfg.branch ?? 'main';
     const net = await this.netArgs();
     try {
-      const exists = await stat(join(this.dir, '.git')).then(() => true, () => false);
+      const exists = await stat(join(this.dir, '.git')).then(
+        () => true,
+        () => false,
+      );
       if (!exists) {
         await mkdir(this.dir, { recursive: true });
-        await this.git([...net, 'clone', '--depth', '1', '--branch', branch, '--', this.authUrl(), this.dir], process.cwd(), GIT_NETWORK_TIMEOUT_MS);
+        await this.git(
+          [...net, 'clone', '--depth', '1', '--branch', branch, '--', this.authUrl(), this.dir],
+          process.cwd(),
+          GIT_NETWORK_TIMEOUT_MS,
+        );
       } else {
         await this.git(['remote', 'set-url', '--', 'origin', this.authUrl()]);
         await this.git([...net, 'fetch', '--depth', '1', '--', 'origin', branch], this.dir, GIT_NETWORK_TIMEOUT_MS);
@@ -146,7 +164,8 @@ export class GitConnector implements Connector {
     if (!full.startsWith(root + sep)) throw new Error('Pfad außerhalb des Repositorys');
     if (!(await lstat(full)).isFile()) throw new Error(`${externalId}: keine reguläre Datei (Symlink oder Submodul)`);
     const real = await realpath(full);
-    if (!real.startsWith((await realpath(root)) + sep)) throw new Error(`${externalId}: zeigt aus dem Repository heraus`);
+    if (!real.startsWith((await realpath(root)) + sep))
+      throw new Error(`${externalId}: zeigt aus dem Repository heraus`);
     return full;
   }
 
@@ -159,7 +178,9 @@ export class GitConnector implements Connector {
       if (!entry) throw new Error(`${ref.externalId}: keine Datei im Repository`);
       sha = entry.sha;
     }
-    const body = await readFileLimited(await this.filePath(ref.externalId), this.maxBytes, ref.externalId, { noFollow: true });
+    const body = await readFileLimited(await this.filePath(ref.externalId), this.maxBytes, ref.externalId, {
+      noFollow: true,
+    });
     let timestamp: string | undefined;
     let author: string | undefined;
     try {
@@ -185,10 +206,19 @@ export class GitConnector implements Connector {
 
   async test() {
     try {
-      await this.git([...(await this.netArgs()), 'ls-remote', '--heads', '--', this.authUrl()], process.cwd(), GIT_NETWORK_TIMEOUT_MS);
+      await this.git(
+        [...(await this.netArgs()), 'ls-remote', '--heads', '--', this.authUrl()],
+        process.cwd(),
+        GIT_NETWORK_TIMEOUT_MS,
+      );
       return { ok: true, message: 'Repository erreichbar' };
     } catch (e) {
-      return { ok: false, message: String((e as Error).message).replace(this.token ?? '\u0000', '…').slice(0, 300) };
+      return {
+        ok: false,
+        message: String((e as Error).message)
+          .replace(this.token ?? '\u0000', '…')
+          .slice(0, 300),
+      };
     }
   }
 }

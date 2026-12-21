@@ -24,21 +24,40 @@ describe('S3 source with the platform access', () => {
   });
 
   it('lets the source override endpoint and region', () => {
-    const r = resolveS3Source({ bucket: 'daten', platformCredentials: true, endpoint: 'https://nbg1.your-objectstorage.com', region: 'nbg1' }, {}, platform);
+    const r = resolveS3Source(
+      { bucket: 'daten', platformCredentials: true, endpoint: 'https://nbg1.your-objectstorage.com', region: 'nbg1' },
+      {},
+      platform,
+    );
     expect(r.cfg).toMatchObject({ endpoint: 'https://nbg1.your-objectstorage.com', region: 'nbg1' });
   });
 
   it('refuses the platform bucket, also with a trailing slash in the endpoint', () => {
-    expect(() => resolveS3Source({ bucket: 'yacrag-platform', platformCredentials: true }, {}, platform)).toThrow('Plattform-Bucket');
+    expect(() => resolveS3Source({ bucket: 'yacrag-platform', platformCredentials: true }, {}, platform)).toThrow(
+      'Plattform-Bucket',
+    );
     expect(() =>
-      resolveS3Source({ bucket: 'yacrag-platform', platformCredentials: true, endpoint: 'https://FSN1.your-objectstorage.com/' }, {}, platform),
+      resolveS3Source(
+        { bucket: 'yacrag-platform', platformCredentials: true, endpoint: 'https://FSN1.your-objectstorage.com/' },
+        {},
+        platform,
+      ),
     ).toThrow('Plattform-Bucket');
   });
 
   it('refuses the platform bucket whatever the endpoint is spelled like', () => {
-    for (const endpoint of ['https://fsn1.your-objectstorage.com:443', 'https://fsn1.your-objectstorage.com/.', 'https://nbg1.your-objectstorage.com', 'https://s3.eu-central-1.amazonaws.com']) {
-      expect(() => resolveS3Source({ bucket: 'yacrag-platform', platformCredentials: true, endpoint }, {}, platform)).toThrow('Plattform-Bucket');
+    for (const endpoint of [
+      'https://fsn1.your-objectstorage.com:443',
+      'https://fsn1.your-objectstorage.com/.',
+      'https://nbg1.your-objectstorage.com',
+      'https://s3.eu-central-1.amazonaws.com',
+    ]) {
+      expect(() =>
+        resolveS3Source({ bucket: 'yacrag-platform', platformCredentials: true, endpoint }, {}, platform),
+      ).toThrow('Plattform-Bucket');
     }
-    expect(() => resolveS3Source({ bucket: 'YACRAG-Platform', platformCredentials: true }, {}, platform)).toThrow('Plattform-Bucket');
+    expect(() => resolveS3Source({ bucket: 'YACRAG-Platform', platformCredentials: true }, {}, platform)).toThrow(
+      'Plattform-Bucket',
+    );
   });
 });

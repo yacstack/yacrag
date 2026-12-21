@@ -63,10 +63,43 @@ const BINARY: Record<string, Filetype> = {
  * Types with a long, specific signature at offset 0: when found, the content is that type even if it reads as text
  * (an all-ASCII PDF). Short signatures (`BM` bmp, `MZ` exe, `ID3` mp3, `GIF8`) also start ordinary text.
  */
-const STRONG = new Set(['pdf', 'png', 'apng', 'webp', 'mp4', 'm4a', 'm4v', 'mov', 'docx', 'xlsx', 'pptx', 'zip', 'cfb']);
+const STRONG = new Set([
+  'pdf',
+  'png',
+  'apng',
+  'webp',
+  'mp4',
+  'm4a',
+  'm4v',
+  'mov',
+  'docx',
+  'xlsx',
+  'pptx',
+  'zip',
+  'cfb',
+]);
 
 const MACRO_OFFICE = new Set(['docm', 'dotm', 'xlsm', 'xltm', 'xlam', 'pptm', 'potm', 'ppsm', 'ppam']);
-const ARCHIVES = new Set(['zip', 'rar', '7z', 'gz', 'bz2', 'xz', 'tar', 'zst', 'lz', 'lzh', 'cab', 'arj', 'Z', 'ar', 'rpm', 'deb', 'dmg', 'iso']);
+const ARCHIVES = new Set([
+  'zip',
+  'rar',
+  '7z',
+  'gz',
+  'bz2',
+  'xz',
+  'tar',
+  'zst',
+  'lz',
+  'lzh',
+  'cab',
+  'arj',
+  'Z',
+  'ar',
+  'rpm',
+  'deb',
+  'dmg',
+  'iso',
+]);
 const EXECUTABLES = new Set(['exe', 'elf', 'macho', 'class', 'dex', 'wasm', 'msi', 'apk', 'jar', 'crx', 'xpi']);
 
 /** Declared MIME types that say nothing about the content. */
@@ -138,9 +171,15 @@ const PDF_TRAILING_MAX = 32;
 
 function checkPdf(body: Buffer, findings: Finding[]) {
   const trailing = pdfTrailingBytes(body);
-  if (trailing < 0) findings.push({ code: 'pdf.malformed', message: 'PDF ohne Dateiende (%%EOF), beschädigt oder abgeschnitten' });
-  else if (trailing > PDF_TRAILING_MAX) findings.push({ code: 'pdf.trailing_data', message: `PDF enthält ${trailing} Byte Daten nach dem Dateiende` });
-  if (pdfHasEncrypt(body)) findings.push({ code: 'pdf.encrypted', message: 'PDF ist verschlüsselt oder passwortgeschützt; ohne Schutz speichern und neu hochladen' });
+  if (trailing < 0)
+    findings.push({ code: 'pdf.malformed', message: 'PDF ohne Dateiende (%%EOF), beschädigt oder abgeschnitten' });
+  else if (trailing > PDF_TRAILING_MAX)
+    findings.push({ code: 'pdf.trailing_data', message: `PDF enthält ${trailing} Byte Daten nach dem Dateiende` });
+  if (pdfHasEncrypt(body))
+    findings.push({
+      code: 'pdf.encrypted',
+      message: 'PDF ist verschlüsselt oder passwortgeschützt; ohne Schutz speichern und neu hochladen',
+    });
 }
 
 /**
@@ -161,9 +200,16 @@ export function looksText(body: Buffer): boolean {
 
 /** Starts like an SVG document (optionally after an XML declaration, comments or a doctype). */
 function looksSvg(body: Buffer): boolean {
-  const head = body.subarray(0, 1024).toString('utf8').replace(/^\uFEFF/, '').trimStart().toLowerCase();
+  const head = body
+    .subarray(0, 1024)
+    .toString('utf8')
+    .replace(/^\uFEFF/, '')
+    .trimStart()
+    .toLowerCase();
   if (head.startsWith('<svg')) return true;
-  return (head.startsWith('<?xml') || head.startsWith('<!--') || head.startsWith('<!doctype svg')) && head.includes('<svg');
+  return (
+    (head.startsWith('<?xml') || head.startsWith('<!--') || head.startsWith('<!doctype svg')) && head.includes('<svg')
+  );
 }
 
 /** Which text type a text file is: extension first, then the declared type, then a look at the start. */
@@ -234,25 +280,46 @@ export async function validateFile(body: Buffer, name: string, declaredMime?: st
     if (d === 'cfb')
       findings.push(
         body.includes(ENCRYPTED_PACKAGE)
-          ? { code: 'office.encrypted', message: 'Office-Datei ist verschlüsselt oder passwortgeschützt; ohne Schutz speichern und neu hochladen' }
-          : { code: 'office.legacy', message: 'Altes Office-Format (DOC, XLS, PPT, MSG) wird nicht importiert; als DOCX, XLSX oder PPTX speichern' },
+          ? {
+              code: 'office.encrypted',
+              message: 'Office-Datei ist verschlüsselt oder passwortgeschützt; ohne Schutz speichern und neu hochladen',
+            }
+          : {
+              code: 'office.legacy',
+              message:
+                'Altes Office-Format (DOC, XLS, PPT, MSG) wird nicht importiert; als DOCX, XLSX oder PPTX speichern',
+            },
       );
-    else if (MACRO_OFFICE.has(d)) findings.push({ code: 'office.macros', message: `Office-Datei mit Makros (.${d}) wird nicht importiert` });
-    else if (ARCHIVES.has(d)) findings.push({ code: 'type.archive', message: `Archive (.${d}) werden nicht importiert` });
-    else if (EXECUTABLES.has(d)) findings.push({ code: 'type.executable', message: `Ausführbare Datei (.${d}) wird nicht importiert` });
+    else if (MACRO_OFFICE.has(d))
+      findings.push({ code: 'office.macros', message: `Office-Datei mit Makros (.${d}) wird nicht importiert` });
+    else if (ARCHIVES.has(d))
+      findings.push({ code: 'type.archive', message: `Archive (.${d}) werden nicht importiert` });
+    else if (EXECUTABLES.has(d))
+      findings.push({ code: 'type.executable', message: `Ausführbare Datei (.${d}) wird nicht importiert` });
     else findings.push({ code: 'type.unsupported', message: `Dateityp nicht unterstützt (${detected.mime})` });
   }
 
   // The claims must agree with the content: a mismatch is suspicious, whatever the reason.
   if (filetype !== 'other') {
     if (byExt && !compatible(byExt, filetype))
-      findings.push({ code: 'type.mismatch', message: `Dateiendung .${extShown} passt nicht zum Inhalt (${detected?.mime ?? 'Text'})` });
+      findings.push({
+        code: 'type.mismatch',
+        message: `Dateiendung .${extShown} passt nicht zum Inhalt (${detected?.mime ?? 'Text'})`,
+      });
     if (declared && !compatible(declared, filetype))
-      findings.push({ code: 'type.mismatch_mime', message: `Angegebener Typ ${declaredShown} passt nicht zum Inhalt (${detected?.mime ?? 'Text'})` });
+      findings.push({
+        code: 'type.mismatch_mime',
+        message: `Angegebener Typ ${declaredShown} passt nicht zum Inhalt (${detected?.mime ?? 'Text'})`,
+      });
   }
 
   if (filetype === 'pdf') checkPdf(body, findings);
 
   const unique = findings.filter((f, i) => findings.findIndex((g) => g.code === f.code) === i);
-  return { verdict: unique.length ? 'blocked' : 'clean', filetype, detectedMime: detected?.mime ?? null, findings: unique };
+  return {
+    verdict: unique.length ? 'blocked' : 'clean',
+    filetype,
+    detectedMime: detected?.mime ?? null,
+    findings: unique,
+  };
 }

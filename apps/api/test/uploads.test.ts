@@ -12,12 +12,21 @@ beforeAll(async () => {
   h = await startHarness();
   ws = (await h.json('POST', '/api/admin/workspaces', { body: { name: 'Medien' } })).id;
   const other = (await h.json('POST', '/api/admin/workspaces', { body: { name: 'Fremd' } })).id;
-  await h.json('POST', '/api/admin/mappings', { body: { idpGroup: 'medien', workspaceId: ws, workspaceRole: 'member', tenantRole: null } });
-  await h.json('POST', '/api/admin/mappings', { body: { idpGroup: 'fremd', workspaceId: other, workspaceRole: 'member', tenantRole: null } });
+  await h.json('POST', '/api/admin/mappings', {
+    body: { idpGroup: 'medien', workspaceId: ws, workspaceRole: 'member', tenantRole: null },
+  });
+  await h.json('POST', '/api/admin/mappings', {
+    body: { idpGroup: 'fremd', workspaceId: other, workspaceRole: 'member', tenantRole: null },
+  });
   member = await h.person('Mia', ['medien']);
   outsider = await h.person('Otto', ['fremd']);
   const created = await h.json('POST', '/api/admin/keys', {
-    body: { name: 'system', workspaceIds: [ws], scopes: ['ingest:write', 'search:read'], expiresAt: new Date(Date.now() + 86400_000).toISOString() },
+    body: {
+      name: 'system',
+      workspaceIds: [ws],
+      scopes: ['ingest:write', 'search:read'],
+      expiresAt: new Date(Date.now() + 86400_000).toISOString(),
+    },
   });
   key = `Bearer ${created.key}`;
 }, 120_000);
@@ -25,7 +34,10 @@ afterAll(() => h?.close(), 60_000);
 
 /** Uploads like the media page, then runs the ingest job the API queued. */
 async function upload(name: string, data: Buffer, type: string, as = member) {
-  const res = await h.call('PUT', `/api/uploads/${ws}/${encodeURIComponent(name)}`, { as, raw: { data: form(name, data, type) } });
+  const res = await h.call('PUT', `/api/uploads/${ws}/${encodeURIComponent(name)}`, {
+    as,
+    raw: { data: form(name, data, type) },
+  });
   expect(res.status).toBe(202);
   await h.jobs.ingest({ connectorId: `upload-${ws}`, externalId: name, op: 'upsert' });
 }
@@ -46,11 +58,17 @@ describe('uploads from the media page', () => {
     const src = (await h.json('GET', '/api/admin/connectors')).find((c: { id: string }) => c.id === `upload-${ws}`);
     expect(src).toMatchObject({ type: 'upload', name: 'Uploads' });
     const [doc] = await docs();
-    expect(doc).toMatchObject({ title: 'handbuch', filetype: 'pdf', source: { type: 'upload', externalId: 'handbuch.pdf' } });
+    expect(doc).toMatchObject({
+      title: 'handbuch',
+      filetype: 'pdf',
+      source: { type: 'upload', externalId: 'handbuch.pdf' },
+    });
   });
 
   it('are searchable in the standard knowledge base, with the page of the hit', async () => {
-    const { hits } = await h.json('POST', '/api/search', { body: { query: 'Zitronenfalter', filters: { kbIds: [ws] } } });
+    const { hits } = await h.json('POST', '/api/search', {
+      body: { query: 'Zitronenfalter', filters: { kbIds: [ws] } },
+    });
     expect(hits[0]).toMatchObject({ title: 'handbuch', position: { page: 2 } });
   });
 
@@ -63,7 +81,9 @@ describe('uploads from the media page', () => {
   it('the push API stays with service keys', async () => {
     const raw = () => ({ data: form('x.png', png(), 'image/png') });
     expect((await h.call('PUT', `/api/push/${ws}/items/uploads/x.png`, { as: member, raw: raw() })).status).toBe(403);
-    expect([200, 202]).toContain((await h.call('PUT', `/api/push/${ws}/items/system/x.png`, { as: key, raw: raw() })).status);
+    expect([200, 202]).toContain(
+      (await h.call('PUT', `/api/push/${ws}/items/system/x.png`, { as: key, raw: raw() })).status,
+    );
   });
 
   it('can be deleted again', async () => {
@@ -104,7 +124,9 @@ describe('original file and preview', () => {
   });
 
   it('lists uploads with hasFile, so lists open them only through the protected file route', async () => {
-    const items = (await h.json('GET', `/api/documents?workspaceId=${ws}&connectorId=upload-${ws}`)).items as { hasFile: boolean }[];
+    const items = (await h.json('GET', `/api/documents?workspaceId=${ws}&connectorId=upload-${ws}`)).items as {
+      hasFile: boolean;
+    }[];
     expect(items.length).toBeGreaterThan(0);
     expect(items.every((d) => d.hasFile)).toBe(true);
   });
@@ -117,7 +139,11 @@ describe('original file and preview', () => {
     expect(inline.headers.get('content-type')).toBe('application/pdf');
     expect(inline.headers.get('content-disposition')).toMatch(/^inline;/);
     expect(inline.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(Buffer.from(await inline.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-');
+    expect(
+      Buffer.from(await inline.arrayBuffer())
+        .subarray(0, 5)
+        .toString(),
+    ).toBe('%PDF-');
   });
 
   it('blocks an SVG (it could carry script) and never serves it', async () => {
@@ -125,7 +151,10 @@ describe('original file and preview', () => {
     await upload('logo.svg', svg, 'image/svg+xml');
     const d = (await docs()).find((x) => x.source.externalId === 'logo.svg');
     expect(d).toBeDefined();
-    const detail = (await h.json('GET', `/api/documents/${d!.id}`, { as: member })) as { processingStatus: string; hasFile: boolean };
+    const detail = (await h.json('GET', `/api/documents/${d!.id}`, { as: member })) as {
+      processingStatus: string;
+      hasFile: boolean;
+    };
     expect(detail).toMatchObject({ processingStatus: 'blocked', hasFile: false });
     expect((await h.call('GET', `/api/documents/${d!.id}/file?inline=1`, { as: member })).status).toBe(404);
   });
@@ -139,11 +168,16 @@ describe('original file and preview', () => {
 
 describe('indexing state of uploads', () => {
   const put = async (name: string) =>
-    (await h.json('PUT', `/api/uploads/${ws}/${name}`, { as: member, raw: { data: form(name, Buffer.from(`Text ${name}`), 'text/plain') } })) as {
+    (await h.json('PUT', `/api/uploads/${ws}/${name}`, {
+      as: member,
+      raw: { data: form(name, Buffer.from(`Text ${name}`), 'text/plain') },
+    })) as {
       jobId: string;
     };
-  const status = (jobIds: string[], as = member) => h.call('POST', `/api/uploads/${ws}/status`, { as, body: { jobIds } });
-  const states = async (jobIds: string[]) => ((await (await status(jobIds)).json()) as { jobId: string; state: string; message: string | null }[]);
+  const status = (jobIds: string[], as = member) =>
+    h.call('POST', `/api/uploads/${ws}/status`, { as, body: { jobIds } });
+  const states = async (jobIds: string[]) =>
+    (await (await status(jobIds)).json()) as { jobId: string; state: string; message: string | null }[];
 
   it('follows the ingest job: waiting, running, done; a retry waits again with its error', async () => {
     const a = await put('status-a.txt');

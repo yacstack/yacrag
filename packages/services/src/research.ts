@@ -18,8 +18,21 @@ export async function research(rt: Runtime, p: Principal, query: string): Promis
   const prompts = await promptsOf(rt);
   const search = knowledgeSearch(rt, p, { limit: 20, prompts });
   let answer = '';
-  for await (const ev of rt.llm.answer({ system: prompts.research, messages: [{ role: 'user', content: query }], search: search.tool, task: 'research' }))
+  for await (const ev of rt.llm.answer({
+    system: prompts.research,
+    messages: [{ role: 'user', content: query }],
+    search: search.tool,
+    task: 'research',
+  }))
     if (ev.type === 'text') answer += ev.text;
   if (!search.found.length) return { answer: 'Keine passenden Quellen gefunden.', sources: [] };
-  return { answer, sources: search.found.map(({ n, chunk: c }) => ({ n, documentId: c.documentId, title: c.title, uri: linkableSourceUri(c.source.type, c.source.uri) })) };
+  return {
+    answer,
+    sources: search.found.map(({ n, chunk: c }) => ({
+      n,
+      documentId: c.documentId,
+      title: c.title,
+      uri: linkableSourceUri(c.source.type, c.source.uri),
+    })),
+  };
 }

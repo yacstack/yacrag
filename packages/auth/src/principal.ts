@@ -29,7 +29,8 @@ export const canCreateWorkspaces = (p: Principal) => isTenantAdmin(p) || p.tenan
 export const isWorkspaceAdmin = (p: Principal, ws: string) =>
   isTenantAdmin(p) || p.workspaces.some((w) => w.id === ws && w.role === 'admin');
 export const canRead = (p: Principal, ws: string) => p.workspaces.some((w) => w.id === ws);
-export const hasScope = (p: Principal, scope: ServiceKeyScope) => p.kind !== 'service_key' || (p.scopes ?? []).includes(scope);
+export const hasScope = (p: Principal, scope: ServiceKeyScope) =>
+  p.kind !== 'service_key' || (p.scopes ?? []).includes(scope);
 
 async function allWorkspaces(db: AppDb, role: WorkspaceRole) {
   return (await db.workspaces.list()).map((w) => ({ id: w.id, name: w.name, role }));
@@ -53,9 +54,25 @@ export async function principalOfSession(db: AppDb, s: Session): Promise<Princip
   const access = await db.memberships.accessOf(s.uid);
   // Superadmins (SUPERADMIN_EMAILS) work like the local admin: every workspace as admin.
   if (access.tenantRoles.includes('superadmin'))
-    return { kind: 'user', id: user.id, name: user.name, tenantRoles: access.tenantRoles, workspaces: await allWorkspaces(db, 'admin'), scopes: null, actorType: 'user' };
+    return {
+      kind: 'user',
+      id: user.id,
+      name: user.name,
+      tenantRoles: access.tenantRoles,
+      workspaces: await allWorkspaces(db, 'admin'),
+      scopes: null,
+      actorType: 'user',
+    };
   // Instance admins see every workspace for administration, but read content only where they are members.
-  return { kind: 'user', id: user.id, name: user.name, tenantRoles: access.tenantRoles, workspaces: access.workspaces, scopes: null, actorType: 'user' };
+  return {
+    kind: 'user',
+    id: user.id,
+    name: user.name,
+    tenantRoles: access.tenantRoles,
+    workspaces: access.workspaces,
+    scopes: null,
+    actorType: 'user',
+  };
 }
 
 /** Principal of a service key (FR-IAM-14): exactly the bound workspaces, or all of them at request time. */
@@ -89,7 +106,11 @@ export async function principalOfPersonalKey(db: AppDb, plain: string): Promise<
   return { ...p, actorType: 'mcp_client' };
 }
 
-export async function principalOfCookie(db: AppDb, cookie: string | undefined, secret: string): Promise<Principal | null> {
+export async function principalOfCookie(
+  db: AppDb,
+  cookie: string | undefined,
+  secret: string,
+): Promise<Principal | null> {
   const s = decodeSession(cookie, secret);
   return s ? principalOfSession(db, s) : null;
 }

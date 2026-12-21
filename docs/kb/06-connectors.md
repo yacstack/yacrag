@@ -44,20 +44,20 @@ Source types (`SOURCE_TYPES` in `packages/shared/src/enums.ts`): `sharepoint`, `
 
 ## Overview
 
-| Type         | Reads                                                                                             | Mode     | Change detection                                                                 | Secrets                                                |
-| ------------ | ------------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `folder`     | Server path (network drive, volume), also Obsidian vaults                                         | snapshot | size + mtime when listing; full listing for deletes                              | none                                                   |
-| `git`        | Git repository the server clones                                                                  | snapshot | blob SHA; commit as cursor                                                       | `token`                                                |
-| `s3`         | S3-compatible bucket and prefix                                                                   | snapshot | ETag (plus sidecar ETag for images)                                              | `accessKeyId`, `secretAccessKey`                       |
-| `bookstack`  | BookStack pages via REST API                                                                      | snapshot | `updated_at#revision_count`                                                      | `tokenId`, `tokenSecret`                               |
-| `moodle`     | Moodle courses via the REST web services (experimental)                                           | snapshot | `timemodified-filesize`; discussions `timemodified-numreplies`; text fields hash | `token`                                                |
-| `webdav`     | Folder on a WebDAV server: Nextcloud, ownCloud, Sciebo, ILIAS, any other (experimental)         | delta    | ETag (else `lastmodified-size`); unchanged folder ETags skip subtrees (Nextcloud) | `username`, `password` (app password)            |
-| `sharepoint` | SharePoint/OneDrive document libraries via Microsoft Graph                                        | delta    | Graph delta query, `cTag`/`eTag`                                                 | `clientId`, `clientSecret`, `refreshToken` (delegated) |
-| `web`        | Website by sitemap or crawl                                                                       | snapshot | ETag, trusted Last-Modified, content hash; sitemap `lastmod`                     | none                                                   |
-| `wiki`       | Built-in wiki of a workspace                                                                      | snapshot | page version                                                                     | none                                                   |
-| `api`        | Items pushed before the push API got targets (platform S3); new pushes go to `upload` or the wiki | snapshot | S3 ETag                                                                          | none                                                   |
-| `upload`     | Files uploaded on the media page (platform S3)                                                    | snapshot | S3 ETag                                                                          | none                                                   |
-| `agent`      | Files uploaded by the sync agent (platform S3)                                                    | snapshot | S3 ETag; the agent itself compares SHA-256                                       | none                                                   |
+| Type         | Reads                                                                                             | Mode     | Change detection                                                                  | Secrets                                                |
+| ------------ | ------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `folder`     | Server path (network drive, volume), also Obsidian vaults                                         | snapshot | size + mtime when listing; full listing for deletes                               | none                                                   |
+| `git`        | Git repository the server clones                                                                  | snapshot | blob SHA; commit as cursor                                                        | `token`                                                |
+| `s3`         | S3-compatible bucket and prefix                                                                   | snapshot | ETag (plus sidecar ETag for images)                                               | `accessKeyId`, `secretAccessKey`                       |
+| `bookstack`  | BookStack pages via REST API                                                                      | snapshot | `updated_at#revision_count`                                                       | `tokenId`, `tokenSecret`                               |
+| `moodle`     | Moodle courses via the REST web services (experimental)                                           | snapshot | `timemodified-filesize`; discussions `timemodified-numreplies`; text fields hash  | `token`                                                |
+| `webdav`     | Folder on a WebDAV server: Nextcloud, ownCloud, Sciebo, ILIAS, any other (experimental)           | delta    | ETag (else `lastmodified-size`); unchanged folder ETags skip subtrees (Nextcloud) | `username`, `password` (app password)                  |
+| `sharepoint` | SharePoint/OneDrive document libraries via Microsoft Graph                                        | delta    | Graph delta query, `cTag`/`eTag`                                                  | `clientId`, `clientSecret`, `refreshToken` (delegated) |
+| `web`        | Website by sitemap or crawl                                                                       | snapshot | ETag, trusted Last-Modified, content hash; sitemap `lastmod`                      | none                                                   |
+| `wiki`       | Built-in wiki of a workspace                                                                      | snapshot | page version                                                                      | none                                                   |
+| `api`        | Items pushed before the push API got targets (platform S3); new pushes go to `upload` or the wiki | snapshot | S3 ETag                                                                           | none                                                   |
+| `upload`     | Files uploaded on the media page (platform S3)                                                    | snapshot | S3 ETag                                                                           | none                                                   |
+| `agent`      | Files uploaded by the sync agent (platform S3)                                                    | snapshot | S3 ETag; the agent itself compares SHA-256                                        | none                                                   |
 
 External sources (`s3`, `sharepoint`, `folder`, `git`, `bookstack`, `moodle`, `webdav`, `web`) are read where they are; the platform keeps no copy of their files. The index holds what search needs: text chunks, vectors and metadata. Citations open the original through its `uri`. Only `api`, `agent` and the wiki live in the platform's own S3, because they have no other home. The one write into an external source is the OCR sidecar next to an S3 image. A knowledge base can take a whole source or single folders of it ([knowledge bases](07-search.md)).
 
@@ -177,13 +177,13 @@ Local test Moodle: `docker compose -f docker-compose.moodle.yml up -d --build` s
 
 [webdav.ts](../../packages/connectors/src/webdav.ts). Experimental: only super admins see and set it up. One connector for every WebDAV server; Nextcloud and ownCloud extras are used when the server sends them.
 
-| Field      | Type                        | Meaning                                                                                                                          |
-| ---------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `baseUrl`  | https URL, required         | WebDAV address of the account: Nextcloud/ownCloud/Sciebo `https://<host>/remote.php/dav/files/<user>/`, ILIAS `https://<host>/webdav.php/<client>/ref_<id>/` |
-| `path`     | folder path                 | Start folder below `baseUrl` (`Abteilungen/Lehre`); no empty parts, `.` or `..`; empty = everything below `baseUrl`              |
-| `include`  | globs                       | Relative to the start folder, as for `folder`                                                                                    |
-| `exclude`  | globs                       | As for `folder`, plus the same defaults (`.git`, `.DS_Store`, `~$*` …); a pattern ending in `/**` stops reading the folder at all |
-| `uriBase`  | http(s) URL                 | Citation links for servers without their own file view: `uriBase` + path                                                         |
+| Field     | Type                | Meaning                                                                                                                                                      |
+| --------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `baseUrl` | https URL, required | WebDAV address of the account: Nextcloud/ownCloud/Sciebo `https://<host>/remote.php/dav/files/<user>/`, ILIAS `https://<host>/webdav.php/<client>/ref_<id>/` |
+| `path`    | folder path         | Start folder below `baseUrl` (`Abteilungen/Lehre`); no empty parts, `.` or `..`; empty = everything below `baseUrl`                                          |
+| `include` | globs               | Relative to the start folder, as for `folder`                                                                                                                |
+| `exclude` | globs               | As for `folder`, plus the same defaults (`.git`, `.DS_Store`, `~$*` …); a pattern ending in `/**` stops reading the folder at all                            |
+| `uriBase` | http(s) URL         | Citation links for servers without their own file view: `uriBase` + path                                                                                     |
 
 - Secrets `username` and `password`: Basic auth. For Nextcloud and ownCloud an app password (Settings → Security), which can be revoked and does not get around 2FA; for ILIAS the account's password. https only, so the password never travels in clear.
 - Listing: `PROPFIND` with `Depth: 1` per folder (Nextcloud has `Depth: infinity` switched off), properties `resourcetype`, `getetag`, `getlastmodified`, `creationdate`, `getcontentlength`, `getcontenttype`, `oc:fileid`, `oc:owner-display-name`. The XML is read by a small parser in the connector by local name, so `d:`, `D:` and Apache's `lp1:` all work; a DOCTYPE is refused. Files come with `GET`.
@@ -382,13 +382,13 @@ They are encrypted at rest in the app database (`secrets_enc`) with AES-256-GCM 
 
 ## Limits and hardening
 
-| Limit            | Value                                                                                                                 |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Limit            | Value                                                                                                                         |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Document size    | `MAX_DOCUMENT_MB` (default 25); enforced while reading in folder, git, S3, web, BookStack, Moodle, WebDAV and Graph responses |
-| Folder/Git reads | `fstat` before reading, stop one byte past the size, no FIFOs, Git without following symlinks                         |
-| Git              | 10 min network, 60 s local, no symlinks or submodules, files only inside the clone                                    |
-| HTTP             | 60 s timeout, 5 retries, `Retry-After` up to 120 s                                                                    |
-| robots.txt       | 500 KiB, 500 rules, 512 characters per rule, linear matcher                                                           |
-| Sitemaps         | 50 sub-sitemaps, 4 in parallel, 50,000 URLs, 3 levels                                                                 |
+| Folder/Git reads | `fstat` before reading, stop one byte past the size, no FIFOs, Git without following symlinks                                 |
+| Git              | 10 min network, 60 s local, no symlinks or submodules, files only inside the clone                                            |
+| HTTP             | 60 s timeout, 5 retries, `Retry-After` up to 120 s                                                                            |
+| robots.txt       | 500 KiB, 500 rules, 512 characters per rule, linear matcher                                                                   |
+| Sitemaps         | 50 sub-sitemaps, 4 in parallel, 50,000 URLs, 3 levels                                                                         |
 
 The tests in [hardening.test.ts](../../packages/connectors/test/hardening.test.ts) cover: pathological robots.txt rules finish at once and match like the old regex; rule length and count caps; `pageDate` stays fast on crafted HTML; web pages over the limit are refused by `Content-Length` and by streamed size; sub-sitemaps are fetched with bounded parallelism, capped and same host only; the folder connector lists a big file but refuses to read it; the Git connector lists regular files only (no submodule, odd names like `--stdin`) and reads without `hash-object`; the S3 connector refuses by `ContentLength` and by streamed size.

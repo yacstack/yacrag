@@ -8,7 +8,14 @@ describe('HttpReranker', () => {
     const fetcher = (async (u: string, init: RequestInit) => {
       url = u;
       body = JSON.parse(String(init.body));
-      return new Response(JSON.stringify({ results: [{ index: 1, relevance_score: 0.9 }, { index: 0, relevance_score: 0.2 }] }));
+      return new Response(
+        JSON.stringify({
+          results: [
+            { index: 1, relevance_score: 0.9 },
+            { index: 0, relevance_score: 0.2 },
+          ],
+        }),
+      );
     }) as unknown as typeof fetch;
     const r = new HttpReranker('https://llm.example/v1/', 'rerank-m', 'k', fetcher);
     const out = await r.rerank('urlaub', [{ content: 'a' }, { content: 'b' }], 2);
@@ -21,11 +28,18 @@ describe('HttpReranker', () => {
   });
 
   it('fails on an HTTP error, so the search can keep its own order', async () => {
-    const r = new HttpReranker('https://llm.example/v1', 'm', undefined, (async () => new Response('', { status: 500 })) as unknown as typeof fetch);
+    const r = new HttpReranker(
+      'https://llm.example/v1',
+      'm',
+      undefined,
+      (async () => new Response('', { status: 500 })) as unknown as typeof fetch,
+    );
     await expect(r.rerank('q', [{ content: 'a' }])).rejects.toThrow('HTTP 500');
   });
 
   it('without a reranker keeps the order', async () => {
-    expect(await new NoReranker().rerank('q', [{ content: 'a' }, { content: 'b' }], 1)).toEqual([{ item: { content: 'a' }, score: 1 }]);
+    expect(await new NoReranker().rerank('q', [{ content: 'a' }, { content: 'b' }], 1)).toEqual([
+      { item: { content: 'a' }, score: 1 },
+    ]);
   });
 });

@@ -6,7 +6,15 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DocumentTooLargeError, type ChangeEvent } from '@yacrag/core';
-import { FolderConnector, GitConnector, S3Connector, WebConnector, pageDate, parseRobots, robotsRuleMatches } from '../src/index.ts';
+import {
+  FolderConnector,
+  GitConnector,
+  S3Connector,
+  WebConnector,
+  pageDate,
+  parseRobots,
+  robotsRuleMatches,
+} from '../src/index.ts';
 
 const collect = async (it: AsyncIterable<ChangeEvent>) => {
   const out: ChangeEvent[] = [];
@@ -26,7 +34,12 @@ describe('robots.txt matching (ReDoS)', () => {
 
   it('matches like the old regex translation', () => {
     const old = (rule: string, path: string) =>
-      new RegExp(`^${rule.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\\\$$/, '$')}`).test(path);
+      new RegExp(
+        `^${rule
+          .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+          .replace(/\*/g, '.*')
+          .replace(/\\\$$/, '$')}`,
+      ).test(path);
     let seed = 7;
     const rnd = (n: number) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
     const pick = (abc: string, max: number) => Array.from({ length: rnd(max) }, () => abc[rnd(abc.length)]).join('');
@@ -71,21 +84,25 @@ describe('web connector limits', () => {
     server = createServer((req, res) => {
       const url = req.url ?? '';
       if (url === '/robots.txt') return res.writeHead(404).end();
-      if (url === '/big-declared') return res.writeHead(200, { 'content-type': 'text/html', 'content-length': '5000' }).end('x'.repeat(5000));
+      if (url === '/big-declared')
+        return res.writeHead(200, { 'content-type': 'text/html', 'content-length': '5000' }).end('x'.repeat(5000));
       if (url === '/big-chunked') {
         // No Content-Length: the limit has to stop the stream itself.
         res.writeHead(200, { 'content-type': 'text/html' });
         let n = 0;
         const iv = setInterval(() => {
-          if (n++ > 100 || res.destroyed) return clearInterval(iv), res.end();
+          if (n++ > 100 || res.destroyed) return (clearInterval(iv), res.end());
           res.write('y'.repeat(500));
         }, 1);
         return;
       }
-      if (url === '/small') return res.writeHead(200, { 'content-type': 'text/html' }).end('<html><body>klein</body></html>');
+      if (url === '/small')
+        return res.writeHead(200, { 'content-type': 'text/html' }).end('<html><body>klein</body></html>');
       if (url === '/sitemap.xml') {
         const subs = Array.from({ length: 80 }, (_, i) => `<sitemap><loc>${base}/sm-${i}.xml</loc></sitemap>`).join('');
-        return res.writeHead(200, { 'content-type': 'application/xml' }).end(`<sitemapindex>${subs}<sitemap><loc>https://evil.example/x.xml</loc></sitemap></sitemapindex>`);
+        return res
+          .writeHead(200, { 'content-type': 'application/xml' })
+          .end(`<sitemapindex>${subs}<sitemap><loc>https://evil.example/x.xml</loc></sitemap></sitemapindex>`);
       }
       if (url.startsWith('/sm-')) {
         subFetches++;
@@ -93,7 +110,9 @@ describe('web connector limits', () => {
         maxInFlight = Math.max(maxInFlight, inFlight);
         return setTimeout(() => {
           inFlight--;
-          res.writeHead(200, { 'content-type': 'application/xml' }).end(`<urlset><url><loc>${base}/p${url}</loc></url></urlset>`);
+          res
+            .writeHead(200, { 'content-type': 'application/xml' })
+            .end(`<urlset><url><loc>${base}/p${url}</loc></url></urlset>`);
         }, 5);
       }
       res.writeHead(404).end();
@@ -141,7 +160,10 @@ describe('git connector hardening', () => {
   let tmp: string;
   let src: string;
   const git = (cwd: string, ...args: string[]) =>
-    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'init.defaultBranch=main', ...args], { cwd, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'init.defaultBranch=main', ...args], {
+      cwd,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).toString();
   beforeAll(async () => {
     tmp = await mkdtemp(join(tmpdir(), 'kb-git-'));
     src = join(tmp, 'src');
@@ -159,7 +181,9 @@ describe('git connector hardening', () => {
   afterAll(() => rm(tmp, { recursive: true, force: true }));
 
   it('lists regular files only and reads them without hash-object', async () => {
-    const c = new GitConnector('g1', { url: `file://${src}` }, join(tmp, 'work'), undefined, { maxDocumentBytes: 1000 });
+    const c = new GitConnector('g1', { url: `file://${src}` }, join(tmp, 'work'), undefined, {
+      maxDocumentBytes: 1000,
+    });
     const evs = await collect(c.listChanges(null, { full: true }));
     expect(ids(evs)).toEqual(['--stdin', 'a.md', 'big.md']);
     const ev = evs.find((e) => e.op === 'upsert' && e.ref.externalId === '--stdin');
@@ -177,14 +201,22 @@ describe('git connector hardening', () => {
 
 describe('S3 connector size limit', () => {
   const s3 = (res: () => unknown) => {
-    const c = new S3Connector('s3', { bucket: 'b' }, { accessKeyId: 'a', secretAccessKey: 'b' }, { maxDocumentBytes: 1000 });
+    const c = new S3Connector(
+      's3',
+      { bucket: 'b' },
+      { accessKeyId: 'a', secretAccessKey: 'b' },
+      { maxDocumentBytes: 1000 },
+    );
     (c as unknown as { client: { send: () => Promise<unknown> } }).client = { send: async () => res() };
     return c;
   };
 
   it('refuses by ContentLength and by streamed size', async () => {
     let destroyed = false;
-    const declared = s3(() => ({ ContentLength: 5000, Body: Object.assign(Readable.from([Buffer.alloc(10)]), { destroy: () => (destroyed = true) }) }));
+    const declared = s3(() => ({
+      ContentLength: 5000,
+      Body: Object.assign(Readable.from([Buffer.alloc(10)]), { destroy: () => (destroyed = true) }),
+    }));
     await expect(declared.fetchDocument({ externalId: 'a.pdf' })).rejects.toBeInstanceOf(DocumentTooLargeError);
     expect(destroyed).toBe(true);
     const streamed = s3(() => ({ Body: Readable.from(Array.from({ length: 10 }, () => Buffer.alloc(300))) }));

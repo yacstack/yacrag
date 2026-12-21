@@ -32,13 +32,20 @@ describe('source webhooks', () => {
   it('queues one sync per source for a valid token', async () => {
     const { rt, sent } = fakeRuntime([src]);
     expect(await new HookService(rt).source('s3-1', token)).toEqual({ queued: true });
-    expect(sent).toEqual([{ name: 'sync', data: { connectorId: 's3-1', trigger: 'webhook' }, opts: { singletonKey: 's3-1' } }]);
+    expect(sent).toEqual([
+      { name: 'sync', data: { connectorId: 's3-1', trigger: 'webhook' }, opts: { singletonKey: 's3-1' } },
+    ]);
   });
 
   it('refuses a wrong token, an unknown source and a source without webhook alike', async () => {
     const { rt, sent } = fakeRuntime([src, { ...src, id: 'plain', webhookHash: null }]);
     const hooks = new HookService(rt);
-    for (const [id, t] of [['s3-1', 'kbwh_wrong'], ['nope', token], ['plain', token], ['s3-1', null]] as const) {
+    for (const [id, t] of [
+      ['s3-1', 'kbwh_wrong'],
+      ['nope', token],
+      ['plain', token],
+      ['s3-1', null],
+    ] as const) {
       await expect(hooks.source(id, t)).rejects.toMatchObject({ status: 401 });
     }
     expect(sent).toEqual([]);
@@ -53,7 +60,13 @@ describe('source webhooks', () => {
 
 describe('Graph change notifications', () => {
   const sp = { id: 'sp1', type: 'sharepoint', config: { push: true }, paused: false, webhookHash: null };
-  const push = { sp1: { subscriptions: [{ id: 'sub1', resource: '/drives/d1/root', clientState: 'cs-secret', expiresAt: '2027-01-01T00:00:00Z' }] } };
+  const push = {
+    sp1: {
+      subscriptions: [
+        { id: 'sub1', resource: '/drives/d1/root', clientState: 'cs-secret', expiresAt: '2027-01-01T00:00:00Z' },
+      ],
+    },
+  };
 
   it('syncs once for valid notifications and drops forged ones', async () => {
     const { rt, sent } = fakeRuntime([sp], push);

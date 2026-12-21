@@ -1,5 +1,14 @@
 /** Response shapes of the API that are not (fully) described in `@yacrag/shared`. */
-import type { Connector, SyncRun, TenantRole, WorkspaceRole, ServiceKeyScope, ChatMessage, DocumentAttributes, Prompts } from '@yacrag/shared';
+import type {
+  Connector,
+  SyncRun,
+  TenantRole,
+  WorkspaceRole,
+  ServiceKeyScope,
+  ChatMessage,
+  DocumentAttributes,
+  Prompts,
+} from '@yacrag/shared';
 
 export type { GrantableTenantRole, Invite, InviteResult, TenantRole } from '@yacrag/shared';
 

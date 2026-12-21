@@ -74,7 +74,12 @@ export function knowledgeSearch(
     description: opts.prompts?.searchTool ?? PROMPT_DEFAULTS.searchTool,
     queryDescription: QUERY,
     run: async (query) => {
-      const chunks = await retrieve(rt, p, { query, filters: opts.filters, limit: opts.limit }, { minSimilarity: opts.minSimilarity });
+      const chunks = await retrieve(
+        rt,
+        p,
+        { query, filters: opts.filters, limit: opts.limit },
+        { minSimilarity: opts.minSimilarity },
+      );
       const hits = chunks.map((chunk) => {
         let n = numbers.get(chunk.chunkId);
         if (n === undefined) {

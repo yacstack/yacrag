@@ -6,7 +6,9 @@ let ws: string;
 beforeAll(async () => {
   h = await startHarness();
   ws = (await h.json('POST', '/api/admin/workspaces', { body: { name: 'Auth' } })).id;
-  await h.json('POST', '/api/admin/mappings', { body: { idpGroup: 'auth-members', workspaceId: ws, workspaceRole: 'member', tenantRole: null } });
+  await h.json('POST', '/api/admin/mappings', {
+    body: { idpGroup: 'auth-members', workspaceId: ws, workspaceRole: 'member', tenantRole: null },
+  });
 }, 120_000);
 afterAll(() => h?.close(), 60_000);
 
@@ -18,7 +20,10 @@ describe('sign-in and session', () => {
   });
 
   it('refuses a wrong password', async () => {
-    const res = await h.call('POST', '/api/auth/password', { as: null, body: { user: 'admin', password: 'wrong-password-123' } });
+    const res = await h.call('POST', '/api/auth/password', {
+      as: null,
+      body: { user: 'admin', password: 'wrong-password-123' },
+    });
     expect(res.status).toBe(401);
     expect(res.headers.get('set-cookie')).toBeNull();
   });

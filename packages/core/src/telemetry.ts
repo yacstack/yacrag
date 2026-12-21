@@ -22,14 +22,18 @@ export function startTracing(c: Config, app: string): boolean {
   if (on || !c.OTEL_EXPORTER_OTLP_ENDPOINT) return on;
   context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
   const provider = new TracerProvider({
-    resource: resourceFromAttributes({ 'service.name': c.OTEL_SERVICE_NAME ?? `yacrag-${app}`, 'deployment.environment': c.APP_STAGE }),
+    resource: resourceFromAttributes({
+      'service.name': c.OTEL_SERVICE_NAME ?? `yacrag-${app}`,
+      'deployment.environment': c.APP_STAGE,
+    }),
     spanProcessors: [new BatchSpanProcessor({ exporter: new OTLPTraceExporter() })],
   });
   trace.setGlobalTracerProvider(provider);
   registerTelemetry(new OpenTelemetry());
   recordContent = c.OTEL_RECORD_AI_CONTENT;
   on = true;
-  for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => void provider.shutdown().catch(() => undefined));
+  for (const signal of ['SIGTERM', 'SIGINT'] as const)
+    process.once(signal, () => void provider.shutdown().catch(() => undefined));
   log('info', 'tracing.started', { app, content: recordContent });
   return true;
 }

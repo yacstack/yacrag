@@ -39,7 +39,8 @@ const isSidecarKey = (k: string) => /\.(png|jpe?g|gif|webp|mp3|mp4)\.md$/i.test(
  * sidecar re-indexes the image.
  */
 /** Port of an S3 endpoint (AWS without endpoint: the web port of the protocol). */
-const s3Port = (endpoint: string | undefined, fallback: number) => (endpoint ? Number(new URL(endpoint).port) || fallback : fallback);
+const s3Port = (endpoint: string | undefined, fallback: number) =>
+  endpoint ? Number(new URL(endpoint).port) || fallback : fallback;
 
 export class S3Connector implements Connector {
   readonly type = 's3' as const;
@@ -56,7 +57,8 @@ export class S3Connector implements Connector {
     this.maxBytes = limits.maxDocumentBytes ?? DEFAULT_MAX_DOCUMENT_BYTES;
     this.publicOnly = Boolean(limits.publicOnly);
     this.domains = rulesOnce(limits.domains);
-    if (limits.publicOnly && cfg.endpoint && !/^https?:\/\//i.test(cfg.endpoint)) throw new Error('Endpoint muss mit http:// oder https:// beginnen');
+    if (limits.publicOnly && cfg.endpoint && !/^https?:\/\//i.test(cfg.endpoint))
+      throw new Error('Endpoint muss mit http:// oder https:// beginnen');
     this.client = new S3Client({
       region: cfg.region ?? 'us-east-1',
       endpoint: cfg.endpoint,
@@ -80,12 +82,16 @@ export class S3Connector implements Connector {
 
   /** Sources of workspace admins: the endpoint must be public (an IP literal skips the agents' DNS lookup). */
   private async guard() {
-    if (this.publicOnly && this.cfg.endpoint) await (this.checked ??= this.domains().then((r) => assertPublicUrl(this.cfg.endpoint!, undefined, r)));
+    if (this.publicOnly && this.cfg.endpoint)
+      await (this.checked ??= this.domains().then((r) => assertPublicUrl(this.cfg.endpoint!, undefined, r)));
   }
 
   private ok(key: string) {
     const rel = key.slice((this.cfg.prefix ?? '').length);
-    return (!this.cfg.include?.length || this.cfg.include.some((g) => globMatch(g, rel))) && !(this.cfg.exclude ?? []).some((g) => globMatch(g, rel));
+    return (
+      (!this.cfg.include?.length || this.cfg.include.some((g) => globMatch(g, rel))) &&
+      !(this.cfg.exclude ?? []).some((g) => globMatch(g, rel))
+    );
   }
 
   async *listChanges(): AsyncIterable<ChangeEvent> {
@@ -97,12 +103,16 @@ export class S3Connector implements Connector {
         const res = await this.client.send(
           new ListObjectsV2Command({ Bucket: this.cfg.bucket, Prefix: this.cfg.prefix, ContinuationToken: token }),
         );
-        for (const o of res.Contents ?? []) if (o.Key && !o.Key.endsWith('/')) objects.set(o.Key, (o.ETag ?? '').replace(/"/g, ''));
+        for (const o of res.Contents ?? [])
+          if (o.Key && !o.Key.endsWith('/')) objects.set(o.Key, (o.ETag ?? '').replace(/"/g, ''));
         token = res.IsTruncated ? res.NextContinuationToken : undefined;
       } while (token);
     } catch (e) {
       const status = (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
-      throw new SourceUnreachableError(`S3 nicht erreichbar: ${(e as Error).name} ${status ?? ''}`.trim(), status === 403);
+      throw new SourceUnreachableError(
+        `S3 nicht erreichbar: ${(e as Error).name} ${status ?? ''}`.trim(),
+        status === 403,
+      );
     }
     for (const [key, etag] of objects) {
       if (!this.ok(key)) continue;
@@ -135,12 +145,17 @@ export class S3Connector implements Connector {
     const o = await this.get(ref.externalId);
     let sidecar: string | null = null;
     if (isImage(detectFiletype(o.body, ref.externalId))) {
-      sidecar = await this.get(`${ref.externalId}.md`).then((s) => s.body.toString('utf8'), () => null);
+      sidecar = await this.get(`${ref.externalId}.md`).then(
+        (s) => s.body.toString('utf8'),
+        () => null,
+      );
     }
     const rel = ref.externalId.slice((this.cfg.prefix ?? '').length);
     return {
       externalId: ref.externalId,
-      uri: this.cfg.uriBase ? `${this.cfg.uriBase.replace(/\/$/, '')}/${rel}` : `s3://${this.cfg.bucket}/${ref.externalId}`,
+      uri: this.cfg.uriBase
+        ? `${this.cfg.uriBase.replace(/\/$/, '')}/${rel}`
+        : `s3://${this.cfg.bucket}/${ref.externalId}`,
       path: rel,
       name: ref.externalId.split('/').pop()!,
       body: o.body,
@@ -155,19 +170,30 @@ export class S3Connector implements Connector {
 
   /** Writes the sidecar next to the image (the only write into a source, 2.3 Nicht-Ziele). */
   async writeSidecar(imageKey: string, markdown: string) {
-    const existing = await this.get(`${imageKey}.md`).then((s) => s.body.toString('utf8'), () => null);
+    const existing = await this.get(`${imageKey}.md`).then(
+      (s) => s.body.toString('utf8'),
+      () => null,
+    );
     // A sidecar corrected by hand is not overwritten; the new OCR goes next to it (5.9 "Offen", proposal).
-    const key = existing && parseFrontmatter(existing).data.edited === true ? `${imageKey}.ocr-neu.md` : `${imageKey}.md`;
+    const key =
+      existing && parseFrontmatter(existing).data.edited === true ? `${imageKey}.ocr-neu.md` : `${imageKey}.md`;
     await this.guard();
     await this.client.send(
-      new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: markdown, ContentType: 'text/markdown; charset=utf-8' }),
+      new PutObjectCommand({
+        Bucket: this.cfg.bucket,
+        Key: key,
+        Body: markdown,
+        ContentType: 'text/markdown; charset=utf-8',
+      }),
     );
   }
 
   async test() {
     try {
       await this.guard();
-      await this.client.send(new ListObjectsV2Command({ Bucket: this.cfg.bucket, Prefix: this.cfg.prefix, MaxKeys: 1 }));
+      await this.client.send(
+        new ListObjectsV2Command({ Bucket: this.cfg.bucket, Prefix: this.cfg.prefix, MaxKeys: 1 }),
+      );
       return { ok: true, message: 'Bucket erreichbar' };
     } catch (e) {
       return { ok: false, message: `${(e as Error).name}: ${(e as Error).message}`.slice(0, 300) };

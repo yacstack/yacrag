@@ -17,9 +17,14 @@ let ws: string;
 beforeAll(async () => {
   server = createServer((req, res) => {
     const host = `http://${req.headers.host}`;
-    if (req.url === '/robots.txt') return res.writeHead(200, { 'content-type': 'text/plain' }).end(`User-agent: *\nAllow: /\nSitemap: ${host}/sitemap-index.xml\n`);
+    if (req.url === '/robots.txt')
+      return res
+        .writeHead(200, { 'content-type': 'text/plain' })
+        .end(`User-agent: *\nAllow: /\nSitemap: ${host}/sitemap-index.xml\n`);
     if (req.url === '/sitemap-index.xml')
-      return res.writeHead(200, { 'content-type': 'application/xml' }).end(`<sitemapindex><sitemap><loc>${host}/sitemap-0.xml</loc></sitemap></sitemapindex>`);
+      return res
+        .writeHead(200, { 'content-type': 'application/xml' })
+        .end(`<sitemapindex><sitemap><loc>${host}/sitemap-0.xml</loc></sitemap></sitemapindex>`);
     if (req.url === '/sitemap-0.xml')
       return res
         .writeHead(200, { 'content-type': 'application/xml' })
@@ -66,7 +71,11 @@ describe('web source in sitemap mode', () => {
   it('shows the details of a run: counters, documents and log', async () => {
     const r = await h.json('GET', `/api/admin/connectors/${id}/runs/latest`);
     expect(r.run).toMatchObject({ status: 'ok', added: 3 });
-    expect(r.documents.map((d: { uri: string }) => d.uri).sort()).toEqual([`${site}/`, `${site}/blog`, `${site}/produkt`]);
+    expect(r.documents.map((d: { uri: string }) => d.uri).sort()).toEqual([
+      `${site}/`,
+      `${site}/blog`,
+      `${site}/produkt`,
+    ]);
     const same = await h.json('GET', `/api/admin/connectors/${id}/runs/${r.run.id}`);
     expect(same.run.id).toBe(r.run.id);
     expect((await h.call('GET', `/api/admin/connectors/${id}/runs/abc`)).status).toBe(404);
@@ -95,7 +104,13 @@ describe('web source in sitemap mode', () => {
     await h.jobs.sync({ connectorId: id, trigger: 'manual', full: true });
     const r = await h.json('GET', `/api/admin/connectors/${id}/runs/latest`);
     expect(r.run).toMatchObject({ status: 'ok', deleted: 1 });
-    expect(r.log).toEqual([expect.objectContaining({ level: 'info', external_id: `${site}/blog`, message: expect.stringContaining('Entfernt') })]);
+    expect(r.log).toEqual([
+      expect.objectContaining({
+        level: 'info',
+        external_id: `${site}/blog`,
+        message: expect.stringContaining('Entfernt'),
+      }),
+    ]);
     pages.set('/blog', '<html><head><title>Blog</title></head><body><main>Neuigkeiten</main></body></html>');
   });
 
@@ -106,7 +121,14 @@ describe('web source in sitemap mode', () => {
     const url = `http://127.0.0.1:${typeof a === 'object' && a ? a.port : 0}`;
     try {
       const src = await h.json('POST', '/api/admin/connectors', {
-        body: { name: 'Ohne', type: 'web', workspaceIds: [ws], config: { startUrl: `${url}/sitemap.xml`, mode: 'sitemap', delayMs: 0 }, confirmReadableByAll: true, scheduleMinutes: 1440 },
+        body: {
+          name: 'Ohne',
+          type: 'web',
+          workspaceIds: [ws],
+          config: { startUrl: `${url}/sitemap.xml`, mode: 'sitemap', delayMs: 0 },
+          confirmReadableByAll: true,
+          scheduleMinutes: 1440,
+        },
       });
       await h.jobs.sync({ connectorId: src.id, trigger: 'manual', full: true }).catch(() => undefined);
       const r = await h.json('GET', `/api/admin/connectors/${src.id}/runs/latest`);
@@ -132,24 +154,39 @@ describe('cron schedule', () => {
     const created = await webSource('Cron', { scheduleCron: '0 3 * * 1', paused: true });
     expect(created.scheduleCron).toBe('0 3 * * 1');
     const id = created.id;
-    expect(await h.json('PATCH', `/api/admin/connectors/${id}`, { body: { paused: true, scheduleMinutes: 1440 } })).toMatchObject({
+    expect(
+      await h.json('PATCH', `/api/admin/connectors/${id}`, { body: { paused: true, scheduleMinutes: 1440 } }),
+    ).toMatchObject({
       scheduleCron: '0 3 * * 1',
     });
-    expect(await h.json('PATCH', `/api/admin/connectors/${id}`, { body: { scheduleCron: null } })).toMatchObject({ scheduleCron: null });
+    expect(await h.json('PATCH', `/api/admin/connectors/${id}`, { body: { scheduleCron: null } })).toMatchObject({
+      scheduleCron: null,
+    });
   });
 
   it('refuses invalid expressions and runs closer than 5 minutes', async () => {
     for (const scheduleCron of ['0 3 * *', '61 * * * *', '* * * * *']) {
       const res = await h.call('POST', '/api/admin/connectors', {
-        body: { name: 'Falsch', type: 'web', workspaceIds: [ws], config: { startUrl: `${site}/` }, confirmReadableByAll: true, scheduleCron },
+        body: {
+          name: 'Falsch',
+          type: 'web',
+          workspaceIds: [ws],
+          config: { startUrl: `${site}/` },
+          confirmReadableByAll: true,
+          scheduleCron,
+        },
       });
       expect(res.status).toBe(422);
     }
   });
 
   it('takes a valid time zone in the settings only', async () => {
-    expect((await h.call('PUT', '/api/admin/settings', { body: { scheduleTimezone: 'Mars/Olympus' } })).status).toBe(422);
-    expect(await h.json('PUT', '/api/admin/settings', { body: { scheduleTimezone: 'UTC' } })).toMatchObject({ scheduleTimezone: 'UTC' });
+    expect((await h.call('PUT', '/api/admin/settings', { body: { scheduleTimezone: 'Mars/Olympus' } })).status).toBe(
+      422,
+    );
+    expect(await h.json('PUT', '/api/admin/settings', { body: { scheduleTimezone: 'UTC' } })).toMatchObject({
+      scheduleTimezone: 'UTC',
+    });
     await h.json('PUT', '/api/admin/settings', { body: { scheduleTimezone: 'Europe/Berlin' } });
   });
 });
@@ -170,7 +207,9 @@ describe('keep a copy in S3', () => {
   });
 
   it('is refused for source types without copies, e.g. the built-in uploads', async () => {
-    expect((await h.call('PATCH', `/api/admin/connectors/upload-${ws}`, { body: { keepCopy: true } })).status).toBeGreaterThanOrEqual(400);
+    expect(
+      (await h.call('PATCH', `/api/admin/connectors/upload-${ws}`, { body: { keepCopy: true } })).status,
+    ).toBeGreaterThanOrEqual(400);
   });
 });
 
@@ -178,7 +217,11 @@ describe('built-in sources', () => {
   it('cannot be deleted or reconfigured, only recoloured', async () => {
     await h.call('PUT', `/api/uploads/${ws}/a.txt`, { raw: { data: Buffer.from('Hallo'), type: 'text/plain' } });
     expect((await h.call('DELETE', `/api/admin/connectors/upload-${ws}`)).status).toBe(400);
-    expect((await h.call('PATCH', `/api/admin/connectors/upload-${ws}`, { body: { config: { x: 1 } } })).status).toBe(400);
-    expect((await h.call('PATCH', `/api/admin/connectors/upload-${ws}`, { body: { color: '#2da44e' } })).status).toBe(200);
+    expect((await h.call('PATCH', `/api/admin/connectors/upload-${ws}`, { body: { config: { x: 1 } } })).status).toBe(
+      400,
+    );
+    expect((await h.call('PATCH', `/api/admin/connectors/upload-${ws}`, { body: { color: '#2da44e' } })).status).toBe(
+      200,
+    );
   });
 });

@@ -134,7 +134,8 @@ export function apiUpload<T = unknown>(
     xhr.setRequestHeader('x-kb-request', '1');
     xhr.upload.onprogress = (e) => opts.onProgress?.(e.loaded);
     xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) return resolve((xhr.responseText ? JSON.parse(xhr.responseText) : undefined) as T);
+      if (xhr.status >= 200 && xhr.status < 300)
+        return resolve((xhr.responseText ? JSON.parse(xhr.responseText) : undefined) as T);
       void errorOf(new Response(xhr.responseText || null, { status: xhr.status })).then(reject);
     };
     xhr.onerror = () => reject(new ApiError(0, 'network', msg(M).unreachable));

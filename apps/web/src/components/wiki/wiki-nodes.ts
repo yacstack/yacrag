@@ -14,12 +14,24 @@ export const WikiLink = Node.create({
     return { target: { default: '' }, alias: { default: null } };
   },
   parseHTML() {
-    return [{ tag: 'span[data-wikilink]', getAttrs: (el) => ({ target: (el as HTMLElement).dataset.wikilink ?? '', alias: (el as HTMLElement).dataset.alias ?? null }) }];
+    return [
+      {
+        tag: 'span[data-wikilink]',
+        getAttrs: (el) => ({
+          target: (el as HTMLElement).dataset.wikilink ?? '',
+          alias: (el as HTMLElement).dataset.alias ?? null,
+        }),
+      },
+    ];
   },
   renderHTML({ node, HTMLAttributes }) {
     return [
       'span',
-      mergeAttributes(HTMLAttributes, { 'data-wikilink': node.attrs.target, 'data-alias': node.attrs.alias ?? undefined, class: 'wikilink' }),
+      mergeAttributes(HTMLAttributes, {
+        'data-wikilink': node.attrs.target,
+        'data-alias': node.attrs.alias ?? undefined,
+        class: 'wikilink',
+      }),
       node.attrs.alias || node.attrs.target,
     ];
   },
@@ -37,7 +49,10 @@ export const WikiLink = Node.create({
     },
   },
   parseMarkdown(token) {
-    return { type: 'wikiLink', attrs: { target: token.target as string, alias: (token.alias as string | null) ?? null } };
+    return {
+      type: 'wikiLink',
+      attrs: { target: token.target as string, alias: (token.alias as string | null) ?? null },
+    };
   },
   renderMarkdown(node) {
     const { target, alias } = node.attrs ?? {};
@@ -60,7 +75,16 @@ export const Callout = Node.create({
     return { type: { default: 'note' }, title: { default: '' } };
   },
   parseHTML() {
-    return [{ tag: 'div[data-callout]', contentElement: '.callout-content', getAttrs: (el) => ({ type: (el as HTMLElement).dataset.callout ?? 'note', title: (el as HTMLElement).dataset.title ?? '' }) }];
+    return [
+      {
+        tag: 'div[data-callout]',
+        contentElement: '.callout-content',
+        getAttrs: (el) => ({
+          type: (el as HTMLElement).dataset.callout ?? 'note',
+          title: (el as HTMLElement).dataset.title ?? '',
+        }),
+      },
+    ];
   },
   renderHTML({ node }) {
     const type = String(node.attrs.type);
@@ -89,12 +113,22 @@ export const Callout = Node.create({
         .slice(1)
         .map((l) => l.replace(/^ {0,3}> ?/, ''))
         .join('\n');
-      return { type: 'callout', raw: block[0], calloutType: head[1]!.toLowerCase(), title: head[2]!.trim(), tokens: lexer.blockTokens(inner) };
+      return {
+        type: 'callout',
+        raw: block[0],
+        calloutType: head[1]!.toLowerCase(),
+        title: head[2]!.trim(),
+        tokens: lexer.blockTokens(inner),
+      };
     },
   },
   parseMarkdown(token, h) {
     const children = (h.parseBlockChildren ?? h.parseChildren)(token.tokens ?? []);
-    return h.createNode('callout', { type: token.calloutType, title: token.title }, children.length ? children : [{ type: 'paragraph' }]);
+    return h.createNode(
+      'callout',
+      { type: token.calloutType, title: token.title },
+      children.length ? children : [{ type: 'paragraph' }],
+    );
   },
   renderMarkdown(node, h) {
     const head = `> [!${node.attrs?.type ?? 'note'}]${node.attrs?.title ? ` ${node.attrs.title}` : ''}`;

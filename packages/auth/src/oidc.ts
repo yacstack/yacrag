@@ -33,8 +33,7 @@ export interface OidcIdentity {
 }
 
 export type OidcResult =
-  | { ok: true; identity: OidcIdentity; idToken: string | null }
-  | { ok: false; reason: 'no_session' | 'no_identity' };
+  { ok: true; identity: OidcIdentity; idToken: string | null } | { ok: false; reason: 'no_session' | 'no_identity' };
 
 export interface OidcLogin {
   providerId: string;
@@ -51,20 +50,31 @@ export interface OidcLogin {
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
 /** Reads the identity from the token/userinfo profile. */
-export function identityOf(profile: Record<string, unknown>, provider: 'keycloak' | 'entra', groupsClaim: string): OidcIdentity | null {
+export function identityOf(
+  profile: Record<string, unknown>,
+  provider: 'keycloak' | 'entra',
+  groupsClaim: string,
+): OidcIdentity | null {
   const id =
     provider === 'entra'
       ? str(profile.oid)
-      : (str(profile['subject-id']) ?? str(profile['pairwise-id']) ?? str(profile.sub) ?? str(profile.eduPersonPrincipalName));
+      : (str(profile['subject-id']) ??
+        str(profile['pairwise-id']) ??
+        str(profile.sub) ??
+        str(profile.eduPersonPrincipalName));
   if (!id) return null;
   const raw = profile[groupsClaim];
-  const groups = Array.isArray(raw) ? raw.filter((g): g is string => typeof g === 'string').map((g) => g.replace(/^\//, '')) : [];
+  const groups = Array.isArray(raw)
+    ? raw.filter((g): g is string => typeof g === 'string').map((g) => g.replace(/^\//, ''))
+    : [];
   const claimNames = profile._claim_names as Record<string, unknown> | undefined;
   return {
     id: `${provider}:${id}`,
     name: str(profile.name) ?? str(profile.preferred_username) ?? 'Unbekannt',
     email: (str(profile.email) ?? str(profile.preferred_username) ?? null)?.toLowerCase() ?? null,
-    emailVerified: Boolean(str(profile.email)) && (provider === 'entra' ? profile.xms_edov === true : profile.email_verified === true),
+    emailVerified:
+      Boolean(str(profile.email)) &&
+      (provider === 'entra' ? profile.xms_edov === true : profile.email_verified === true),
     groups,
     groupsOverage: Boolean(claimNames && 'groups' in claimNames),
   };
@@ -76,8 +86,20 @@ export function createOidcLogin(c: Config, db: AppDb): OidcLogin | null {
   const scopes = ['openid', 'profile', 'email'];
   const base =
     provider === 'keycloak'
-      ? keycloak({ clientId: c.AUTH_CLIENT_ID!, clientSecret: c.AUTH_CLIENT_SECRET!, issuer: c.AUTH_ISSUER!, scopes, pkce: true })
-      : microsoftEntraId({ clientId: c.AUTH_CLIENT_ID!, clientSecret: c.AUTH_CLIENT_SECRET!, tenantId: c.AUTH_TENANT_ID!, scopes, pkce: true });
+      ? keycloak({
+          clientId: c.AUTH_CLIENT_ID!,
+          clientSecret: c.AUTH_CLIENT_SECRET!,
+          issuer: c.AUTH_ISSUER!,
+          scopes,
+          pkce: true,
+        })
+      : microsoftEntraId({
+          clientId: c.AUTH_CLIENT_ID!,
+          clientSecret: c.AUTH_CLIENT_SECRET!,
+          tenantId: c.AUTH_TENANT_ID!,
+          scopes,
+          pkce: true,
+        });
   const providerId = base.providerId;
 
   const auth = betterAuth({
@@ -100,7 +122,11 @@ export function createOidcLogin(c: Config, db: AppDb): OidcLogin | null {
               const identity = identityOf(profile as Record<string, unknown>, provider, c.AUTH_GROUPS_CLAIM);
               const key = randomUUID();
               if (identity) await db.handoff.put(key, identity, HANDOFF_SECONDS);
-              log('info', 'auth.oidc_profile', { hasId: Boolean(identity), groups: identity?.groups.length ?? 0, overage: identity?.groupsOverage ?? false });
+              log('info', 'auth.oidc_profile', {
+                hasId: Boolean(identity),
+                groups: identity?.groups.length ?? 0,
+                overage: identity?.groupsOverage ?? false,
+              });
               // The handoff key rides in the name field of better-auth's short-lived session; nothing else is kept.
               return { email: identity?.email ?? `${key}@handoff.invalid`, name: key, emailVerified: true };
             },
@@ -113,7 +139,8 @@ export function createOidcLogin(c: Config, db: AppDb): OidcLogin | null {
     telemetry: { enabled: false },
     logger: {
       level: 'warn',
-      log: (level, message) => log(level === 'error' ? 'error' : 'warn', 'auth.better_auth', { message: String(message).slice(0, 300) }),
+      log: (level, message) =>
+        log(level === 'error' ? 'error' : 'warn', 'auth.better_auth', { message: String(message).slice(0, 300) }),
     },
   });
 
@@ -132,7 +159,10 @@ export function createOidcLogin(c: Config, db: AppDb): OidcLogin | null {
       const body = (await response.json().catch(() => undefined)) as { url?: unknown } | undefined;
       if (!response.ok || typeof body?.url !== 'string') {
         log('error', 'auth.oidc_sign_in_failed', { status: response.status });
-        return new Response(null, { status: 302, headers: { location: `${c.PUBLIC_URL}/login?error=oidc_failed`, 'cache-control': 'no-store' } });
+        return new Response(null, {
+          status: 302,
+          headers: { location: `${c.PUBLIC_URL}/login?error=oidc_failed`, 'cache-control': 'no-store' },
+        });
       }
       const headers = new Headers({ location: body.url, 'cache-control': 'no-store' });
       for (const cookie of response.headers.getSetCookie()) headers.append('set-cookie', cookie);
@@ -144,7 +174,9 @@ export function createOidcLogin(c: Config, db: AppDb): OidcLogin | null {
       if (!session) return { result: { ok: false, reason: 'no_session' }, clear: [] };
       // The ID token, for a logout at the IdP without a confirmation page.
       // Without a database better-auth keeps the account (tokens included) in its own short-lived cookie.
-      const tokens = (await auth.api.getAccessToken({ body: { useAccountCookie: true }, headers }).catch(() => null)) as { idToken?: unknown } | null;
+      const tokens = (await auth.api
+        .getAccessToken({ body: { useAccountCookie: true }, headers })
+        .catch(() => null)) as { idToken?: unknown } | null;
       const idToken = typeof tokens?.idToken === 'string' ? tokens.idToken : null;
       if (!idToken) log('warn', 'auth.oidc_no_id_token', {});
       const signedOut = await auth.api.signOut({ headers, asResponse: true }).catch(() => null);

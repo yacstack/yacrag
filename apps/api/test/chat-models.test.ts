@@ -150,7 +150,10 @@ describe('chat models', () => {
 
   it('numbers the sources across searches, so a retry after an empty search works', async () => {
     const { llm, llmFor } = h.rt;
-    Object.assign(h.rt, { llm: scripted(['Qwxzv', 'Urlaub Personalportal', 'Urlaub Personalportal'], 'Siehe [1].'), llmFor: () => h.rt.llm });
+    Object.assign(h.rt, {
+      llm: scripted(['Qwxzv', 'Urlaub Personalportal', 'Urlaub Personalportal'], 'Siehe [1].'),
+      llmFor: () => h.rt.llm,
+    });
     try {
       const r = await ask({ message: 'Urlab?' });
       const chat = await h.json('GET', `/api/chats/${r.chatId}`, { as: member });
@@ -170,7 +173,10 @@ describe('chat models', () => {
       const r = await ask({ message: 'Qwxzv?' });
       expect(r.answer).not.toContain('Erfunden.');
       const chat = await h.json('GET', `/api/chats/${r.chatId}`, { as: member });
-      expect(chat.messages.at(-1)).toMatchObject({ content: expect.stringContaining('nichts gefunden'), citations: [] });
+      expect(chat.messages.at(-1)).toMatchObject({
+        content: expect.stringContaining('nichts gefunden'),
+        citations: [],
+      });
     } finally {
       Object.assign(h.rt, { llm, llmFor });
     }
@@ -189,7 +195,10 @@ describe('chat models', () => {
     try {
       Object.assign(h.rt, { llm: recording(['Urlaub Personalportal'], 'Im Portal [1].'), llmFor: () => h.rt.llm });
       const first = await ask({ message: 'Wo beantrage ich Urlaub?' });
-      Object.assign(h.rt, { llm: recording(['Urlaub Personalportal', 'Qwxzv'], 'Wie gesagt [1].'), llmFor: () => h.rt.llm });
+      Object.assign(h.rt, {
+        llm: recording(['Urlaub Personalportal', 'Qwxzv'], 'Wie gesagt [1].'),
+        llmFor: () => h.rt.llm,
+      });
       await ask({ chatId: first.chatId, message: 'Und nochmal?' });
       const chat = await h.json('GET', `/api/chats/${first.chatId}`, { as: member });
       const [a1, a2] = chat.messages.filter((m: { role: string }) => m.role === 'assistant');
@@ -200,7 +209,10 @@ describe('chat models', () => {
       expect(a2.searches[1].hits).toEqual([]);
       // The second question saw the first search as tool call and result.
       const replay = seen[1]!.find((t) => t.role === 'assistant')!;
-      expect(replay.searches![0]).toMatchObject({ query: 'Urlaub Personalportal', result: expect.stringContaining('[1]') });
+      expect(replay.searches![0]).toMatchObject({
+        query: 'Urlaub Personalportal',
+        result: expect.stringContaining('[1]'),
+      });
     } finally {
       Object.assign(h.rt, { llm, llmFor });
     }

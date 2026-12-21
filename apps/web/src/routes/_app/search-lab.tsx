@@ -29,7 +29,8 @@ const M = defineMessages({
     asChat: 'Wie der Chat',
     asChatHint: 'Wie eine Suche des Chats: 8 Treffer, Mindest-Ähnlichkeit mindestens 0,30',
     rerank: 'Reranker',
-    rerankOn: 'Reranker an: ordnet die Kandidaten mit einem Cross-Encoder neu, der Frage und Abschnitt zusammen liest. Klick schaltet ihn für diese Spalte aus.',
+    rerankOn:
+      'Reranker an: ordnet die Kandidaten mit einem Cross-Encoder neu, der Frage und Abschnitt zusammen liest. Klick schaltet ihn für diese Spalte aus.',
     rerankOff: 'Reranker aus: Reihenfolge nur aus der hybriden Suche (RRF). Klick schaltet ihn für diese Spalte ein.',
     rerankNone: 'Kein Reranker eingerichtet (RERANK_PROVIDER und RERANK_MODEL in der Umgebung).',
     rerankLabel: 'Rerank',
@@ -47,7 +48,8 @@ const M = defineMessages({
     factory: 'Werkseinstellung',
     factoryHint: 'Den gespeicherten Standard auf die eingebauten Werte zurücksetzen',
     factoryTitle: 'Standard auf Werkseinstellung zurücksetzen?',
-    factoryText: 'Der gespeicherte Standard wird für den ganzen Mandanten auf die eingebauten Werte gesetzt. Das ändert sich:',
+    factoryText:
+      'Der gespeicherte Standard wird für den ganzen Mandanten auf die eingebauten Werte gesetzt. Das ändert sich:',
     factoryConfirm: 'Zurücksetzen',
     factoryDone: 'Standard auf Werkseinstellung zurückgesetzt',
     isDefault: 'Standard',
@@ -60,8 +62,10 @@ const M = defineMessages({
     sim: (v: string) => `Ähnl. ${v}`,
     simLabel: 'Ähnlichkeit',
     wordOnly: 'nur BM25',
-    simHint: 'Vektor-Ähnlichkeit (0–1, ähnliche Bedeutung). Die Mindest-Ähnlichkeit schneidet hier ab; Treffer nur über BM25 (Wortlaut) haben keine.',
-    rrfHint: 'RRF-Score: je Liste Gewicht / (k + Platz), zusammengezählt. Bestimmt die Reihenfolge, ist aber keine Ähnlichkeit.',
+    simHint:
+      'Vektor-Ähnlichkeit (0–1, ähnliche Bedeutung). Die Mindest-Ähnlichkeit schneidet hier ab; Treffer nur über BM25 (Wortlaut) haben keine.',
+    rrfHint:
+      'RRF-Score: je Liste Gewicht / (k + Platz), zusammengezählt. Bestimmt die Reihenfolge, ist aber keine Ähnlichkeit.',
     chunkId: 'Chunk-ID',
     chatCut: 'Bis hier liest der Chat (8 Treffer)',
     column: (c: string) => `Spalte ${c}`,
@@ -80,7 +84,8 @@ const M = defineMessages({
     asChat: 'Like the chat',
     asChatHint: 'Like a search of the chat: 8 hits, minimum similarity at least 0.30',
     rerank: 'Reranker',
-    rerankOn: 'Reranker on: a cross-encoder that reads question and passage together reorders the candidates. Click to turn it off for this column.',
+    rerankOn:
+      'Reranker on: a cross-encoder that reads question and passage together reorders the candidates. Click to turn it off for this column.',
     rerankOff: 'Reranker off: order from the hybrid search (RRF) only. Click to turn it on for this column.',
     rerankNone: 'No reranker configured (RERANK_PROVIDER and RERANK_MODEL in the environment).',
     rerankLabel: 'Rerank',
@@ -92,7 +97,8 @@ const M = defineMessages({
     save: 'Save as default',
     saved: (c: string) => `Column ${c} saved as the default`,
     saveTitle: (c: string) => `Save column ${c} as the default?`,
-    saveText: 'The values then apply to every search, the chat, research and MCP in the whole tenant. This changes against the current default:',
+    saveText:
+      'The values then apply to every search, the chat, research and MCP in the whole tenant. This changes against the current default:',
     saveConfirm: 'Save',
     factory: 'Factory settings',
     factoryHint: 'Reset the stored default to the built-in values',
@@ -110,7 +116,8 @@ const M = defineMessages({
     sim: (v: string) => `sim. ${v}`,
     simLabel: 'Similarity',
     wordOnly: 'BM25 only',
-    simHint: 'Vector similarity (0–1, similar meaning). The minimum similarity cuts here; hits found only by BM25 (wording) have none.',
+    simHint:
+      'Vector similarity (0–1, similar meaning). The minimum similarity cuts here; hits found only by BM25 (wording) have none.',
     rrfHint: 'RRF score: per list weight / (k + rank), summed. It sets the order but is not a similarity.',
     chunkId: 'Chunk ID',
     chatCut: 'The chat reads up to here (8 hits)',
@@ -270,7 +277,11 @@ function SearchLabPage() {
 
   return (
     <div className="content">
-      <PageHead title={t.title} pageTitle={params.q ? `„${params.q}“ – ${t.title}` : `${t.title} – ${names.search}`} back="/search" />
+      <PageHead
+        title={t.title}
+        pageTitle={params.q ? `„${params.q}“ – ${t.title}` : `${t.title} – ${names.search}`}
+        back="/search"
+      />
       <form className="row" style={{ gap: 6 }} onSubmit={submit}>
         <input
           className="input wide"
@@ -284,10 +295,22 @@ function SearchLabPage() {
           <Search className="i" />
           {t.submit}
         </button>
-        <button type="button" className={`btn ${asChat ? 'on' : ''}`} aria-pressed={asChat} title={t.asChatHint} onClick={() => setAsChat((x) => !x)}>
+        <button
+          type="button"
+          className={`btn ${asChat ? 'on' : ''}`}
+          aria-pressed={asChat}
+          title={t.asChatHint}
+          onClick={() => setAsChat((x) => !x)}
+        >
           {t.asChat}
         </button>
-        <button type="button" className="btn" title={t.addColumnHint} disabled={!cols || cols.length >= NAMES.length} onClick={addColumn}>
+        <button
+          type="button"
+          className="btn"
+          title={t.addColumnHint}
+          disabled={!cols || cols.length >= NAMES.length}
+          onClick={addColumn}
+        >
           <Plus className="i" />
           {t.addColumn}
         </button>
@@ -332,7 +355,14 @@ function SearchLabPage() {
                   >
                     {t.rerank}
                   </button>
-                  <button type="button" className="btn sm" title={t.loadDefault} aria-label={t.loadDefault} disabled={sameHybrid(col, stored)} onClick={() => setCol(i, stored)}>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    title={t.loadDefault}
+                    aria-label={t.loadDefault}
+                    disabled={sameHybrid(col, stored)}
+                    onClick={() => setCol(i, stored)}
+                  >
                     <RotateCcw className="i" />
                   </button>
                   {access.tenantAdmin ? (
@@ -348,12 +378,24 @@ function SearchLabPage() {
                     </button>
                   ) : null}
                   {i > 0 && cols.length > MIN_COLUMNS ? (
-                    <button type="button" className="btn sm" title={t.removeColumn(name)} aria-label={t.removeColumn(name)} onClick={() => removeColumn(i)}>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      title={t.removeColumn(name)}
+                      aria-label={t.removeColumn(name)}
+                      onClick={() => removeColumn(i)}
+                    >
                       <X className="i" />
                     </button>
                   ) : null}
                 </div>
-                <HybridFields value={col} onChange={(v) => setCol(i, v)} base={stored} idPrefix={`lab-${name}`} compact />
+                <HybridFields
+                  value={col}
+                  onChange={(v) => setCol(i, v)}
+                  base={stored}
+                  idPrefix={`lab-${name}`}
+                  compact
+                />
                 {!hybridValid(col) ? (
                   <div className="small" style={{ color: 'var(--err)' }}>
                     {t.invalid}
@@ -398,7 +440,10 @@ function SearchLabPage() {
                         <span className="lab-rank">{k + 1}</span>
                         <span className="lab-title">
                           <b>{h.title}</b>
-                          <span className="small muted"> · {sourceName(h.source.id) ?? sourceLabel(h.source.type)}</span>
+                          <span className="small muted">
+                            {' '}
+                            · {sourceName(h.source.id) ?? sourceLabel(h.source.type)}
+                          </span>
                         </span>
                         <span className="lab-ids" title={`${t.docId} ${h.documentId}\n${t.chunkId} ${h.chunkId}`}>
                           d {h.documentId.slice(0, 6)} · c {h.chunkId.slice(0, 6)}
@@ -407,7 +452,9 @@ function SearchLabPage() {
                         <span className="lab-sim">
                           {h.scoring.vector ? t.sim(fmt(h.scoring.vector.similarity, 2)) : t.wordOnly}
                         </span>
-                        {h.scoring.rerank != null ? <span className="score lab-rerank">{fmt(h.scoring.rerank, 2)}</span> : null}
+                        {h.scoring.rerank != null ? (
+                          <span className="score lab-rerank">{fmt(h.scoring.rerank, 2)}</span>
+                        ) : null}
                         <span className="score">{fmt(h.scoring.rrf)}</span>
                       </button>
                     </div>

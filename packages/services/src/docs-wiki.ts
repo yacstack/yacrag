@@ -132,7 +132,8 @@ export async function importDocsToWiki(
         await wiki.save(p, space.id, null, page, null);
         res.created++;
       } else if (
-        cur.etag === etagOf(`${page.path}\n${withFrontmatter({ title: page.title, ...page.attributes }, page.content)}`) &&
+        cur.etag ===
+          etagOf(`${page.path}\n${withFrontmatter({ title: page.title, ...page.attributes }, page.content)}`) &&
         (await fileStored(rt, cur.id))
       ) {
         res.unchanged++;

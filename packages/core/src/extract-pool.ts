@@ -30,7 +30,9 @@ export class ExtractTimeoutError extends Error {
 type Request =
   | { id: number; op: 'extract'; body: Uint8Array; filetype: Filetype; name: string }
   | { id: number; op: 'validate'; body: Uint8Array; name: string; declaredMime: string | null };
-type Reply = { id: number; ok: true; result: Extracted | Validation } | { id: number; ok: false; error: { name: string; message: string } };
+type Reply =
+  | { id: number; ok: true; result: Extracted | Validation }
+  | { id: number; ok: false; error: { name: string; message: string } };
 
 export class ExtractPool {
   private readonly idle: Worker[] = [];
@@ -107,10 +109,20 @@ export class ExtractPool {
       };
       const onError = (e: Error) =>
         finish(false, () =>
-          reject(new Error((e as { code?: string }).code === 'ERR_WORKER_OUT_OF_MEMORY' ? `Textextraktion abgebrochen: Speichergrenze ${this.opts.maxMemoryMb} MB erreicht` : `Textextraktion fehlgeschlagen: ${e.message}`)),
+          reject(
+            new Error(
+              (e as { code?: string }).code === 'ERR_WORKER_OUT_OF_MEMORY'
+                ? `Textextraktion abgebrochen: Speichergrenze ${this.opts.maxMemoryMb} MB erreicht`
+                : `Textextraktion fehlgeschlagen: ${e.message}`,
+            ),
+          ),
         );
-      const onExit = (code: number) => finish(false, () => reject(new Error(`Textextraktion abgebrochen (Thread beendet, Code ${code})`)));
-      const timer = setTimeout(() => finish(false, () => reject(new ExtractTimeoutError(this.opts.timeoutMs))), this.opts.timeoutMs);
+      const onExit = (code: number) =>
+        finish(false, () => reject(new Error(`Textextraktion abgebrochen (Thread beendet, Code ${code})`)));
+      const timer = setTimeout(
+        () => finish(false, () => reject(new ExtractTimeoutError(this.opts.timeoutMs))),
+        this.opts.timeoutMs,
+      );
       w.on('message', onMessage);
       w.on('error', onError);
       w.on('exit', onExit);
@@ -129,15 +141,24 @@ export function serveExtractWorker(extract = extractDocument, validate = validat
     let reply: Reply;
     try {
       const body = Buffer.from(m.body.buffer, m.body.byteOffset, m.body.byteLength);
-      const result = m.op === 'validate' ? await validate(body, m.name, m.declaredMime) : await extract(body, m.filetype, m.name);
+      const result =
+        m.op === 'validate' ? await validate(body, m.name, m.declaredMime) : await extract(body, m.filetype, m.name);
       reply = { id: m.id, ok: true, result };
     } catch (e) {
-      reply = { id: m.id, ok: false, error: { name: (e as Error).name ?? 'Error', message: (e as Error).message ?? String(e) } };
+      reply = {
+        id: m.id,
+        ok: false,
+        error: { name: (e as Error).name ?? 'Error', message: (e as Error).message ?? String(e) },
+      };
     }
     try {
       port.postMessage(reply);
     } catch (e) {
-      port.postMessage({ id: m.id, ok: false, error: { name: 'DataCloneError', message: (e as Error).message } } satisfies Reply);
+      port.postMessage({
+        id: m.id,
+        ok: false,
+        error: { name: 'DataCloneError', message: (e as Error).message },
+      } satisfies Reply);
     }
   });
 }

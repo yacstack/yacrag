@@ -1,4 +1,11 @@
-import { SourceUnreachableError, type ChangeEvent, type Connector, type RawDocument, type SourceRef, type Storage } from '@yacrag/core';
+import {
+  SourceUnreachableError,
+  type ChangeEvent,
+  type Connector,
+  type RawDocument,
+  type SourceRef,
+  type Storage,
+} from '@yacrag/core';
 import type { PushMetadata, SourceType } from '@yacrag/shared';
 
 /** Encodes an external ID into one S3 key segment (any characters, no slashes). */
@@ -48,7 +55,9 @@ export class StoragePrefixConnector implements Connector {
     const keys = pushKeys(this.prefix, ref.externalId);
     const [file, metaText] = await Promise.all([this.storage.get(keys.file), this.storage.getText(keys.meta)]);
     if (!file) throw new Error(`Not found: ${ref.externalId}`);
-    const meta: StoredMeta = metaText ? JSON.parse(metaText) : { name: ref.externalId.split('/').pop() ?? ref.externalId };
+    const meta: StoredMeta = metaText
+      ? JSON.parse(metaText)
+      : { name: ref.externalId.split('/').pop() ?? ref.externalId };
     return {
       externalId: ref.externalId,
       uri: meta.uri ?? this.uriFor(ref.externalId, meta),

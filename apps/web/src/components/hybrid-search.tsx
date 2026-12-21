@@ -10,16 +10,26 @@ const M = defineMessages({
     keywordWeight: 'Gewicht BM25',
     keywordWeightHint: 'Wie stark exakte Wörter zählen (BM25, Wortlaut). 0 = nur Vektor.',
     rrfK: 'RRF-Konstante k',
-    rrfKHint: 'Klein: die ersten Plätze jeder Liste zählen viel mehr als spätere. Groß: die Plätze zählen gleichmäßiger.',
+    rrfKHint:
+      'Klein: die ersten Plätze jeder Liste zählen viel mehr als spätere. Groß: die Plätze zählen gleichmäßiger.',
     candidates: 'Kandidaten pro Liste',
-    candidatesHint: 'So viele Treffer holt jede Liste, bevor sie verbunden werden (mindestens so viele wie angezeigt). Mehr findet mehr, kostet aber Zeit.',
+    candidatesHint:
+      'So viele Treffer holt jede Liste, bevor sie verbunden werden (mindestens so viele wie angezeigt). Mehr findet mehr, kostet aber Zeit.',
     guaranteedTop: 'Feste Top-Plätze',
-    guaranteedTopHint: 'Die ersten Plätze jeder Liste kommen immer ins Ergebnis, z. B. ein seltenes Wort, das nur BM25 findet.',
+    guaranteedTopHint:
+      'Die ersten Plätze jeder Liste kommen immer ins Ergebnis, z. B. ein seltenes Wort, das nur BM25 findet.',
     minSimilarity: 'Mindest-Ähnlichkeit',
     minSimilarityHint: 'Vektor-Treffer darunter fallen weg (0 = alle). Der Chat nutzt immer mindestens 0,30.',
     standard: (v: string) => `Standard ${v}`,
     noChange: 'Keine Änderung.',
-    short: { vectorWeight: 'Vektor', keywordWeight: 'BM25', rrfK: 'k', candidates: 'Kand.', guaranteedTop: 'Top', minSimilarity: 'Min.' },
+    short: {
+      vectorWeight: 'Vektor',
+      keywordWeight: 'BM25',
+      rrfK: 'k',
+      candidates: 'Kand.',
+      guaranteedTop: 'Top',
+      minSimilarity: 'Min.',
+    },
   },
   en: {
     vectorWeight: 'Weight of vector',
@@ -29,14 +39,22 @@ const M = defineMessages({
     rrfK: 'RRF constant k',
     rrfKHint: 'Small: the first ranks of each list count much more than later ones. Large: ranks count more evenly.',
     candidates: 'Candidates per list',
-    candidatesHint: 'Each list fetches this many hits before they are fused (at least as many as shown). More finds more but takes longer.',
+    candidatesHint:
+      'Each list fetches this many hits before they are fused (at least as many as shown). More finds more but takes longer.',
     guaranteedTop: 'Guaranteed top ranks',
     guaranteedTopHint: 'The first ranks of every list always make the result, e.g. a rare word only BM25 finds.',
     minSimilarity: 'Minimum similarity',
     minSimilarityHint: 'Vector hits below are dropped (0 = all). The chat always uses at least 0.30.',
     standard: (v: string) => `default ${v}`,
     noChange: 'No change.',
-    short: { vectorWeight: 'Vector', keywordWeight: 'BM25', rrfK: 'k', candidates: 'Cand.', guaranteedTop: 'Top', minSimilarity: 'Min.' },
+    short: {
+      vectorWeight: 'Vector',
+      keywordWeight: 'BM25',
+      rrfK: 'k',
+      candidates: 'Cand.',
+      guaranteedTop: 'Top',
+      minSimilarity: 'Min.',
+    },
   },
 });
 
@@ -108,35 +126,35 @@ export function HybridFields({
   const t = useT(M);
   if (compact)
     return (
-        <div className="hybrid-mini">
-          {FIELDS.map((f) => {
-            const changed = value[f.key] !== base[f.key];
-            const id = `${idPrefix}-${f.key}`;
-            return (
-              <div key={f.key} className="hybrid-mini-field">
-                <label htmlFor={id}>{t.short[f.key]}</label>
-                <InfoTip label={`${t[f.key]}: ${t[`${f.key}Hint`]}`}>
-                  <b>{t[f.key]}</b>
-                  <div>{t[`${f.key}Hint`]}</div>
-                  <div className="info-tip-note">{t.standard(num(base[f.key], f.digits))}</div>
-                </InfoTip>
-                <input
-                  id={id}
-                  type="range"
-                  className="range"
-                  min={f.min}
-                  max={f.max}
-                  step={f.step}
-                  value={value[f.key]}
-                  disabled={disabled}
-                  aria-label={t[f.key]}
-                  onChange={(e) => onChange({ ...value, [f.key]: Number(e.target.value) })}
-                />
-                <b className={changed ? 'hybrid-changed' : undefined}>{num(value[f.key], f.digits)}</b>
-              </div>
-            );
-          })}
-        </div>
+      <div className="hybrid-mini">
+        {FIELDS.map((f) => {
+          const changed = value[f.key] !== base[f.key];
+          const id = `${idPrefix}-${f.key}`;
+          return (
+            <div key={f.key} className="hybrid-mini-field">
+              <label htmlFor={id}>{t.short[f.key]}</label>
+              <InfoTip label={`${t[f.key]}: ${t[`${f.key}Hint`]}`}>
+                <b>{t[f.key]}</b>
+                <div>{t[`${f.key}Hint`]}</div>
+                <div className="info-tip-note">{t.standard(num(base[f.key], f.digits))}</div>
+              </InfoTip>
+              <input
+                id={id}
+                type="range"
+                className="range"
+                min={f.min}
+                max={f.max}
+                step={f.step}
+                value={value[f.key]}
+                disabled={disabled}
+                aria-label={t[f.key]}
+                onChange={(e) => onChange({ ...value, [f.key]: Number(e.target.value) })}
+              />
+              <b className={changed ? 'hybrid-changed' : undefined}>{num(value[f.key], f.digits)}</b>
+            </div>
+          );
+        })}
+      </div>
     );
   return (
     <div className="hybrid">
@@ -146,8 +164,7 @@ export function HybridFields({
         return (
           <div key={f.key} className="field">
             <label htmlFor={id}>
-              {t[f.key]}{' '}
-              <b className={changed ? 'hybrid-changed' : undefined}>{num(value[f.key], f.digits)}</b>
+              {t[f.key]} <b className={changed ? 'hybrid-changed' : undefined}>{num(value[f.key], f.digits)}</b>
               {changed ? <span className="small muted"> ({t.standard(num(base[f.key], f.digits))})</span> : null}
             </label>
             <input

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { mergeIndexStates, runQueue, summarize, summarizeIndexing, type IndexItem, type UploadItem } from './upload-queue';
+import {
+  mergeIndexStates,
+  runQueue,
+  summarize,
+  summarizeIndexing,
+  type IndexItem,
+  type UploadItem,
+} from './upload-queue';
 
 describe('upload progress', () => {
   it('counts files and bytes; failed and skipped files count as finished', () => {
@@ -9,7 +16,16 @@ describe('upload progress', () => {
       { name: 'c.pdf', size: 100, loaded: 0, state: 'failed', error: 'x' },
       { name: 'd.pdf', size: 500, loaded: 0, state: 'waiting' },
     ];
-    expect(summarize(items)).toEqual({ files: 4, done: 1, failed: 1, skipped: 0, loaded: 350, bytes: 1000, percent: 35, running: ['b.pdf'] });
+    expect(summarize(items)).toEqual({
+      files: 4,
+      done: 1,
+      failed: 1,
+      skipped: 0,
+      loaded: 350,
+      bytes: 1000,
+      percent: 35,
+      running: ['b.pdf'],
+    });
     expect(summarize([]).percent).toBe(0);
   });
 
@@ -46,7 +62,13 @@ describe('indexing progress', () => {
   });
 
   it('counts finished, failed and retried files', () => {
-    const s = summarizeIndexing([item('a', 'done'), item('b', 'failed', 'x'), item('c', 'running'), item('d', 'waiting', 'x'), item('e', 'unknown')]);
+    const s = summarizeIndexing([
+      item('a', 'done'),
+      item('b', 'failed', 'x'),
+      item('c', 'running'),
+      item('d', 'waiting', 'x'),
+      item('e', 'unknown'),
+    ]);
     expect(s).toEqual({ files: 5, done: 2, failed: 1, retrying: 1, percent: 60, running: ['c.pdf'] });
   });
 

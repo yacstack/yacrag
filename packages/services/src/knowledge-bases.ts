@@ -29,11 +29,24 @@ export class KnowledgeBaseService {
 
   async update(p: Principal, id: string, input: KnowledgeBaseInput): Promise<KnowledgeBase> {
     const cur = await this.existing(p, id);
-    if (input.workspaceId !== cur.workspaceId) throw badRequest('Der Workspace einer Wissensbasis lässt sich nicht ändern');
+    if (input.workspaceId !== cur.workspaceId)
+      throw badRequest('Der Workspace einer Wissensbasis lässt sich nicht ändern');
     if (cur.isDefault) {
       // The standard knowledge base always holds the whole workspace: only name, colours and title change.
-      const look = { color: input.color, title: input.title, accentLight: input.accentLight, accentDark: input.accentDark };
-      await this.rt.app.kbs.update(id, { name: input.name, sourceIds: [], wikiSpaceIds: [], folders: [], analytics: false, ...look });
+      const look = {
+        color: input.color,
+        title: input.title,
+        accentLight: input.accentLight,
+        accentDark: input.accentDark,
+      };
+      await this.rt.app.kbs.update(id, {
+        name: input.name,
+        sourceIds: [],
+        wikiSpaceIds: [],
+        folders: [],
+        analytics: false,
+        ...look,
+      });
       await this.audit(p, 'kb.update', id, { name: input.name });
       return { ...cur, name: input.name, ...look };
     }
@@ -84,7 +97,9 @@ export class KnowledgeBaseService {
   /** Sources and wiki spaces must belong to the knowledge base's workspace; the built-in wiki goes in by space. */
   private async check(input: KnowledgeBaseInput) {
     const connectors = await this.rt.app.connectors.list();
-    const allowed = new Set(connectors.filter((c) => c.type !== 'wiki' && c.workspaceIds.includes(input.workspaceId)).map((c) => c.id));
+    const allowed = new Set(
+      connectors.filter((c) => c.type !== 'wiki' && c.workspaceIds.includes(input.workspaceId)).map((c) => c.id),
+    );
     // Push API and uploads of this workspace count before their first document creates the source.
     allowed.add(apiConnectorId(input.workspaceId)).add(uploadConnectorId(input.workspaceId));
     const badSource = [...input.sourceIds, ...input.folders.map((f) => f.sourceId)].find((s) => !allowed.has(s));
@@ -115,7 +130,9 @@ export async function kbScope(rt: Runtime, readable: string[], kbIds: string[]):
   const defaults = kbs.filter((k) => k.isDefault).map((k) => k.workspaceId);
   const everything = defaults.length
     ? [
-        ...(await rt.app.connectors.list()).filter((c) => c.workspaceIds.some((w) => defaults.includes(w))).map((c) => c.id),
+        ...(await rt.app.connectors.list())
+          .filter((c) => c.workspaceIds.some((w) => defaults.includes(w)))
+          .map((c) => c.id),
         ...defaults.flatMap((w) => [wikiConnectorId(w), apiConnectorId(w), uploadConnectorId(w)]),
       ]
     : [];

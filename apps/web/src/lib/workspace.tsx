@@ -32,7 +32,15 @@ const remember = (id: string | null) => {
  * The workspace lives in the URL (`/w/<ws>/…`), so links to any page carry it. Without a valid `ws` the last choice of
  * this browser, then the default workspace from the preferences, then "all" is used and written into the URL.
  */
-export function WorkspaceProvider({ children, valid, fallback }: { children: ReactNode; valid: string[]; fallback?: string | null }) {
+export function WorkspaceProvider({
+  children,
+  valid,
+  fallback,
+}: {
+  children: ReactNode;
+  valid: string[];
+  fallback?: string | null;
+}) {
   const { ws } = useSearch({ strict: false }) as WorkspaceSearch;
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -58,7 +66,8 @@ export function WorkspaceProvider({ children, valid, fallback }: { children: Rea
       const next = id ?? ALL_WORKSPACES;
       const list = listPageOf(pathname);
       if (list) void navigate({ to: list as '/', search: { ws: next } });
-      else void navigate({ to: '.', search: ({ kb: _kb, ...prev }: Record<string, unknown>) => ({ ...prev, ws: next }) });
+      else
+        void navigate({ to: '.', search: ({ kb: _kb, ...prev }: Record<string, unknown>) => ({ ...prev, ws: next }) });
     },
     [navigate, pathname],
   );

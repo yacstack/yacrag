@@ -308,7 +308,11 @@ export class WebdavConnector implements Connector {
   private async request(url: string, init: RequestInit): Promise<Response> {
     const res = await fetchWithRetry(
       url,
-      { ...init, redirect: 'manual', headers: { Authorization: this.auth, ...(init.headers as Record<string, string>) } },
+      {
+        ...init,
+        redirect: 'manual',
+        headers: { Authorization: this.auth, ...(init.headers as Record<string, string>) },
+      },
       { label: 'WebDAV', publicOnly: this.opts.publicOnly, domains: this.domains },
     );
     if ((res.status >= 300 && res.status < 400) || res.type === 'opaqueredirect') {
@@ -352,18 +356,24 @@ export class WebdavConnector implements Connector {
     }
     // Without its own entry the answer is about some other path (wrong user name in the address, a proxy page):
     // reading it as "empty" would delete every document.
-    if (!self) throw new SourceUnreachableError(`WebDAV: Antwort passt nicht zur Adresse ${decodeURI(this.url(rel, true))}`);
+    if (!self)
+      throw new SourceUnreachableError(`WebDAV: Antwort passt nicht zur Adresse ${decodeURI(this.url(rel, true))}`);
     return { self, children };
   }
 
   /** A folder that an exclude pattern ending in `/**` covers as a whole is not read at all. */
   private pruned(path: string) {
-    return [...DEFAULT_EXCLUDE, ...(this.cfg.exclude ?? [])].some((g) => g.endsWith('/**') && globMatch(g, `${path}/\u0000`));
+    return [...DEFAULT_EXCLUDE, ...(this.cfg.exclude ?? [])].some(
+      (g) => g.endsWith('/**') && globMatch(g, `${path}/\u0000`),
+    );
   }
 
   private configHash() {
     const { baseUrl, path, include, exclude } = this.cfg;
-    return createHash('sha1').update(JSON.stringify([baseUrl, path ?? '', include ?? [], exclude ?? []])).digest('hex').slice(0, 16);
+    return createHash('sha1')
+      .update(JSON.stringify([baseUrl, path ?? '', include ?? [], exclude ?? []]))
+      .digest('hex')
+      .slice(0, 16);
   }
 
   async *listChanges(cursor: string | null, opts: { full: boolean; signal?: AbortSignal }): AsyncIterable<ChangeEvent> {
@@ -376,7 +386,8 @@ export class WebdavConnector implements Connector {
     const skip = Boolean(old && old.cfg === cfg && old.prop && prop && now - old.at < RECHECK_MS);
     const dirs: Record<string, DirState> = {};
     const carry = (key: string) => {
-      for (const [k, v] of Object.entries(old!.dirs)) if (key === '' || k === key || k.startsWith(`${key}/`)) dirs[k] = v;
+      for (const [k, v] of Object.entries(old!.dirs))
+        if (key === '' || k === key || k.startsWith(`${key}/`)) dirs[k] = v;
     };
 
     if (skip && root.self.etag && old!.dirs['']?.e === root.self.etag) {
@@ -413,7 +424,11 @@ export class WebdavConnector implements Connector {
           }
           if (!included(path, this.cfg.include, this.cfg.exclude)) continue;
           state.f.push(name);
-          yield { op: 'upsert', ref: { externalId: path, hint: { href: new URL(entry.href, this.url(rel, true)).toString(), entry } }, version: versionOf(entry) };
+          yield {
+            op: 'upsert',
+            ref: { externalId: path, hint: { href: new URL(entry.href, this.url(rel, true)).toString(), entry } },
+            version: versionOf(entry),
+          };
         }
         dirs[key] = state;
       }
@@ -421,7 +436,8 @@ export class WebdavConnector implements Connector {
 
     // Deletions: every file the last run handed on that is not in any folder now.
     if (old) {
-      const ids = (d: Record<string, DirState>) => Object.entries(d).flatMap(([k, v]) => v.f.map((f) => (k ? `${k}/${f}` : f)));
+      const ids = (d: Record<string, DirState>) =>
+        Object.entries(d).flatMap(([k, v]) => v.f.map((f) => (k ? `${k}/${f}` : f)));
       const present = new Set(ids(dirs));
       for (const id of ids(old.dirs)) if (!present.has(id)) yield { op: 'delete', ref: { externalId: id } };
     }
@@ -464,8 +480,10 @@ export class WebdavConnector implements Connector {
    */
   private citationUri(segs: string[], url: string, entry: DavEntry) {
     const remote = this.rootPath.indexOf('/remote.php/');
-    if (entry.fileId && remote >= 0 && /^\d+$/.test(entry.fileId)) return `${this.origin}${this.rootPath.slice(0, remote)}/index.php/f/${entry.fileId}`;
-    if (this.cfg.uriBase) return `${withoutTrailingSlashes(this.cfg.uriBase)}/${segs.map(encodeURIComponent).join('/')}`;
+    if (entry.fileId && remote >= 0 && /^\d+$/.test(entry.fileId))
+      return `${this.origin}${this.rootPath.slice(0, remote)}/index.php/f/${entry.fileId}`;
+    if (this.cfg.uriBase)
+      return `${withoutTrailingSlashes(this.cfg.uriBase)}/${segs.map(encodeURIComponent).join('/')}`;
     return url;
   }
 

@@ -37,7 +37,9 @@ describe('hitsMarkdown', () => {
     expect(md).toMatch(/^2 Treffer für „was macht die plattform“\./);
     expect(md).toContain(`## [1] [Produktübersicht](https://kb.example/document/${DOC})`);
     expect(md).toContain(`## [2] [Ohne Titel](https://kb.example/document/${DOC})`);
-    expect(md).toContain('docs/a.pdf · Produkt › Überblick · Seite 3 · Stand 2026-11-02 · Schlagworte: Produkt, Überblick');
+    expect(md).toContain(
+      'docs/a.pdf · Produkt › Überblick · Seite 3 · Stand 2026-11-02 · Schlagworte: Produkt, Überblick',
+    );
     expect(md).toContain('Original: https://intranet.example/doc.pdf');
     expect(md).toContain(`Dokument-ID: ${DOC}\n\nDie Plattform bündelt Wissen aus allen Quellen.`);
     // Scores are for ranking, not for the model.
@@ -48,7 +50,13 @@ describe('hitsMarkdown', () => {
   it('leaves out source URIs that are no web links and shows media time as hh:mm:ss', () => {
     const md = hitsMarkdown(
       'q',
-      [hit({ source: { type: 's3', id: 's', externalId: 'x', uri: 's3://bucket/a.mp4' }, position: { timeStart: 3725.4 }, tags: [] })],
+      [
+        hit({
+          source: { type: 's3', id: 's', externalId: 'x', uri: 's3://bucket/a.mp4' },
+          position: { timeStart: 3725.4 },
+          tags: [],
+        }),
+      ],
       'https://kb.example',
     );
     expect(md).not.toContain('Original:');
@@ -58,7 +66,9 @@ describe('hitsMarkdown', () => {
 
   it('never links the storage address of a local original (upload, S3, folder …), only the document page', () => {
     for (const type of ['upload', 'api', 'agent', 's3', 'folder', 'git'] as const) {
-      const local = hit({ source: { type, id: 's', externalId: 'x', uri: 'https://bucket.example/private/a.pdf', path: 'a.pdf' } });
+      const local = hit({
+        source: { type, id: 's', externalId: 'x', uri: 'https://bucket.example/private/a.pdf', path: 'a.pdf' },
+      });
       const md = hitsMarkdown('q', [local], 'https://kb.example');
       expect(md).not.toContain('bucket.example');
       expect(md).toContain(`https://kb.example/document/${DOC}`);

@@ -33,7 +33,12 @@ describe('docPages', () => {
       { file: 'README.md', text: '---\ntitle: yacrag knowledge base\ntags: [a]\n---\n\n[O](01-overview.md)\n' },
       { file: '01-overview.md', text: '---\ntitle: Overview\nsummary: S\n---\n\nText' },
     ]);
-    expect(pages[0]).toEqual({ path: 'index', title: 'yacrag knowledge base', content: '[[Overview|O]]\n', attributes: { tags: ['a'] } });
+    expect(pages[0]).toEqual({
+      path: 'index',
+      title: 'yacrag knowledge base',
+      content: '[[Overview|O]]\n',
+      attributes: { tags: ['a'] },
+    });
     expect(pages[1]).toMatchObject({ path: '01-overview', title: 'Overview', attributes: { summary: 'S' } });
   });
 });

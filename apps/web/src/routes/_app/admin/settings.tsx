@@ -60,7 +60,8 @@ const M = defineMessages({
     save: 'Speichern',
     instance: 'Instanz',
     tenant: 'Name',
-    nameHint: 'Leer = INSTANCE_NAME aus der Umgebung. Erscheint oben links, auf der Anmeldung und als Name des MCP-Servers.',
+    nameHint:
+      'Leer = INSTANCE_NAME aus der Umgebung. Erscheint oben links, auf der Anmeldung und als Name des MCP-Servers.',
     signIn: 'Anmeldung',
     noIdp: 'kein Identitätsanbieter',
     localAdmin: ' · lokaler Admin aktiv',
@@ -159,7 +160,8 @@ const M = defineMessages({
     save: 'Save',
     instance: 'Instance',
     tenant: 'Name',
-    nameHint: 'Empty = INSTANCE_NAME from the environment. Shown top left, on the sign-in page and as the MCP server name.',
+    nameHint:
+      'Empty = INSTANCE_NAME from the environment. Shown top left, on the sign-in page and as the MCP server name.',
     signIn: 'Sign-in',
     noIdp: 'no identity provider',
     localAdmin: ' · local admin active',

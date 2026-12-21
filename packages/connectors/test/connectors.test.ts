@@ -78,7 +78,13 @@ describe('push storage layout (FR-CON-16)', () => {
     const keys = pushKeys('api/ws1', 'hr/urlaub.md');
     const objects = new Map<string, { body: Buffer; etag: string }>([
       [keys.file, { body: Buffer.from('# Urlaub'), etag: 'e1' }],
-      [keys.meta, { body: Buffer.from(JSON.stringify({ name: 'urlaub.md', title: 'Urlaub', tags: ['HR'], owner: 'HR' })), etag: 'm1' }],
+      [
+        keys.meta,
+        {
+          body: Buffer.from(JSON.stringify({ name: 'urlaub.md', title: 'Urlaub', tags: ['HR'], owner: 'HR' })),
+          etag: 'm1',
+        },
+      ],
     ]);
     const fake = {
       async *list(prefix: string) {
@@ -108,27 +114,48 @@ describe('web connector (FR-CON-05)', () => {
     server = createServer((req, res) => {
       const pages: Record<string, [string, string]> = {
         '/robots.txt': ['text/plain', 'User-agent: *\nDisallow: /intern/\n'],
-        '/': ['text/html', '<html><head><title>Start</title></head><body><a href="/a">A</a> <a href="/intern/x">X</a> <a href="https://other.example/">ext</a></body></html>'],
-        '/a': ['text/html', '<html><head><title>Seite A</title></head><body><p>Inhalt A</p><a href="/b">B</a></body></html>'],
+        '/': [
+          'text/html',
+          '<html><head><title>Start</title></head><body><a href="/a">A</a> <a href="/intern/x">X</a> <a href="https://other.example/">ext</a></body></html>',
+        ],
+        '/a': [
+          'text/html',
+          '<html><head><title>Seite A</title></head><body><p>Inhalt A</p><a href="/b">B</a></body></html>',
+        ],
         '/b': ['text/html', '<html><head><title>Seite B</title></head><body>Inhalt B</body></html>'],
         '/intern/x': ['text/html', '<html><body>geheim</body></html>'],
-        '/news': ['text/html', '<html><body><main><a href="/news/eins">1</a> <a href="/news?start=1">weiter</a></main></body></html>'],
+        '/news': [
+          'text/html',
+          '<html><body><main><a href="/news/eins">1</a> <a href="/news?start=1">weiter</a></main></body></html>',
+        ],
         '/news?start=1': ['text/html', '<html><body><main><a href="/news/zwei">2</a></main></body></html>'],
-        '/news/eins': ['text/html', '<html><body><main><time datetime="2026-11-25T12:58:03+01:00">25. November</time>Eins</main></body></html>'],
+        '/news/eins': [
+          'text/html',
+          '<html><body><main><time datetime="2026-11-25T12:58:03+01:00">25. November</time>Eins</main></body></html>',
+        ],
         '/news/zwei': ['text/html', '<html><body><main>Zwei</main></body></html>'],
-        '/flaky': ['text/html', '<html><body><a href="/a">A</a> <a href="/err">E</a> <a href="/gone">G</a></body></html>'],
+        '/flaky': [
+          'text/html',
+          '<html><body><a href="/a">A</a> <a href="/err">E</a> <a href="/gone">G</a></body></html>',
+        ],
       };
       if (req.url === '/err') return res.writeHead(500).end('kaputt');
       // Like example.com: no /sitemap.xml, robots.txt names a sitemap index.
       const host = `http://${req.headers.host}`;
       if (req.url === '/robots.txt')
-        return res.writeHead(200, { 'content-type': 'text/plain' }).end(`User-agent: *\nDisallow: /intern/\nSitemap: ${host}/sitemap-index.xml\n`);
+        return res
+          .writeHead(200, { 'content-type': 'text/plain' })
+          .end(`User-agent: *\nDisallow: /intern/\nSitemap: ${host}/sitemap-index.xml\n`);
       if (req.url === '/sitemap-index.xml')
-        return res.writeHead(200, { 'content-type': 'application/xml' }).end(`<sitemapindex><sitemap><loc>${host}/sitemap-0.xml</loc></sitemap></sitemapindex>`);
+        return res
+          .writeHead(200, { 'content-type': 'application/xml' })
+          .end(`<sitemapindex><sitemap><loc>${host}/sitemap-0.xml</loc></sitemap></sitemapindex>`);
       if (req.url === '/sitemap-0.xml')
         return res
           .writeHead(200, { 'content-type': 'application/xml' })
-          .end(`<urlset><url><loc>${host}/a</loc></url><url><loc>${host}/b</loc></url><url><loc>${host}/intern/x</loc></url></urlset>`);
+          .end(
+            `<urlset><url><loc>${host}/a</loc></url><url><loc>${host}/b</loc></url><url><loc>${host}/intern/x</loc></url></urlset>`,
+          );
       const p = pages[req.url ?? ''];
       if (!p) return res.writeHead(404).end();
       res.writeHead(200, { 'content-type': p[0] }).end(p[1]);
@@ -167,7 +194,9 @@ describe('web connector (FR-CON-05)', () => {
     const evs = await collect(c.listChanges(null, { full: true }));
     expect(ids(evs)).toEqual([`${base}/a`, `${base}/flaky`]);
     // 500 → keep (the sync must not delete it); 404 → not listed (a full run deletes it).
-    expect(evs.filter((e) => e.op === 'keep').map((e) => (e.op === 'keep' ? e.ref.externalId : ''))).toEqual([`${base}/err`]);
+    expect(evs.filter((e) => e.op === 'keep').map((e) => (e.op === 'keep' ? e.ref.externalId : ''))).toEqual([
+      `${base}/err`,
+    ]);
   });
 
   it('finds the sitemap of a site through robots.txt when /sitemap.xml is missing', async () => {
@@ -176,14 +205,18 @@ describe('web connector (FR-CON-05)', () => {
   });
 
   it('reads the page date from meta tags before <time>', () => {
-    expect(pageDate('<meta property="article:published_time" content="2025-01-02T10:00:00Z"><main><time datetime="2020-01-01">x</time></main>')).toBe(
-      '2025-01-02T10:00:00.000Z',
-    );
+    expect(
+      pageDate(
+        '<meta property="article:published_time" content="2025-01-02T10:00:00Z"><main><time datetime="2020-01-01">x</time></main>',
+      ),
+    ).toBe('2025-01-02T10:00:00.000Z');
     expect(pageDate('<main>ohne Datum</main>')).toBeUndefined();
   });
 
   it('parses robots groups', () => {
-    const allowed = parseRobots('User-agent: other\nDisallow: /\n\nUser-agent: *\nDisallow: /private\nAllow: /private/ok');
+    const allowed = parseRobots(
+      'User-agent: other\nDisallow: /\n\nUser-agent: *\nDisallow: /private\nAllow: /private/ok',
+    );
     expect(allowed('/public')).toBe(true);
     expect(allowed('/private/x')).toBe(false);
     expect(allowed('/private/ok')).toBe(true);

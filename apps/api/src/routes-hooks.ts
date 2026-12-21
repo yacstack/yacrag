@@ -18,11 +18,15 @@ export function hookRoutes(rt: Runtime) {
   const hooks = new HookService(rt);
   const throttle = new LoginThrottle(20, 15 * 60 * 1000);
   const r = new Hono<Env>();
-  r.use('/api/hooks/*', bodyLimit({ maxSize: 256 * 1024, onError: (c) => errorJson(c, 'too_large', 'Body zu groß', 413) }));
+  r.use(
+    '/api/hooks/*',
+    bodyLimit({ maxSize: 256 * 1024, onError: (c) => errorJson(c, 'too_large', 'Body zu groß', 413) }),
+  );
 
   r.post('/api/hooks/sources/:id', async (c) => {
     const client = clientOf(c.req.header('x-forwarded-for'), rt.c.TRUSTED_PROXY_HOPS);
-    if (throttle.blocked(client)) throw new ServiceError(429, 'throttled', 'Zu viele Fehlversuche, bitte 15 Minuten warten');
+    if (throttle.blocked(client))
+      throw new ServiceError(429, 'throttled', 'Zu viele Fehlversuche, bitte 15 Minuten warten');
     const auth = c.req.header('authorization')?.trim() ?? '';
     const token = auth.replace(/^Bearer\s+/i, '') || null;
     try {

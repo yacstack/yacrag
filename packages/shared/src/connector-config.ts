@@ -31,9 +31,7 @@ const gitUrl = z
   .refine(
     (s) =>
       !/[\s\0]/.test(s) &&
-      (plainHttpsUrl(s) ||
-        /^ssh:\/\/[^/\s][^\s]*$/i.test(s) ||
-        /^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[^\s]+$/.test(s)),
+      (plainHttpsUrl(s) || /^ssh:\/\/[^/\s][^\s]*$/i.test(s) || /^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[^\s]+$/.test(s)),
     'Repository-URL mit https://, ssh:// oder user@host:pfad (https ohne Benutzer und ohne \\)',
   );
 
@@ -114,8 +112,12 @@ const davPath = z
   .max(1000)
   .transform((s) => s.trim().replace(/^\/+|\/+$/g, ''))
   .refine(
-    // eslint-disable-next-line no-control-regex
-    (s) => !/[\u0000-\u001f\\]/.test(s) && s.split('/').every((seg, _, all) => (all.length === 1 && seg === '') || (seg !== '' && seg !== '.' && seg !== '..')),
+    (s) =>
+      // eslint-disable-next-line no-control-regex
+      !/[\u0000-\u001f\\]/.test(s) &&
+      s
+        .split('/')
+        .every((seg, _, all) => (all.length === 1 && seg === '') || (seg !== '' && seg !== '.' && seg !== '..')),
     'Ordnerpfad ohne leere Teile, . und ..',
   );
 
@@ -172,7 +174,10 @@ export const WebConfigSchema = z
  */
 export function sharepointSite(raw: string): string {
   const s = raw.trim();
-  const m = /^(?:https?:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.sharepoint\.(?:com|us|de|cn))(?::?(\/(?:sites|teams)\/[^/?#]+))?(?:[/?#].*)?$/i.exec(s);
+  const m =
+    /^(?:https?:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.sharepoint\.(?:com|us|de|cn))(?::?(\/(?:sites|teams)\/[^/?#]+))?(?:[/?#].*)?$/i.exec(
+      s,
+    );
   if (!m) return s;
   const host = m[1]!.toLowerCase();
   if (!m[2]) return host;

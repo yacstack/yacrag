@@ -17,7 +17,12 @@ export interface ConnectorLimits {
  * byte after that size in case the file grows meanwhile. `O_NONBLOCK` keeps a FIFO from blocking the open (it is
  * then refused as no regular file); `noFollow` refuses a symlink as the last path part.
  */
-export async function readFileLimited(path: string, max: number, label: string, opts: { noFollow?: boolean } = {}): Promise<Buffer> {
+export async function readFileLimited(
+  path: string,
+  max: number,
+  label: string,
+  opts: { noFollow?: boolean } = {},
+): Promise<Buffer> {
   const fh = await open(path, constants.O_RDONLY | constants.O_NONBLOCK | (opts.noFollow ? constants.O_NOFOLLOW : 0));
   try {
     const s = await fh.stat();

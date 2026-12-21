@@ -18,7 +18,8 @@ const M = defineMessages({
     remove: 'Entfernen',
     url: 'URL',
     token: 'Token',
-    tokenOnce: 'Das Token wird nur jetzt angezeigt. Es wird als Hash gespeichert; das bisherige Token gilt ab sofort nicht mehr.',
+    tokenOnce:
+      'Das Token wird nur jetzt angezeigt. Es wird als Hash gespeichert; das bisherige Token gilt ab sofort nicht mehr.',
     example: 'Beispiel',
     removeTitle: 'Webhook entfernen?',
     removeText: 'Aufrufe mit dem bisherigen Token werden abgelehnt. Der Zeitplan der Quelle bleibt.',
@@ -118,7 +119,13 @@ export function WebhookCard({ detail, onSaved }: { detail: ConnectorDetail; onSa
       {error ? <ErrorBox error={error} /> : null}
       <div className="row" style={{ gap: 6, marginTop: 8 }}>
         <button type="button" className="btn" disabled={busy} onClick={() => void create()}>
-          {busy ? <span className="spinner" /> : detail.webhook ? <RefreshCw className="i" /> : <Webhook className="i" />}
+          {busy ? (
+            <span className="spinner" />
+          ) : detail.webhook ? (
+            <RefreshCw className="i" />
+          ) : (
+            <Webhook className="i" />
+          )}
           {detail.webhook ? t.rotate : t.create}
         </button>
         {detail.webhook ? (

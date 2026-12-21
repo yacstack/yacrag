@@ -48,7 +48,11 @@ describe('chat stream (AI SDK UI message stream)', () => {
   });
 
   it('passes errors on', async () => {
-    body.parts = [sse({ type: 'start', messageMetadata: { chatId: 'c1' } }), sse({ type: 'error', errorText: 'kaputt' }), 'data: [DONE]\n\n'];
+    body.parts = [
+      sse({ type: 'start', messageMetadata: { chatId: 'c1' } }),
+      sse({ type: 'error', errorText: 'kaputt' }),
+      'data: [DONE]\n\n',
+    ];
     const events = [];
     for await (const ev of streamChat({ message: 'x' } as never)) events.push(ev);
     expect(events.at(-1)).toEqual({ type: 'error', message: 'kaputt' });

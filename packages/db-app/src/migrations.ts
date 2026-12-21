@@ -216,7 +216,9 @@ export interface AppMigration {
 
 /** Built-in connector IDs (`wiki-<uuid>`, `api-<uuid>`) are longer than a UUID. */
 const connectorIds = (d: Dialect): string[] =>
-  d === 'pg' ? ['ALTER TABLE connectors ALTER COLUMN id TYPE varchar(64)'] : ['ALTER TABLE connectors MODIFY id varchar(64) NOT NULL'];
+  d === 'pg'
+    ? ['ALTER TABLE connectors ALTER COLUMN id TYPE varchar(64)']
+    : ['ALTER TABLE connectors MODIFY id varchar(64) NOT NULL'];
 
 /** Wiki folders exist on their own, so a folder can be empty (like in Obsidian). */
 const wikiFolders = (d: Dialect): string[] => {
@@ -299,28 +301,41 @@ export const APP_MIGRATIONS: AppMigration[] = [
   // Chats and drafts remember the workspace chosen in the top bar when they were created (null = all workspaces).
   {
     id: '0005_chat_workspace',
-    statements: () => ['ALTER TABLE chats ADD COLUMN workspace_id varchar(36) NULL', 'ALTER TABLE drafts ADD COLUMN workspace_id varchar(36) NULL'],
+    statements: () => [
+      'ALTER TABLE chats ADD COLUMN workspace_id varchar(36) NULL',
+      'ALTER TABLE drafts ADD COLUMN workspace_id varchar(36) NULL',
+    ],
   },
   // Instructions of a workspace: added to the system prompt of every chat in it.
-  { id: '0006_workspace_instructions', statements: (d) => [`ALTER TABLE workspaces ADD COLUMN instructions ${T[d].text} NULL`] },
+  {
+    id: '0006_workspace_instructions',
+    statements: (d) => [`ALTER TABLE workspaces ADD COLUMN instructions ${T[d].text} NULL`],
+  },
   { id: '0007_personal_keys', statements: personalKeys },
   { id: '0008_email_grants', statements: emailGrants },
   { id: '0009_knowledge_bases', statements: knowledgeBases },
   // Folders of sources in a knowledge base; SHA-256 of a source's webhook token (null = no webhook).
   {
     id: '0010_kb_folders_webhooks',
-    statements: (d) => [`ALTER TABLE knowledge_bases ADD COLUMN folders ${T[d].json} NULL`, 'ALTER TABLE connectors ADD COLUMN webhook_hash varchar(64) NULL'],
+    statements: (d) => [
+      `ALTER TABLE knowledge_bases ADD COLUMN folders ${T[d].json} NULL`,
+      'ALTER TABLE connectors ADD COLUMN webhook_hash varchar(64) NULL',
+    ],
   },
   // Keep a copy of every original of the source in the platform's S3 (`copies/<id>/`).
   {
     id: '0011_connector_keep_copy',
-    statements: (d) => [`ALTER TABLE connectors ADD COLUMN keep_copy ${T[d].bool} NOT NULL DEFAULT ${d === 'pg' ? 'false' : '0'}`],
+    statements: (d) => [
+      `ALTER TABLE connectors ADD COLUMN keep_copy ${T[d].bool} NOT NULL DEFAULT ${d === 'pg' ? 'false' : '0'}`,
+    ],
   },
   // Background colour of a knowledge base's chip.
   { id: '0012_kb_color', statements: () => ['ALTER TABLE knowledge_bases ADD COLUMN color varchar(7) NULL'] },
   {
     id: '0013_connector_public_only',
-    statements: (d) => [`ALTER TABLE connectors ADD COLUMN public_only ${T[d].bool} NOT NULL DEFAULT ${d === 'pg' ? 'false' : '0'}`],
+    statements: (d) => [
+      `ALTER TABLE connectors ADD COLUMN public_only ${T[d].bool} NOT NULL DEFAULT ${d === 'pg' ? 'false' : '0'}`,
+    ],
   },
   {
     // Thumbs up/down on answers, the analytics category of the question, and the index the analytics read answers by time with.
@@ -363,7 +378,10 @@ export const APP_MIGRATIONS: AppMigration[] = [
   {
     // Language model chosen in the chat: the chat keeps the last one, every answer the one that wrote it.
     id: '0017_chat_model',
-    statements: () => ['ALTER TABLE chats ADD COLUMN model varchar(200) NULL', 'ALTER TABLE chat_messages ADD COLUMN model varchar(200) NULL'],
+    statements: () => [
+      'ALTER TABLE chats ADD COLUMN model varchar(200) NULL',
+      'ALTER TABLE chat_messages ADD COLUMN model varchar(200) NULL',
+    ],
   },
   {
     // Cron schedule of a source (5 fields, instance time zone); when set it replaces schedule_minutes.

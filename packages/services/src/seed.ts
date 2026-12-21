@@ -2,7 +2,10 @@ import type { AppDb } from '@yacrag/db-app';
 import { log, type Config } from '@yacrag/core';
 import type { GroupMappingInput } from '@yacrag/shared';
 
-type SeedConfig = Pick<Config, 'DEFAULT_WORKSPACE' | 'DEFAULT_WORKSPACE_GROUP' | 'DEFAULT_WORKSPACE_ADMIN_GROUP' | 'TENANT_ADMIN_GROUP'>;
+type SeedConfig = Pick<
+  Config,
+  'DEFAULT_WORKSPACE' | 'DEFAULT_WORKSPACE_GROUP' | 'DEFAULT_WORKSPACE_ADMIN_GROUP' | 'TENANT_ADMIN_GROUP'
+>;
 type SeedDb = Pick<AppDb, 'workspaces' | 'mappings' | 'memberships' | 'audit'>;
 
 /**
@@ -16,10 +19,20 @@ export async function seedDefaults(c: SeedConfig, app: SeedDb): Promise<{ worksp
 
   const ws = await app.workspaces.create({ name });
   const wanted: GroupMappingInput[] = [];
-  if (c.DEFAULT_WORKSPACE_GROUP) wanted.push({ idpGroup: c.DEFAULT_WORKSPACE_GROUP, workspaceId: ws.id, workspaceRole: 'member', tenantRole: null });
-  if (c.DEFAULT_WORKSPACE_ADMIN_GROUP) wanted.push({ idpGroup: c.DEFAULT_WORKSPACE_ADMIN_GROUP, workspaceId: ws.id, workspaceRole: 'admin', tenantRole: null });
+  if (c.DEFAULT_WORKSPACE_GROUP)
+    wanted.push({ idpGroup: c.DEFAULT_WORKSPACE_GROUP, workspaceId: ws.id, workspaceRole: 'member', tenantRole: null });
+  if (c.DEFAULT_WORKSPACE_ADMIN_GROUP)
+    wanted.push({
+      idpGroup: c.DEFAULT_WORKSPACE_ADMIN_GROUP,
+      workspaceId: ws.id,
+      workspaceRole: 'admin',
+      tenantRole: null,
+    });
   const existing = await app.mappings.list();
-  if (c.TENANT_ADMIN_GROUP && !existing.some((m) => m.idpGroup === c.TENANT_ADMIN_GROUP && m.tenantRole === 'tenant_admin'))
+  if (
+    c.TENANT_ADMIN_GROUP &&
+    !existing.some((m) => m.idpGroup === c.TENANT_ADMIN_GROUP && m.tenantRole === 'tenant_admin')
+  )
     wanted.push({ idpGroup: c.TENANT_ADMIN_GROUP, workspaceId: null, workspaceRole: null, tenantRole: 'tenant_admin' });
   for (const m of wanted) await app.mappings.create(m);
   // Users who logged in before the seed get their memberships now, not only at the next login or group sync.
@@ -42,8 +55,15 @@ export async function syncSuperadmins(
   const changed = await app.grants.syncConfig('superadmin', c.SUPERADMIN_EMAILS);
   if (!changed.length) return changed;
   const mappings = await app.mappings.list();
-  for (const email of changed) for (const id of await app.users.idsByVerifiedEmail(email)) await app.memberships.reapplyUser(id, mappings);
-  await app.audit.add({ actor: 'system', actorType: 'system', action: 'superadmin.sync', target: null, details: { changed } });
+  for (const email of changed)
+    for (const id of await app.users.idsByVerifiedEmail(email)) await app.memberships.reapplyUser(id, mappings);
+  await app.audit.add({
+    actor: 'system',
+    actorType: 'system',
+    action: 'superadmin.sync',
+    target: null,
+    details: { changed },
+  });
   log('info', 'seed.superadmins', { changed: changed.length });
   return changed;
 }

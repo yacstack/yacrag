@@ -31,27 +31,64 @@ function contents(courseId: number) {
       visible: 1,
       modules: [
         { id: 10, name: 'Skript', modname: 'resource', visible: 1, contents: [file('/', 'skript.pdf')] },
-        { id: 11, name: 'Material', modname: 'folder', visible: 1, contents: [file('/', 'a.pdf'), file('/sub/', 'b.pdf')] },
-        { id: 12, name: 'Willkommen', modname: 'page', visible: 1, contents: [file('/', 'index.html'), file('/', 'bild.png')] },
+        {
+          id: 11,
+          name: 'Material',
+          modname: 'folder',
+          visible: 1,
+          contents: [file('/', 'a.pdf'), file('/sub/', 'b.pdf')],
+        },
+        {
+          id: 12,
+          name: 'Willkommen',
+          modname: 'page',
+          visible: 1,
+          contents: [file('/', 'index.html'), file('/', 'bild.png')],
+        },
         {
           id: 13,
           name: 'Handbuch',
           modname: 'book',
           visible: 1,
           contents: [
-            { type: 'content', filename: 'structure', content: JSON.stringify([{ title: 'Kapitel 1', href: '7/index.html', level: 0, hidden: '0', subitems: [] }, { title: 'Entwurf', href: '8/index.html', level: 0, hidden: '1', subitems: [] }]) },
+            {
+              type: 'content',
+              filename: 'structure',
+              content: JSON.stringify([
+                { title: 'Kapitel 1', href: '7/index.html', level: 0, hidden: '0', subitems: [] },
+                { title: 'Entwurf', href: '8/index.html', level: 0, hidden: '1', subitems: [] },
+              ]),
+            },
             file('/7/', 'index.html'),
             file('/8/', 'index.html'),
           ],
         },
         { id: 14, name: 'Hinweis', modname: 'label', visible: 1, description: '<p>Bitte <b>vorbereiten</b>.</p>' },
-        { id: 15, name: 'Link', modname: 'url', visible: 1, contents: [{ type: 'url', filename: 'Link', fileurl: 'https://example.org' }] },
+        {
+          id: 15,
+          name: 'Link',
+          modname: 'url',
+          visible: 1,
+          contents: [{ type: 'url', filename: 'Link', fileurl: 'https://example.org' }],
+        },
         { id: 16, name: 'Versteckt', modname: 'resource', visible: 0, contents: [file('/', 'geheim.pdf')] },
         { id: 20, name: 'Forum', modname: 'forum', visible: 1 },
-        { id: 21, name: 'Fremd', modname: 'resource', visible: 1, contents: [{ ...file('/', 'x.pdf'), fileurl: 'http://evil.example/webservice/pluginfile.php/1/x.pdf' }] },
+        {
+          id: 21,
+          name: 'Fremd',
+          modname: 'resource',
+          visible: 1,
+          contents: [{ ...file('/', 'x.pdf'), fileurl: 'http://evil.example/webservice/pluginfile.php/1/x.pdf' }],
+        },
       ],
     },
-    { id: 2, name: 'Versteckter Abschnitt', section: 1, visible: 0, modules: [{ id: 30, name: 'Alt', modname: 'resource', visible: 1, contents: [file('/', 'alt.pdf')] }] },
+    {
+      id: 2,
+      name: 'Versteckter Abschnitt',
+      section: 1,
+      visible: 0,
+      modules: [{ id: 30, name: 'Alt', modname: 'resource', visible: 1, contents: [file('/', 'alt.pdf')] }],
+    },
   ];
 }
 
@@ -63,7 +100,13 @@ function ws(fn: string, p: URLSearchParams): unknown {
         release: '4.4.1 (Build: 20240610)',
         userid: 7,
         downloadfiles: 1,
-        functions: ['core_course_get_contents', 'core_enrol_get_users_courses', 'mod_forum_get_forums_by_courses', 'mod_forum_get_forum_discussions', 'mod_forum_get_discussion_posts'].map((name) => ({ name })),
+        functions: [
+          'core_course_get_contents',
+          'core_enrol_get_users_courses',
+          'mod_forum_get_forums_by_courses',
+          'mod_forum_get_forum_discussions',
+          'mod_forum_get_discussion_posts',
+        ].map((name) => ({ name })),
       };
     case 'core_enrol_get_users_courses':
       return [
@@ -72,22 +115,45 @@ function ws(fn: string, p: URLSearchParams): unknown {
         { id: 43, shortname: 'OLD', fullname: 'Alt', visible: 0 },
       ];
     case 'core_course_get_courses_by_field':
-      return { courses: [{ id: 42, shortname: 'BIO', fullname: 'Biologie', categoryname: 'Naturwissenschaften', visible: 1 }] };
+      return {
+        courses: [{ id: 42, shortname: 'BIO', fullname: 'Biologie', categoryname: 'Naturwissenschaften', visible: 1 }],
+      };
     case 'core_course_get_contents':
       return contents(Number(p.get('courseid')));
     case 'mod_forum_get_forums_by_courses':
       return [{ id: 5, course: 42, cmid: 20, name: 'Forum' }];
     case 'mod_forum_get_forum_discussions':
-      return { discussions: Number(p.get('page')) === 0 ? [{ discussion: 9, name: 'Frage zur Klausur', timemodified: 300, numreplies: 1 }] : [] };
+      return {
+        discussions:
+          Number(p.get('page')) === 0
+            ? [{ discussion: 9, name: 'Frage zur Klausur', timemodified: 300, numreplies: 1 }]
+            : [],
+      };
     case 'mod_forum_get_discussion_posts':
       return {
         posts: [
-          { id: 2, subject: 'Re: Frage zur Klausur', message: '<p>Kapitel 1 bis 3.</p>', author: { fullname: 'Grace Hopper' }, timecreated: 250 },
-          { id: 1, subject: 'Frage zur Klausur', message: '<p>Was kommt dran?</p>', author: { fullname: 'Alan Turing' }, timecreated: 200 },
+          {
+            id: 2,
+            subject: 'Re: Frage zur Klausur',
+            message: '<p>Kapitel 1 bis 3.</p>',
+            author: { fullname: 'Grace Hopper' },
+            timecreated: 250,
+          },
+          {
+            id: 1,
+            subject: 'Frage zur Klausur',
+            message: '<p>Was kommt dran?</p>',
+            author: { fullname: 'Alan Turing' },
+            timecreated: 200,
+          },
         ],
       };
     default:
-      return { exception: 'webservice_access_exception', errorcode: 'accessexception', message: 'Access control exception' };
+      return {
+        exception: 'webservice_access_exception',
+        errorcode: 'accessexception',
+        message: 'Access control exception',
+      };
   }
 }
 
@@ -101,18 +167,24 @@ beforeAll(async () => {
         const p = new URLSearchParams(body);
         const fn = p.get('wsfunction') ?? '';
         calls.push(fn);
-        const out = p.get('wstoken') !== TOKEN ? { exception: 'moodle_exception', errorcode: 'invalidtoken', message: 'Invalid token - token not found' } : ws(fn, p);
+        const out =
+          p.get('wstoken') !== TOKEN
+            ? { exception: 'moodle_exception', errorcode: 'invalidtoken', message: 'Invalid token - token not found' }
+            : ws(fn, p);
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(out));
       });
       return;
     }
     if (url.pathname.startsWith('/webservice/pluginfile.php/')) {
       if (url.searchParams.get('token') !== TOKEN) {
-        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'Invalid token', errorcode: 'invalidtoken' }));
+        res
+          .writeHead(200, { 'content-type': 'application/json' })
+          .end(JSON.stringify({ error: 'Invalid token', errorcode: 'invalidtoken' }));
         return;
       }
       const name = url.pathname.split('/').pop() ?? '';
-      if (name === 'index.html') res.writeHead(200, { 'content-type': 'text/html' }).end(`<p>Inhalt von ${url.pathname}</p>`);
+      if (name === 'index.html')
+        res.writeHead(200, { 'content-type': 'text/html' }).end(`<p>Inhalt von ${url.pathname}</p>`);
       else res.writeHead(200, { 'content-type': 'application/pdf' }).end(`%PDF ${name}`);
       return;
     }
@@ -123,11 +195,13 @@ beforeAll(async () => {
 });
 afterAll(() => server.close());
 
-const make = (cfg: Partial<MoodleConfig> = {}, token = TOKEN) => new MoodleConnector('m1', { baseUrl: `${base}/`, ...cfg }, token);
+const make = (cfg: Partial<MoodleConfig> = {}, token = TOKEN) =>
+  new MoodleConnector('m1', { baseUrl: `${base}/`, ...cfg }, token);
 
 async function list(c: MoodleConnector) {
   const refs = new Map<string, SourceRef & { version?: string }>();
-  for await (const e of c.listChanges() as AsyncIterable<ChangeEvent>) if (e.op === 'upsert') refs.set(e.ref.externalId, { ...e.ref, version: e.version });
+  for await (const e of c.listChanges() as AsyncIterable<ChangeEvent>)
+    if (e.op === 'upsert') refs.set(e.ref.externalId, { ...e.ref, version: e.version });
   return refs;
 }
 
@@ -165,7 +239,12 @@ describe('Moodle connector', () => {
     expect(doc.uri).toBe(`${base}/pluginfile.php/1/sub/b.pdf`);
     expect(doc.path).toBe('Biologie/Einführung/Material/sub/b.pdf');
     expect(doc.author).toEqual([{ name: 'Ada Lovelace' }]);
-    expect(doc.metatags).toMatchObject({ course: 'Biologie', courseShortname: 'BIO', section: 'Einführung', activityType: 'folder' });
+    expect(doc.metatags).toMatchObject({
+      course: 'Biologie',
+      courseShortname: 'BIO',
+      section: 'Einführung',
+      activityType: 'folder',
+    });
   });
 
   it('reads pages and book chapters as HTML with their titles', async () => {
@@ -213,7 +292,10 @@ describe('Moodle connector', () => {
   });
 
   it('tests the connection and the functions of the external service', async () => {
-    expect(await make({ forums: true }).test()).toEqual({ ok: true, message: 'Test-Moodle (Moodle 4.4.1): 1 Kurse sichtbar' });
+    expect(await make({ forums: true }).test()).toEqual({
+      ok: true,
+      message: 'Test-Moodle (Moodle 4.4.1): 1 Kurse sichtbar',
+    });
     const missing = await make({ courses: [42] }).test();
     expect(missing.ok).toBe(false);
     expect(missing.message).toContain('core_course_get_courses_by_field');

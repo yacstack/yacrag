@@ -49,9 +49,13 @@ export class BookstackAdapter implements WikiAdapter {
   private readonly domains: () => Promise<DomainRules>;
 
   private async api<T>(path: string): Promise<T> {
-    const res = await fetchWithRetry(`${this.cfg.baseUrl.replace(/\/$/, '')}/api/${path}`, {
-      headers: { Authorization: `Token ${this.tokenId}:${this.tokenSecret}`, Accept: 'application/json' },
-    }, { label: 'BookStack', publicOnly: this.publicOnly, domains: this.domains });
+    const res = await fetchWithRetry(
+      `${this.cfg.baseUrl.replace(/\/$/, '')}/api/${path}`,
+      {
+        headers: { Authorization: `Token ${this.tokenId}:${this.tokenSecret}`, Accept: 'application/json' },
+      },
+      { label: 'BookStack', publicOnly: this.publicOnly, domains: this.domains },
+    );
     await ensureOk(res, 'BookStack');
     return readJsonLimited<T>(res, 'BookStack', this.maxBytes);
   }
@@ -59,7 +63,9 @@ export class BookstackAdapter implements WikiAdapter {
   private async all<T>(path: string): Promise<T[]> {
     const out: T[] = [];
     for (let offset = 0; ; offset += 500) {
-      const r = await this.api<{ data: T[]; total: number }>(`${path}${path.includes('?') ? '&' : '?'}count=500&offset=${offset}`);
+      const r = await this.api<{ data: T[]; total: number }>(
+        `${path}${path.includes('?') ? '&' : '?'}count=500&offset=${offset}`,
+      );
       out.push(...r.data);
       if (out.length >= r.total || !r.data.length) break;
     }
@@ -83,7 +89,16 @@ export class BookstackAdapter implements WikiAdapter {
 
   async getPage(id: string): Promise<RawDocument> {
     if (!this.books) await this.listBooks();
-    const p = await this.api<BsPage & { html: string; markdown: string; tags: { name: string; value: string }[]; created_by: { name: string }; updated_by: { name: string }; owned_by?: { name: string } }>(`pages/${id}`);
+    const p = await this.api<
+      BsPage & {
+        html: string;
+        markdown: string;
+        tags: { name: string; value: string }[];
+        created_by: { name: string };
+        updated_by: { name: string };
+        owned_by?: { name: string };
+      }
+    >(`pages/${id}`);
     const book = this.books!.get(p.book_id);
     let chapter = p.chapter_id ? this.chapters.get(p.chapter_id) : undefined;
     if (p.chapter_id && !chapter) {
@@ -105,7 +120,9 @@ export class BookstackAdapter implements WikiAdapter {
       createdAt: new Date(p.created_at).toISOString(),
       author: p.created_by?.name ? [{ name: p.created_by.name }] : [],
       modifiedBy: p.updated_by?.name,
-      sourceTags: (p.tags ?? []).map((t) => (t.value ? `${t.name}: ${t.value}` : t.name)).concat((p.tags ?? []).map((t) => t.value || t.name)),
+      sourceTags: (p.tags ?? [])
+        .map((t) => (t.value ? `${t.name}: ${t.value}` : t.name))
+        .concat((p.tags ?? []).map((t) => t.value || t.name)),
       metatags: { ...metatags, ...(p.owned_by?.name ? { owner: p.owned_by.name } : {}) },
     };
   }
@@ -121,7 +138,8 @@ export class WikiAdapterConnector implements Connector {
   ) {}
 
   async *listChanges(): AsyncIterable<ChangeEvent> {
-    for (const p of await this.adapter.listPages()) yield { op: 'upsert', ref: { externalId: p.id }, version: p.version };
+    for (const p of await this.adapter.listPages())
+      yield { op: 'upsert', ref: { externalId: p.id }, version: p.version };
   }
 
   fetchDocument(ref: SourceRef) {

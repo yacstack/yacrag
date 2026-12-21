@@ -6,7 +6,10 @@ export function parseFrontmatter(text: string): { data: Record<string, unknown>;
   if (!m) return { data: {}, body: text };
   try {
     const data = YAML.parse(m[1] ?? '') as unknown;
-    return { data: data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : {}, body: text.slice(m[0].length).replace(/^\r?\n/, '') };
+    return {
+      data: data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : {},
+      body: text.slice(m[0].length).replace(/^\r?\n/, ''),
+    };
   } catch {
     return { data: {}, body: text };
   }
@@ -47,7 +50,7 @@ export function wikilinks(text: string): string[] {
   const targetEnd = nextStop(text, (c) => c === ']' || c === '|' || c === '#' || c === '\n');
   const headingEnd = nextStop(text, (c) => c === ']' || c === '|' || c === '\n');
   const labelEnd = nextStop(text, (c) => c === ']' || c === '\n');
-  for (let i = text.indexOf('[['); i >= 0; ) {
+  for (let i = text.indexOf('[['); i >= 0;) {
     const s = i + 2;
     let p = targetEnd(s);
     if (p > s) {
@@ -93,7 +96,7 @@ export function mdLinks(text: string): string[] {
     return r;
   };
   let close = -1;
-  for (let i = text.indexOf('['); i >= 0; ) {
+  for (let i = text.indexOf('['); i >= 0;) {
     if (i > 0 && text[i - 1] === '!') {
       i = text.indexOf('[', i + 1);
       continue;

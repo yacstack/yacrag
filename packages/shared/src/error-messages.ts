@@ -150,7 +150,10 @@ export const ERROR_MESSAGES_EN: ReadonlyArray<readonly [de: string, en: string]>
     'Die Standard-Wissensbasis enthält jede Quelle ihres Workspace schon',
     'The default knowledge base already holds every source of its workspace',
   ],
-  ['Wissensbasis {0} gehört zu keinem Workspace der Quelle', 'Knowledge base {0} belongs to none of the source’s workspaces'],
+  [
+    'Wissensbasis {0} gehört zu keinem Workspace der Quelle',
+    'Knowledge base {0} belongs to none of the source’s workspaces',
+  ],
   ['Wiki-Bereich {0} gehört nicht zu diesem Workspace', 'Wiki space {0} does not belong to this workspace'],
   ['Unbekannte Workspaces: {0}', 'Unknown workspaces: {0}'],
   [

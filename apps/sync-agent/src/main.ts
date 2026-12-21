@@ -88,7 +88,13 @@ if (cmd === 'login') {
       }, 2000);
     };
     watch(opts.dir, { recursive: true }, (_e, file) => {
-      if (file && !String(file).split(/[\\/]/).some((p) => p.startsWith('.'))) trigger();
+      if (
+        file &&
+        !String(file)
+          .split(/[\\/]/)
+          .some((p) => p.startsWith('.'))
+      )
+        trigger();
     });
     setInterval(trigger, 15 * 60_000); // safety net for missed events
     log(`beobachte ${opts.dir}`);

@@ -347,7 +347,10 @@ function PreferencesPage() {
                   className="select"
                   value={prefs.defaultWorkspaceId ?? ''}
                   onChange={(v) => set('defaultWorkspaceId', v || null)}
-                  options={[{ value: '', label: t.allWorkspaces }, ...me.workspaces.map((w) => ({ value: w.id, label: w.name }))]}
+                  options={[
+                    { value: '', label: t.allWorkspaces },
+                    ...me.workspaces.map((w) => ({ value: w.id, label: w.name })),
+                  ]}
                 />
               </div>
               <div>{t.startFilter}</div>

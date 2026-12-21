@@ -1,7 +1,20 @@
 import { z } from 'zod';
 
 /** Where a document comes from (A08 `source.type`). */
-export const SOURCE_TYPES = ['sharepoint', 'bookstack', 'web', 's3', 'wiki', 'folder', 'git', 'agent', 'api', 'upload', 'moodle', 'webdav'] as const;
+export const SOURCE_TYPES = [
+  'sharepoint',
+  'bookstack',
+  'web',
+  's3',
+  'wiki',
+  'folder',
+  'git',
+  'agent',
+  'api',
+  'upload',
+  'moodle',
+  'webdav',
+] as const;
 /** Built-in sources of every workspace (wiki, push API, uploads from the UI); they follow their workspace. */
 export const BUILTIN_SOURCE_TYPES = ['wiki', 'api', 'upload'] as const;
 export const SourceType = z.enum(SOURCE_TYPES);
@@ -12,13 +25,24 @@ export const SourceType = z.enum(SOURCE_TYPES);
  */
 export const LOCAL_SOURCE_TYPES: readonly string[] = ['upload', 'api', 'agent', 's3', 'folder', 'git'];
 /** The source address if it may be linked as the original (an external system that checks access itself), else ''. */
-export const linkableSourceUri = (type: string, uri: string) => (LOCAL_SOURCE_TYPES.includes(type) || !/^https?:\/\//i.test(uri) ? '' : uri);
+export const linkableSourceUri = (type: string, uri: string) =>
+  LOCAL_SOURCE_TYPES.includes(type) || !/^https?:\/\//i.test(uri) ? '' : uri;
 /**
  * Experimental source types: they work but are not proven in production yet. Only super admins see, create and
  * configure them.
  */
 /** Source types an admin sets up; the super admin can switch each of them off for the whole instance. */
-export const SWITCHABLE_SOURCE_TYPES = ['sharepoint', 's3', 'bookstack', 'web', 'folder', 'git', 'agent', 'moodle', 'webdav'] as const;
+export const SWITCHABLE_SOURCE_TYPES = [
+  'sharepoint',
+  's3',
+  'bookstack',
+  'web',
+  'folder',
+  'git',
+  'agent',
+  'moodle',
+  'webdav',
+] as const;
 export const EXPERIMENTAL_SOURCE_TYPES: readonly string[] = ['moodle', 'webdav'];
 export const isExperimentalSourceType = (type: string) => EXPERIMENTAL_SOURCE_TYPES.includes(type);
 export type SourceType = z.infer<typeof SourceType>;
@@ -99,7 +123,16 @@ export const ServiceKeyScope = z.enum(SERVICE_KEY_SCOPES);
 export type ServiceKeyScope = z.infer<typeof ServiceKeyScope>;
 
 /** Connector sync status, kept apart from errors (FR-ADM-02). */
-export const SyncStatus = z.enum(['idle', 'running', 'ok', 'unreachable', 'reauth_required', 'error', 'paused', 'cancelled']);
+export const SyncStatus = z.enum([
+  'idle',
+  'running',
+  'ok',
+  'unreachable',
+  'reauth_required',
+  'error',
+  'paused',
+  'cancelled',
+]);
 export type SyncStatus = z.infer<typeof SyncStatus>;
 
 /** Processing status of a document (FR-ATT-01a). Internal, never in REST/MCP document payloads. */

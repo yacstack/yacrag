@@ -11,12 +11,22 @@ export interface GroupSource {
   groupsOf(userId: string): Promise<string[] | null>;
 }
 
-export async function clientCredentials(tokenUrl: string, clientId: string, clientSecret: string, scope?: string): Promise<string> {
-  const body = new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret });
+export async function clientCredentials(
+  tokenUrl: string,
+  clientId: string,
+  clientSecret: string,
+  scope?: string,
+): Promise<string> {
+  const body = new URLSearchParams({
+    grant_type: 'client_credentials',
+    client_id: clientId,
+    client_secret: clientSecret,
+  });
   if (scope) body.set('scope', scope);
   const res = await fetch(tokenUrl, { method: 'POST', body, signal: AbortSignal.timeout(30_000) });
   const json = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string };
-  if (!res.ok || !json.access_token) throw new Error(`Token für Gruppen-Sync fehlgeschlagen: ${json.error ?? res.status}`);
+  if (!res.ok || !json.access_token)
+    throw new Error(`Token für Gruppen-Sync fehlgeschlagen: ${json.error ?? res.status}`);
   return json.access_token;
 }
 
@@ -34,16 +44,23 @@ export class KeycloakGroups implements GroupSource {
 
   private async bearer() {
     if (this.token && this.token.until > Date.now()) return this.token.v;
-    const v = await clientCredentials(`${this.issuer.replace(/\/$/, '')}/protocol/openid-connect/token`, this.clientId, this.clientSecret);
+    const v = await clientCredentials(
+      `${this.issuer.replace(/\/$/, '')}/protocol/openid-connect/token`,
+      this.clientId,
+      this.clientSecret,
+    );
     this.token = { v, until: Date.now() + 50_000 };
     return v;
   }
 
   async groupsOf(userId: string): Promise<string[] | null> {
-    const res = await fetch(`${this.adminBase}/users/${encodeURIComponent(userId)}/groups?briefRepresentation=true&max=1000`, {
-      headers: { Authorization: `Bearer ${await this.bearer()}` },
-      signal: AbortSignal.timeout(30_000),
-    });
+    const res = await fetch(
+      `${this.adminBase}/users/${encodeURIComponent(userId)}/groups?briefRepresentation=true&max=1000`,
+      {
+        headers: { Authorization: `Bearer ${await this.bearer()}` },
+        signal: AbortSignal.timeout(30_000),
+      },
+    );
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`Keycloak Admin API: HTTP ${res.status}`);
     const groups = (await res.json()) as { name: string; path: string }[];
@@ -73,9 +90,13 @@ export class EntraGroups implements GroupSource {
 
   async groupsOf(userId: string): Promise<string[] | null> {
     const out: string[] = [];
-    let url: string | undefined = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(userId)}/transitiveMemberOf/microsoft.graph.group?$select=id,displayName&$top=999`;
+    let url: string | undefined =
+      `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(userId)}/transitiveMemberOf/microsoft.graph.group?$select=id,displayName&$top=999`;
     while (url) {
-      const res = await fetch(url, { headers: { Authorization: `Bearer ${await this.bearer()}` }, signal: AbortSignal.timeout(30_000) });
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${await this.bearer()}` },
+        signal: AbortSignal.timeout(30_000),
+      });
       if (res.status === 404) return null;
       if (res.status === 429) {
         await new Promise((r) => setTimeout(r, Number(res.headers.get('retry-after') ?? 5) * 1000));
@@ -96,7 +117,11 @@ export function createGroupSource(c: Config): GroupSource | null {
     if (c.AUTH_PROVIDER === 'keycloak' && c.AUTH_ISSUER && c.AUTH_SYNC_CLIENT_ID && c.AUTH_SYNC_CLIENT_SECRET)
       return new KeycloakGroups(c.AUTH_ISSUER, c.AUTH_SYNC_CLIENT_ID, c.AUTH_SYNC_CLIENT_SECRET);
     if (c.AUTH_PROVIDER === 'entra' && c.AUTH_TENANT_ID)
-      return new EntraGroups(c.AUTH_TENANT_ID, c.AUTH_SYNC_CLIENT_ID ?? c.AUTH_CLIENT_ID!, c.AUTH_SYNC_CLIENT_SECRET ?? c.AUTH_CLIENT_SECRET!);
+      return new EntraGroups(
+        c.AUTH_TENANT_ID,
+        c.AUTH_SYNC_CLIENT_ID ?? c.AUTH_CLIENT_ID!,
+        c.AUTH_SYNC_CLIENT_SECRET ?? c.AUTH_CLIENT_SECRET!,
+      );
   } catch (e) {
     log('error', 'groups.source_failed', { error: e as Error });
   }

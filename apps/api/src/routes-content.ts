@@ -7,8 +7,37 @@ import { hasScope, isWorkspaceAdmin, type Principal } from '@yacrag/auth';
 import { agentPrefix, copyKeys, pushKeys, pushPrefix, uploadPrefix, type StoredMeta } from '@yacrag/connectors';
 import { log, sha256 } from '@yacrag/core';
 import { QUEUES, type IngestJob } from '@yacrag/db-rag';
-import { ChatFeedbackInput, ChatRequest, DocumentPatch, Filetype, PUSH_MAX_BYTES, PushMetadata, PushQuery, SearchRequest, SourceType, UploadStatusInput, UploadUrlInput, WikiFolderInput, WikiMoveInput, WikiPageInput, WikiSpaceInput, localizeError, requestedLocale } from '@yacrag/shared';
-import { ServiceError, WIKI_FILE_MAX_BYTES, documentText, getDocument, kbScope, patchDocument, search, searchableWorkspaces, type ChatEvent, type Runtime } from '@yacrag/services';
+import {
+  ChatFeedbackInput,
+  ChatRequest,
+  DocumentPatch,
+  Filetype,
+  PUSH_MAX_BYTES,
+  PushMetadata,
+  PushQuery,
+  SearchRequest,
+  SourceType,
+  UploadStatusInput,
+  UploadUrlInput,
+  WikiFolderInput,
+  WikiMoveInput,
+  WikiPageInput,
+  WikiSpaceInput,
+  localizeError,
+  requestedLocale,
+} from '@yacrag/shared';
+import {
+  ServiceError,
+  WIKI_FILE_MAX_BYTES,
+  documentText,
+  getDocument,
+  kbScope,
+  patchDocument,
+  search,
+  searchableWorkspaces,
+  type ChatEvent,
+  type Runtime,
+} from '@yacrag/services';
 import type { DocumentRow } from '@yacrag/db-rag';
 import type { Services } from './app.ts';
 import { body, errorJson, localeOf, query, uuid, who, type Env } from './http.ts';
@@ -34,12 +63,22 @@ async function readUpload(c: Context<Env, string>, fallbackName: string) {
     const metaRaw = form.get('metadata');
     const meta = PushMetadata.safeParse(typeof metaRaw === 'string' ? JSON.parse(metaRaw) : {});
     if (!meta.success) throw new ServiceError(422, 'invalid', z.prettifyError(meta.error));
-    return { body: Buffer.from(await file.arrayBuffer()), contentType: file.type || 'application/octet-stream', name: file.name || fallbackName, meta: meta.data };
+    return {
+      body: Buffer.from(await file.arrayBuffer()),
+      contentType: file.type || 'application/octet-stream',
+      name: file.name || fallbackName,
+      meta: meta.data,
+    };
   }
   const metaHeader = c.req.header('x-kb-metadata');
   const meta = PushMetadata.safeParse(metaHeader ? JSON.parse(Buffer.from(metaHeader, 'base64').toString('utf8')) : {});
   if (!meta.success) throw new ServiceError(422, 'invalid', z.prettifyError(meta.error));
-  return { body: Buffer.from(await c.req.arrayBuffer()), contentType: ct, name: c.req.query('name') ?? fallbackName, meta: meta.data };
+  return {
+    body: Buffer.from(await c.req.arrayBuffer()),
+    contentType: ct,
+    name: c.req.query('name') ?? fallbackName,
+    meta: meta.data,
+  };
 }
 
 /** Source types whose originals always lie in the platform's S3 (uploads, push API, agent). */
@@ -81,11 +120,27 @@ export function contentRoutes(rt: Runtime, svc: Services) {
     const ws = q.workspaceId ? allowed.filter((w) => w === q.workspaceId) : allowed;
     if (!ws.length) return c.json({ items: [], total: 0 });
     const scope = q.kbId ? await kbScope(rt, ws, [q.kbId]) : undefined;
-    const list = await rt.docs.list({ workspaceIds: ws, connectorId: q.connectorId, filetypes: filetypes.data, sourceTypes: sourceTypes.data, query: q.q, limit: q.limit, offset: q.offset, scope });
+    const list = await rt.docs.list({
+      workspaceIds: ws,
+      connectorId: q.connectorId,
+      filetypes: filetypes.data,
+      sourceTypes: sourceTypes.data,
+      query: q.q,
+      limit: q.limit,
+      offset: q.offset,
+      scope,
+    });
     // `hasFile`: the original lies in the platform's S3, so lists link `/api/documents/:id/file` (rights checked)
     // instead of a raw storage address. Decided by source, without a storage request per row.
     const keepCopy = new Set((await rt.app.connectors.list()).filter((x) => x.keepCopy).map((x) => x.id));
-    return c.json({ ...list, items: list.items.map((d) => ({ ...d, hasFile: d.processingStatus !== 'blocked' && (PLATFORM_FILE_TYPES.has(d.source.type) || keepCopy.has(d.connectorId)) })) });
+    return c.json({
+      ...list,
+      items: list.items.map((d) => ({
+        ...d,
+        hasFile:
+          d.processingStatus !== 'blocked' && (PLATFORM_FILE_TYPES.has(d.source.type) || keepCopy.has(d.connectorId)),
+      })),
+    });
   });
 
   /** Where the platform keeps a document's original file, if it keeps one (wiki pages have none). */
@@ -103,17 +158,21 @@ export function contentRoutes(rt: Runtime, svc: Services) {
     const d = await getDocument(rt, who(c), c.req.param('id'));
     const key = fileKey(d);
     // A file blocked by the file validation is never offered, even where the platform still holds it.
-    const hasFile = key && d.processingStatus !== 'blocked' ? Boolean(await rt.storage.head(key).catch(() => null)) : false;
+    const hasFile =
+      key && d.processingStatus !== 'blocked' ? Boolean(await rt.storage.head(key).catch(() => null)) : false;
     return c.json({ ...d, hasFile });
   });
   r.get('/api/documents/:id/text', async (c) => c.json(await documentText(rt, who(c), c.req.param('id'))));
-  r.patch('/api/documents/:id', async (c) => c.json(await patchDocument(rt, who(c), c.req.param('id'), await body(c, DocumentPatch))));
+  r.patch('/api/documents/:id', async (c) =>
+    c.json(await patchDocument(rt, who(c), c.req.param('id'), await body(c, DocumentPatch))),
+  );
 
   /** Chunk inspector (FR-ING-02f): chunks with position, for admins of a workspace the document belongs to. */
   r.get('/api/documents/:id/chunks', async (c) => {
     const p = who(c);
     const d = await getDocument(rt, p, c.req.param('id'));
-    if (p.kind === 'service_key' || !d.workspaceIds.some((w) => isWorkspaceAdmin(p, w))) throw new ServiceError(403, 'forbidden', 'Keine Berechtigung');
+    if (p.kind === 'service_key' || !d.workspaceIds.some((w) => isWorkspaceAdmin(p, w)))
+      throw new ServiceError(403, 'forbidden', 'Keine Berechtigung');
     return c.json({ document: d, chunks: await rt.docs.chunksOf(d.id) });
   });
 
@@ -125,10 +184,12 @@ export function contentRoutes(rt: Runtime, svc: Services) {
    */
   r.get('/api/documents/:id/file', async (c) => {
     const d = await getDocument(rt, who(c), c.req.param('id'));
-    if (d.processingStatus === 'blocked') throw new ServiceError(404, 'blocked_file', 'Datei bei der Prüfung blockiert');
+    if (d.processingStatus === 'blocked')
+      throw new ServiceError(404, 'blocked_file', 'Datei bei der Prüfung blockiert');
     const key = fileKey(d);
     const obj = key ? await rt.storage.get(key) : null;
-    if (!obj) throw new ServiceError(404, 'not_found', 'Keine Datei im Plattformspeicher; Original liegt in der Quelle');
+    if (!obj)
+      throw new ServiceError(404, 'not_found', 'Keine Datei im Plattformspeicher; Original liegt in der Quelle');
     const type = d.mimeType || 'application/octet-stream';
     const inline = c.req.query('inline') === '1' && INLINE_TYPES.test(type);
     // The file name of the source (with its extension), else the title.
@@ -164,7 +225,9 @@ export function contentRoutes(rt: Runtime, svc: Services) {
   /* ----------------------------------------------------------------- Wiki ---- */
 
   r.get('/api/wiki/spaces', async (c) => c.json(await svc.wiki.spaces(who(c))));
-  r.post('/api/wiki/spaces', async (c) => c.json(await svc.wiki.createSpace(who(c), await body(c, WikiSpaceInput)), 201));
+  r.post('/api/wiki/spaces', async (c) =>
+    c.json(await svc.wiki.createSpace(who(c), await body(c, WikiSpaceInput)), 201),
+  );
   r.delete('/api/wiki/spaces/:id', async (c) => {
     await svc.wiki.deleteSpace(who(c), uuid(c.req.param('id')));
     return c.body(null, 204);
@@ -179,11 +242,16 @@ export function contentRoutes(rt: Runtime, svc: Services) {
     return c.json(await svc.wiki.deleteFolder(p, uuid(c.req.param('id')), query(c, WikiFolderInput).path));
   });
   /** Moves or renames a page or folder with everything below it. */
-  r.post('/api/wiki/spaces/:id/move', async (c) => c.json(await svc.wiki.move(who(c), uuid(c.req.param('id')), await body(c, WikiMoveInput))));
+  r.post('/api/wiki/spaces/:id/move', async (c) =>
+    c.json(await svc.wiki.move(who(c), uuid(c.req.param('id')), await body(c, WikiMoveInput))),
+  );
   /** Image upload for wiki pages: multipart field `file`. */
   r.post(
     '/api/wiki/spaces/:id/files',
-    bodyLimit({ maxSize: WIKI_FILE_MAX_BYTES + 1024 * 1024, onError: (c) => errorJson(c, 'too_large', 'Bild größer als 10 MB', 413) }),
+    bodyLimit({
+      maxSize: WIKI_FILE_MAX_BYTES + 1024 * 1024,
+      onError: (c) => errorJson(c, 'too_large', 'Bild größer als 10 MB', 413),
+    }),
     async (c) => {
       const p = who(c); // before reading the body, so an anonymous request gets 401, not a parse error
       const spaceId = uuid(c.req.param('id'));
@@ -226,7 +294,13 @@ export function contentRoutes(rt: Runtime, svc: Services) {
   r.put('/api/wiki/pages/:id', async (c) => {
     const p = who(c);
     const cur = await svc.wiki.page(p, uuid(c.req.param('id')));
-    const page = await svc.wiki.save(p, cur.spaceId, cur.id, await body(c, WikiPageInput), c.req.header('if-match') ?? null);
+    const page = await svc.wiki.save(
+      p,
+      cur.spaceId,
+      cur.id,
+      await body(c, WikiPageInput),
+      c.req.header('if-match') ?? null,
+    );
     c.header('etag', page.etag);
     return c.json(page);
   });
@@ -239,7 +313,12 @@ export function contentRoutes(rt: Runtime, svc: Services) {
     c.json(await svc.wiki.versionText(who(c), uuid(c.req.param('id')), Number(c.req.param('v')))),
   );
   r.post('/api/wiki/pages/:id/versions/:v/restore', async (c) => {
-    const page = await svc.wiki.restore(who(c), uuid(c.req.param('id')), Number(c.req.param('v')), c.req.header('if-match') ?? null);
+    const page = await svc.wiki.restore(
+      who(c),
+      uuid(c.req.param('id')),
+      Number(c.req.param('v')),
+      c.req.header('if-match') ?? null,
+    );
     c.header('etag', page.etag);
     return c.json(page);
   });
@@ -314,7 +393,11 @@ export function contentRoutes(rt: Runtime, svc: Services) {
     const keys = pushKeys(agentPrefix(conn.id), externalId);
     const hash = sha256(up.body);
     await rt.storage.put(keys.file, up.body, up.contentType);
-    await rt.storage.put(keys.meta, JSON.stringify({ ...up.meta, name: up.name, contentType: up.contentType, path: externalId, hash }), 'application/json');
+    await rt.storage.put(
+      keys.meta,
+      JSON.stringify({ ...up.meta, name: up.name, contentType: up.contentType, path: externalId, hash }),
+      'application/json',
+    );
     const job: IngestJob = { connectorId: conn.id, externalId, op: 'upsert' };
     return c.json({ jobId: await rt.jobs.send(QUEUES.ingest, job), hash }, 202);
   });
@@ -330,10 +413,16 @@ export function contentRoutes(rt: Runtime, svc: Services) {
 
   /* ----------------------------------------------------------------- Chat ---- */
 
-  r.get('/api/chats', async (c) => c.json(await svc.chat.list(who(c), c.req.query('q'), c.req.query('workspaceId') || undefined)));
+  r.get('/api/chats', async (c) =>
+    c.json(await svc.chat.list(who(c), c.req.query('q'), c.req.query('workspaceId') || undefined)),
+  );
   r.get('/api/chats/:id', async (c) => c.json(await svc.chat.get(who(c), uuid(c.req.param('id')))));
   r.patch('/api/chats/:id', async (c) => {
-    await svc.chat.update(who(c), uuid(c.req.param('id')), await body(c, z.object({ title: z.string().min(1).max(200).optional(), pinned: z.boolean().optional() })));
+    await svc.chat.update(
+      who(c),
+      uuid(c.req.param('id')),
+      await body(c, z.object({ title: z.string().min(1).max(200).optional(), pinned: z.boolean().optional() })),
+    );
     return c.body(null, 204);
   });
   r.delete('/api/chats/:id', async (c) => {
@@ -342,7 +431,12 @@ export function contentRoutes(rt: Runtime, svc: Services) {
   });
   /** Thumbs up/down on an answer; the `messageId` comes from the `finish` chunk of `POST /api/chat`. */
   r.put('/api/chats/:id/messages/:messageId/feedback', async (c) => {
-    await svc.chat.feedback(who(c), uuid(c.req.param('id')), uuid(c.req.param('messageId')), await body(c, ChatFeedbackInput));
+    await svc.chat.feedback(
+      who(c),
+      uuid(c.req.param('id')),
+      uuid(c.req.param('messageId')),
+      await body(c, ChatFeedbackInput),
+    );
     return c.body(null, 204);
   });
 
@@ -361,9 +455,12 @@ export function contentRoutes(rt: Runtime, svc: Services) {
     // The web app sends its UI language as `Accept-Language`: it picks the language of error texts and is the
     // fallback language of answers to questions that show none (preference `answerLanguage` = auto).
     const locale = localeOf(c);
-    const events = svc.chat.ask(p, req, c.req.raw.signal, { uiLocale: requestedLocale(c.req.header('accept-language')) });
+    const events = svc.chat.ask(p, req, c.req.raw.signal, {
+      uiLocale: requestedLocale(c.req.header('accept-language')),
+    });
     const first = await events.next(); // errors before streaming (404, 403) become normal JSON errors
-    const localized = (ev: ChatEvent): ChatEvent => (ev.type === 'error' ? { ...ev, message: localizeError(ev.message, locale) } : ev);
+    const localized = (ev: ChatEvent): ChatEvent =>
+      ev.type === 'error' ? { ...ev, message: localizeError(ev.message, locale) } : ev;
     async function* all() {
       if (!first.done) yield localized(first.value);
       for await (const ev of events) yield localized(ev);
@@ -382,20 +479,33 @@ export function contentRoutes(rt: Runtime, svc: Services) {
 
   /* --------------------------------------------------------------- Drafts ---- */
 
-  const DraftInput = z.object({ title: z.string().min(1).max(500), content: z.string().max(2_000_000), chatId: z.uuid().nullable().optional(), workspaceId: z.uuid().nullable().optional() });
+  const DraftInput = z.object({
+    title: z.string().min(1).max(500),
+    content: z.string().max(2_000_000),
+    chatId: z.uuid().nullable().optional(),
+    workspaceId: z.uuid().nullable().optional(),
+  });
   r.get('/api/drafts', async (c) => c.json(await svc.chat.drafts(who(c), c.req.query('workspaceId') || undefined)));
   r.get('/api/drafts/:id', async (c) => {
     const v = c.req.query('version');
     return c.json(await svc.chat.draft(who(c), uuid(c.req.param('id')), v ? Number(v) : undefined));
   });
   r.post('/api/drafts', async (c) => c.json(await svc.chat.saveDraft(who(c), null, await body(c, DraftInput)), 201));
-  r.put('/api/drafts/:id', async (c) => c.json(await svc.chat.saveDraft(who(c), uuid(c.req.param('id')), await body(c, DraftInput))));
+  r.put('/api/drafts/:id', async (c) =>
+    c.json(await svc.chat.saveDraft(who(c), uuid(c.req.param('id')), await body(c, DraftInput))),
+  );
   r.delete('/api/drafts/:id', async (c) => {
     await svc.chat.deleteDraft(who(c), uuid(c.req.param('id')));
     return c.body(null, 204);
   });
   r.post('/api/drafts/:id/adopt', async (c) =>
-    c.json(await svc.chat.adopt(who(c), uuid(c.req.param('id')), await body(c, z.object({ spaceId: z.uuid(), path: WikiPageInput.shape.path })))),
+    c.json(
+      await svc.chat.adopt(
+        who(c),
+        uuid(c.req.param('id')),
+        await body(c, z.object({ spaceId: z.uuid(), path: WikiPageInput.shape.path })),
+      ),
+    ),
   );
 
   /* ---------------------------------------------------------------- Tasks ---- */
@@ -407,7 +517,8 @@ export function contentRoutes(rt: Runtime, svc: Services) {
     return c.json(t);
   });
   r.post('/api/tasks/:id/cancel', async (c) => {
-    if (!(await rt.tasks.requestCancel(c.req.param('id'), who(c).id))) throw new ServiceError(404, 'not_found', 'Aufgabe nicht gefunden');
+    if (!(await rt.tasks.requestCancel(c.req.param('id'), who(c).id)))
+      throw new ServiceError(404, 'not_found', 'Aufgabe nicht gefunden');
     return c.body(null, 202);
   });
 

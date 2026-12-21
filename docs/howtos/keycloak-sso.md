@@ -273,7 +273,7 @@ More on the Open WebUI side: [MCP server](../kb/12-mcp.md#open-webui).
 | API or MCP answers `401 invalid_token` to a Keycloak token       | Audience mapper missing, issuer differs, or the person never signed in to the web app | Add the audience mapper; use the same Keycloak address; sign in once                                                        |
 | Logout ends with a Keycloak error page                           | Post logout redirect URI not allowed                                                  | Add `<PUBLIC_URL>/login` or `+`                                                                                             |
 | Invitation answer `failed` mentioning `manage-users`             | Sync client may not create users                                                      | Assign `manage-users` to the `kb-sync` service account                                                                      |
-| `yacrag-agent login` says the IdP offers no device flow              | Device grant off                                                                      | Turn on "OAuth 2.0 Device Authorization Grant" on `kb-agent`                                                                |
+| `yacrag-agent login` says the IdP offers no device flow          | Device grant off                                                                      | Turn on "OAuth 2.0 Device Authorization Grant" on `kb-agent`                                                                |
 
 ## See also
 

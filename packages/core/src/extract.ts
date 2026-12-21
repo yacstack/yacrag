@@ -4,7 +4,16 @@ import { NodeHtmlMarkdown } from 'node-html-markdown';
 import type { Filetype, Reference } from '@yacrag/shared';
 import { checkZip } from './limits.ts';
 import { firstHeading, inlineTags, mdLinks, parseFrontmatter, wikilinks } from './markdown.ts';
-import { elementTexts, firstElement, firstElementText, firstText, removeSpans, startTags, stripTags, xmlElements } from './scan.ts';
+import {
+  elementTexts,
+  firstElement,
+  firstElementText,
+  firstText,
+  removeSpans,
+  startTags,
+  stripTags,
+  xmlElements,
+} from './scan.ts';
 import type { Extracted, Extractor, Section } from './types.ts';
 
 /* --------------------------------------------------------- Markdown ---- */
@@ -61,7 +70,13 @@ export function markdownSections(md: string): Section[] {
     }
     const isList = /^\s*([-*+]|\d+[.)])\s+/.test(line);
     const isTable = /^\s*\|/.test(line);
-    const next: Section['kind'] = isTable ? 'table' : isList ? 'list' : kind === 'list' && /^\s{2,}/.test(line) ? 'list' : 'paragraph';
+    const next: Section['kind'] = isTable
+      ? 'table'
+      : isList
+        ? 'list'
+        : kind === 'list' && /^\s{2,}/.test(line)
+          ? 'list'
+          : 'paragraph';
     if (buf.length && next !== kind && !(kind === 'list' && next === 'paragraph' && /^\s{2,}/.test(line))) flush();
     kind = next;
     buf.push(line);
@@ -79,8 +94,16 @@ function referencesOf(text: string): Reference[] {
 
 /** Frontmatter keys that become keywords or tags (Obsidian conventions). */
 function listOf(v: unknown): string[] {
-  if (Array.isArray(v)) return v.map(String).map((s) => s.trim()).filter(Boolean);
-  if (typeof v === 'string') return v.split(',').map((s) => s.trim()).filter(Boolean);
+  if (Array.isArray(v))
+    return v
+      .map(String)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  if (typeof v === 'string')
+    return v
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
   return [];
 }
 
@@ -142,7 +165,13 @@ export const imageAltText = (alt: string | undefined) => {
 
 const nhm = new NodeHtmlMarkdown({ ignore: ['script', 'style', 'nav', 'footer', 'noscript'] });
 // Every collection: table cells and links have their own image translator.
-for (const c of [nhm.translators, nhm.tableTranslators, nhm.tableRowTranslators, nhm.tableCellTranslators, nhm.aTagTranslators])
+for (const c of [
+  nhm.translators,
+  nhm.tableTranslators,
+  nhm.tableRowTranslators,
+  nhm.tableCellTranslators,
+  nhm.aTagTranslators,
+])
   c.set('img', ({ node }) => ({ content: imageAltText(node.getAttribute('alt')), recurse: false }));
 
 /** `<meta>` tags and `<title>` of an HTML page (A09). Linear scanners: the page is untrusted. */
@@ -351,7 +380,8 @@ async function xlsxRows(zip: JSZip): Promise<{ sheet: string; rows: string[][] }
   return out;
 }
 
-const csvLine = (cells: string[]) => cells.map((c) => (/[",\n;]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(', ');
+const csvLine = (cells: string[]) =>
+  cells.map((c) => (/[",\n;]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(', ');
 
 export const xlsxExtractor: Extractor = {
   name: 'xlsx',
@@ -423,7 +453,11 @@ export const csvExtractor: Extractor = {
     const [head, ...rest] = rows;
     return {
       text: rows.map(csvLine).join('\n'),
-      sections: rest.map((r, i) => ({ text: csvLine(r), rows: [i + 2, i + 2] as [number, number], kind: 'row' as const })),
+      sections: rest.map((r, i) => ({
+        text: csvLine(r),
+        rows: [i + 2, i + 2] as [number, number],
+        kind: 'row' as const,
+      })),
       metatags: {},
       links: [],
       keywords: [],

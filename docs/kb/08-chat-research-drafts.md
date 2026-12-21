@@ -114,12 +114,12 @@ A workspace has an optional `instructions` field (max 10,000 characters, set in 
 
 The preference `answerLanguage` (Preferences → Answers → Language, FR-CHT-11) adds one paragraph at the end of the system prompt (`answerLanguageInstruction` in [chat.ts](../../packages/services/src/chat.ts)):
 
-| Preference | Paragraph | Wins over |
-| --- | --- | --- |
-| `de`, `en` | Always answer in German / English, whatever the language of question and sources | Language rules of the instance prompt and the workspace instructions |
+| Preference       | Paragraph                                                                                                                                                                    | Wins over                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `de`, `en`       | Always answer in German / English, whatever the language of question and sources                                                                                             | Language rules of the instance prompt and the workspace instructions                         |
 | `auto` (default) | Answer in the language of the question (FR-CHT-07), whatever the language of the sources; if the question shows no language (one word, a name, a number), in the UI language | Nothing: a language set in the instance prompt or the workspace instructions stays in charge |
 
-The UI language comes from `Accept-Language` of `POST /api/chat` (the web app sends its UI language), else from the stored preference `uiLanguage`; without either the fallback sentence is left out. The fixed texts of an answer ("nothing found", "*Abgebrochen.*" / "*Stopped.*") follow the same choice: the preference, else the detected language of the question (`detectLanguage`, needs about 20 letters), else the UI language, else German. Research (`research.ts`) does not use the preference yet: it also runs for service keys, which have none. Length, style and personal instructions of the preferences are stored but not read by the chat yet.
+The UI language comes from `Accept-Language` of `POST /api/chat` (the web app sends its UI language), else from the stored preference `uiLanguage`; without either the fallback sentence is left out. The fixed texts of an answer ("nothing found", "_Abgebrochen._" / "_Stopped._") follow the same choice: the preference, else the detected language of the question (`detectLanguage`, needs about 20 letters), else the UI language, else German. Research (`research.ts`) does not use the preference yet: it also runs for service keys, which have none. Length, style and personal instructions of the preferences are stored but not read by the chat yet.
 
 ### Choosing the model
 

@@ -9,7 +9,9 @@ let member: string;
 beforeAll(async () => {
   h = await startHarness();
   ws = (await h.json('POST', '/api/admin/workspaces', { body: { name: 'Schlagworte' } })).id;
-  await h.json('POST', '/api/admin/mappings', { body: { idpGroup: 'kw-members', workspaceId: ws, workspaceRole: 'member', tenantRole: null } });
+  await h.json('POST', '/api/admin/mappings', {
+    body: { idpGroup: 'kw-members', workspaceId: ws, workspaceRole: 'member', tenantRole: null },
+  });
   member = await h.person('Kai', ['kw-members']);
   const name = 'reise.md';
   const md = '---\ntags: [Reisekosten, "#Spesen"]\n---\n# Reise\n\nDie Reisekosten rechnest du im Portal ab.';
@@ -35,7 +37,9 @@ describe('keywords', () => {
 
   it('the concept list and the taxonomist role are gone', async () => {
     expect((await h.call('GET', '/api/taxonomy/concepts')).status).toBe(404);
-    const res = await h.call('POST', '/api/admin/mappings', { body: { idpGroup: 'tax', workspaceId: null, workspaceRole: null, tenantRole: 'taxonomist' } });
+    const res = await h.call('POST', '/api/admin/mappings', {
+      body: { idpGroup: 'tax', workspaceId: null, workspaceRole: null, tenantRole: 'taxonomist' },
+    });
     expect(res.status).toBe(422);
   });
 });

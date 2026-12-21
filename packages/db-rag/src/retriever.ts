@@ -200,7 +200,10 @@ export class PgRetriever {
       // pgvector ≥ 0.8: keep scanning the HNSW index until enough rows pass the filter.
       await client.query(`SET LOCAL hnsw.iterative_scan = relaxed_order`);
       await client.query(`SET LOCAL hnsw.ef_search = ${Math.max(100, k)}`);
-      const ranked = await client.query<{ id: string; kind: string; r: string; raw: number }>(lists.join(' UNION ALL '), params);
+      const ranked = await client.query<{ id: string; kind: string; r: string; raw: number }>(
+        lists.join(' UNION ALL '),
+        params,
+      );
       const fused = fuseRrf(
         ranked.rows.map((h) => ({ id: h.id, kind: h.kind, rank: Number(h.r), raw: Number(h.raw) })),
         { rrfK, vectorWeight, keywordWeight, guaranteedTop: top, limit: opts.limit },

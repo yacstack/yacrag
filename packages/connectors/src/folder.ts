@@ -2,7 +2,14 @@ import { createHash } from 'node:crypto';
 import { readdir, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DEFAULT_MAX_DOCUMENT_BYTES, SourceUnreachableError, type ChangeEvent, type Connector, type RawDocument, type SourceRef } from '@yacrag/core';
+import {
+  DEFAULT_MAX_DOCUMENT_BYTES,
+  SourceUnreachableError,
+  type ChangeEvent,
+  type Connector,
+  type RawDocument,
+  type SourceRef,
+} from '@yacrag/core';
 import { globMatch } from '@yacrag/core';
 import { readFileLimited, type ConnectorLimits } from './limits.ts';
 
@@ -17,7 +24,14 @@ export interface FolderConfig {
   obsidian?: boolean;
 }
 
-export const DEFAULT_EXCLUDE = ['**/.git/**', '**/node_modules/**', '**/.obsidian/**', '**/.trash/**', '**/.DS_Store', '**/~$*'];
+export const DEFAULT_EXCLUDE = [
+  '**/.git/**',
+  '**/node_modules/**',
+  '**/.obsidian/**',
+  '**/.trash/**',
+  '**/.DS_Store',
+  '**/~$*',
+];
 
 /** Walks a directory tree; yields relative POSIX paths. */
 export async function* walk(root: string, dir = root): AsyncIterable<string> {
@@ -29,7 +43,8 @@ export async function* walk(root: string, dir = root): AsyncIterable<string> {
 }
 
 export const included = (path: string, include?: string[], exclude?: string[]) =>
-  (!include?.length || include.some((g) => globMatch(g, path))) && ![...DEFAULT_EXCLUDE, ...(exclude ?? [])].some((g) => globMatch(g, path) || globMatch(g, `/${path}`));
+  (!include?.length || include.some((g) => globMatch(g, path))) &&
+  ![...DEFAULT_EXCLUDE, ...(exclude ?? [])].some((g) => globMatch(g, path) || globMatch(g, `/${path}`));
 
 /**
  * Server path connector (G2): compares by size + modification time, the pipeline then by content hash
@@ -71,7 +86,9 @@ export class FolderConnector implements Connector {
     // Size checked before reading: an oversized file fails alone (DocumentTooLargeError), the run goes on.
     const s = await stat(full);
     const body = await readFileLimited(full, this.maxBytes, ref.externalId);
-    const uri = this.cfg.uriBase ? `${this.cfg.uriBase.replace(/\/$/, '')}/${ref.externalId.split('/').map(encodeURIComponent).join('/')}` : pathToFileURL(full).href;
+    const uri = this.cfg.uriBase
+      ? `${this.cfg.uriBase.replace(/\/$/, '')}/${ref.externalId.split('/').map(encodeURIComponent).join('/')}`
+      : pathToFileURL(full).href;
     return {
       externalId: ref.externalId,
       uri,
@@ -88,7 +105,8 @@ export class FolderConnector implements Connector {
     try {
       await this.ensureRoot();
       let n = 0;
-      for await (const p of walk(this.cfg.path)) if (included(p, this.cfg.include, this.cfg.exclude) && ++n >= 1000) break;
+      for await (const p of walk(this.cfg.path))
+        if (included(p, this.cfg.include, this.cfg.exclude) && ++n >= 1000) break;
       return { ok: true, message: `${n >= 1000 ? '1000+' : n} Dateien gefunden` };
     } catch (e) {
       return { ok: false, message: (e as Error).message };

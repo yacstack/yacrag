@@ -35,7 +35,8 @@ const M = defineMessages({
     typesSaved: 'Dokumentarten gespeichert',
     saveFailed: 'Speichern fehlgeschlagen',
     docTypes: 'Dokumentarten',
-    docTypesHint: 'Die KI ordnet jedes Dokument genau einer dieser Arten zu, außer die Quelle liefert eine passende (Feld documentType oder type).',
+    docTypesHint:
+      'Die KI ordnet jedes Dokument genau einer dieser Arten zu, außer die Quelle liefert eine passende (Feld documentType oder type).',
     remove: (x: string) => `${x} entfernen`,
     save: 'Speichern',
     addDocType: 'Dokumentart hinzufügen',
@@ -63,7 +64,8 @@ const M = defineMessages({
     typesSaved: 'Document types saved',
     saveFailed: 'Saving failed',
     docTypes: 'Document types',
-    docTypesHint: 'The AI assigns every document exactly one of these types, unless the source supplies a matching one (field documentType or type).',
+    docTypesHint:
+      'The AI assigns every document exactly one of these types, unless the source supplies a matching one (field documentType or type).',
     remove: (x: string) => `Remove ${x}`,
     save: 'Save',
     addDocType: 'Add document type',
@@ -132,7 +134,13 @@ function KeywordAreas() {
       <div className="small muted" style={{ marginBottom: 8 }}>
         {t.areasHint}
       </div>
-      <input className="input" placeholder={t.filter} value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 8 }} />
+      <input
+        className="input"
+        placeholder={t.filter}
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        style={{ marginBottom: 8 }}
+      />
       {tags.isPending ? <Loading /> : null}
       {tags.error ? <ErrorBox error={tags.error} /> : null}
       {tags.data && !tags.data.length ? <div className="small muted">{t.noTags}</div> : null}
@@ -153,7 +161,9 @@ function KeywordAreas() {
 function labelsOf(types: string[], labels: DocumentTypeLabels): DocumentTypeLabels {
   const out: DocumentTypeLabels = {};
   for (const type of types) {
-    const entry = Object.fromEntries(LOCALES.flatMap((l) => (labels[type]?.[l]?.trim() ? [[l, labels[type][l].trim()]] : [])));
+    const entry = Object.fromEntries(
+      LOCALES.flatMap((l) => (labels[type]?.[l]?.trim() ? [[l, labels[type][l].trim()]] : [])),
+    );
     if (Object.keys(entry).length) out[type] = entry;
   }
   return out;
@@ -177,7 +187,8 @@ function DocumentTypes({ canEdit }: { canEdit: boolean }) {
   const stored = settings.data?.documentTypes ?? [];
   const changed =
     JSON.stringify(types) !== JSON.stringify(stored) ||
-    JSON.stringify(labelsOf(types, labels)) !== JSON.stringify(labelsOf(types, settings.data?.documentTypeLabels ?? {}));
+    JSON.stringify(labelsOf(types, labels)) !==
+      JSON.stringify(labelsOf(types, settings.data?.documentTypeLabels ?? {}));
   const setLabel = (type: string, locale: Locale, value: string) =>
     setLabels((cur) => ({ ...cur, [type]: { ...cur[type], [locale]: value } }));
   useUnsaved(Boolean(settings.data) && (changed || input.trim() !== ''));

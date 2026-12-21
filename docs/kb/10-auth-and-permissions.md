@@ -131,13 +131,13 @@ The 8-hour limit matters for Shibboleth: SAML has no query API, so a removal the
 
 The dev realm template is [realm-kb.json](../../docker/keycloak/realm-kb.json).
 
-| Client                                                   | Purpose             | Settings                                                                                                                               |
-| -------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Web app client (`AUTH_CLIENT_ID`, dev `kb-web`)          | Browser login       | Confidential, standard flow (Authorization Code), PKCE S256, redirect URI `<PUBLIC_URL>/api/auth/callback/keycloak`                    |
-|                                                          | Groups mapper       | Group membership mapper, claim name `groups`, full path off, in ID token, access token and userinfo                                    |
-|                                                          | Audience mapper     | Adds the client's own ID as audience to access tokens, so bearer tokens are accepted (see below)                                       |
-| Group sync client (`AUTH_SYNC_CLIENT_ID`, dev `kb-sync`) | Periodic group sync | Confidential, service account enabled, realm-management roles `view-users` and `query-groups` (the template also grants `query-users`) |
-| Sync agent client (dev `kb-agent`)                       | `yacrag-agent login`    | Public client, OAuth 2.0 Device Authorization Grant enabled, audience mapper for the web client ID                                     |
+| Client                                                   | Purpose              | Settings                                                                                                                               |
+| -------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Web app client (`AUTH_CLIENT_ID`, dev `kb-web`)          | Browser login        | Confidential, standard flow (Authorization Code), PKCE S256, redirect URI `<PUBLIC_URL>/api/auth/callback/keycloak`                    |
+|                                                          | Groups mapper        | Group membership mapper, claim name `groups`, full path off, in ID token, access token and userinfo                                    |
+|                                                          | Audience mapper      | Adds the client's own ID as audience to access tokens, so bearer tokens are accepted (see below)                                       |
+| Group sync client (`AUTH_SYNC_CLIENT_ID`, dev `kb-sync`) | Periodic group sync  | Confidential, service account enabled, realm-management roles `view-users` and `query-groups` (the template also grants `query-users`) |
+| Sync agent client (dev `kb-agent`)                       | `yacrag-agent login` | Public client, OAuth 2.0 Device Authorization Grant enabled, audience mapper for the web client ID                                     |
 
 Configuration: `AUTH_PROVIDER=keycloak`, `AUTH_ISSUER` (realm URL, e.g. `https://idp.example.de/realms/kb`), `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_SYNC_CLIENT_ID`, `AUTH_SYNC_CLIENT_SECRET`.
 

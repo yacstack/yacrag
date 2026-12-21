@@ -104,7 +104,12 @@ export function firstText(xml: string, tag: string): string | undefined {
  * Every XML element that opens with `<name` followed by space, `>` or `/>`: its attribute text and its inner
  * text (undefined when self-closing). Elements without a close tag are skipped; the close tag is searched once.
  */
-export function* xmlElements(xml: string, name: string, from = 0, to = xml.length): Generator<{ attrs: string; inner?: string }> {
+export function* xmlElements(
+  xml: string,
+  name: string,
+  from = 0,
+  to = xml.length,
+): Generator<{ attrs: string; inner?: string }> {
   const open = `<${name}`;
   const close = `</${name}>`;
   let noClose = false;

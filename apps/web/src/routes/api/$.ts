@@ -71,7 +71,13 @@ async function proxy(request: Request): Promise<Response> {
   } catch (e) {
     if (request.signal.aborted) return new Response(null, { status: 499 });
     const err = e as Error & { cause?: { message?: string; code?: string } };
-    console.error('api proxy: upstream failed', target.origin, err.message, err.cause?.code ?? '', err.cause?.message ?? '');
+    console.error(
+      'api proxy: upstream failed',
+      target.origin,
+      err.message,
+      err.cause?.code ?? '',
+      err.cause?.message ?? '',
+    );
     // Same language rule as the API's own errors: German unless the caller asks for English.
     const locale = preferredLocale(request.headers.get('accept-language'));
     return Response.json(
@@ -97,6 +103,14 @@ const handler = ({ request }: { request: Request }) => proxy(request);
 
 export const Route = createFileRoute('/api/$')({
   server: {
-    handlers: { GET: handler, HEAD: handler, POST: handler, PUT: handler, PATCH: handler, DELETE: handler, OPTIONS: handler },
+    handlers: {
+      GET: handler,
+      HEAD: handler,
+      POST: handler,
+      PUT: handler,
+      PATCH: handler,
+      DELETE: handler,
+      OPTIONS: handler,
+    },
   },
 });

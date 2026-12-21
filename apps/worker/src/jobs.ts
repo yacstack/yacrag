@@ -1,8 +1,25 @@
 import { createGroupSource, syncAllGroups } from '@yacrag/auth';
-import { GRAPH_SUBSCRIPTION_DAYS, GraphError, agentPrefix, copyKeys, copyPrefix, pushPrefix, uploadPrefix, type SharepointConnector } from '@yacrag/connectors';
+import {
+  GRAPH_SUBSCRIPTION_DAYS,
+  GraphError,
+  agentPrefix,
+  copyKeys,
+  copyPrefix,
+  pushPrefix,
+  uploadPrefix,
+  type SharepointConnector,
+} from '@yacrag/connectors';
 import { SourceUnreachableError, log } from '@yacrag/core';
 import type { StoredConnector } from '@yacrag/db-app';
-import { QUEUES, type CleanupJob, type IngestJob, type PushJob, type PushSubscription, type SyncJob, type TaskJob } from '@yacrag/db-rag';
+import {
+  QUEUES,
+  type CleanupJob,
+  type IngestJob,
+  type PushJob,
+  type PushSubscription,
+  type SyncJob,
+  type TaskJob,
+} from '@yacrag/db-rag';
 import { BUILTIN_SOURCE_TYPES, cronDue, type SyncStatus } from '@yacrag/shared';
 import { AdminService, graphHookUrl, newClientState, research, type Runtime } from '@yacrag/services';
 import { Indexer, type IndexerOptions } from './indexer.ts';
@@ -59,7 +76,8 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
     const def = await rt.app.connectors.get(job.connectorId);
     if (!def) return { skipped: 'connector gone' };
     // Switched off by the super admin: no run at all (also for webhooks and runs queued before).
-    if ((await new AdminService(rt).settings()).sourceTypesDisabled.includes(def.type)) return { skipped: 'type disabled' };
+    if ((await new AdminService(rt).settings()).sourceTypesDisabled.includes(def.type))
+      return { skipped: 'type disabled' };
     const lock = await rt.state.tryLock(def.id);
     if (!lock && job.trigger === 'webhook') {
       // A change arrived while a run was busy; that run may have listed past it, so try again shortly.
@@ -110,7 +128,9 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
         if (ev.op === 'delete') {
           if (await rt.docs.tx((cl) => rt.docs.deleteByExternal(cl, def.id, ev.ref.externalId))) {
             stats.deleted++;
-            await rt.docs.log(def.id, 'info', 'Entfernt: nicht mehr in der Quelle', ev.ref.externalId).catch(() => undefined);
+            await rt.docs
+              .log(def.id, 'info', 'Entfernt: nicht mehr in der Quelle', ev.ref.externalId)
+              .catch(() => undefined);
           }
           if (copying) await indexer.dropCopy(def.id, ev.ref.externalId);
           await report();
@@ -120,7 +140,8 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
         if (ev.op === 'keep') continue;
         checked++;
         if (!force && ev.version && known.get(ev.ref.externalId) === ev.version) {
-          if (copied && !copied.has(copyKeys(def.id, ev.ref.externalId).segment)) await indexer.copyOnly(def, conn, ev.ref);
+          if (copied && !copied.has(copyKeys(def.id, ev.ref.externalId).segment))
+            await indexer.copyOnly(def, conn, ev.ref);
           await report();
           continue;
         }
@@ -186,7 +207,14 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
     const out = await indexer.indexOne(def, conn, { externalId: job.externalId }, await indexer.context(def));
     if (pushWs && pushId !== null) {
       await rt.push.set(pushWs, pushId, {
-        status: out.kind === 'failed' ? 'failed' : out.kind === 'skipped' ? 'skipped' : out.kind === 'blocked' ? 'blocked' : 'indexed',
+        status:
+          out.kind === 'failed'
+            ? 'failed'
+            : out.kind === 'skipped'
+              ? 'skipped'
+              : out.kind === 'blocked'
+                ? 'blocked'
+                : 'indexed',
         documentId: out.kind === 'failed' ? null : out.documentId,
         message: out.kind === 'failed' || out.kind === 'blocked' ? out.message : null,
       });
@@ -201,7 +229,9 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
    * stays the fallback, so a failure here only costs speed; it is shown on the source.
    */
   async function push(job: PushJob) {
-    const defs = (await rt.app.connectors.list()).filter((c) => c.type === 'sharepoint' && (!job.connectorId || c.id === job.connectorId));
+    const defs = (await rt.app.connectors.list()).filter(
+      (c) => c.type === 'sharepoint' && (!job.connectorId || c.id === job.connectorId),
+    );
     for (const def of defs) await pushOne(def);
     return { sources: defs.length };
   }
@@ -226,7 +256,8 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
         log('info', 'push.removed', { connectorId: def.id, subscriptions: subs.length });
         return;
       }
-      if (!rt.c.PUBLIC_URL.startsWith('https://')) throw new Error('Push braucht eine öffentliche https-Adresse (PUBLIC_URL)');
+      if (!rt.c.PUBLIC_URL.startsWith('https://'))
+        throw new Error('Push braucht eine öffentliche https-Adresse (PUBLIC_URL)');
       const resources = await conn.pushResources();
       for (const s of subs.filter((x) => !resources.includes(x.resource))) await conn.unsubscribe(s.id);
       const until = new Date(Date.now() + GRAPH_SUBSCRIPTION_DAYS * 86400_000);
@@ -326,8 +357,18 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
       }
       if (job.kind === 'research') {
         const access = t.owner.startsWith('key:') ? null : await rt.app.memberships.accessOf(t.owner);
-        const allowed = (job.input.workspaceIds as string[]).filter((w) => !access || access.workspaces.some((x) => x.id === w));
-        const principal = { kind: 'user' as const, id: t.owner, name: t.owner, tenantRoles: [], scopes: null, actorType: 'mcp_client' as const, workspaces: allowed.map((id) => ({ id, name: id, role: 'member' as const })) };
+        const allowed = (job.input.workspaceIds as string[]).filter(
+          (w) => !access || access.workspaces.some((x) => x.id === w),
+        );
+        const principal = {
+          kind: 'user' as const,
+          id: t.owner,
+          name: t.owner,
+          tenantRoles: [],
+          scopes: null,
+          actorType: 'mcp_client' as const,
+          workspaces: allowed.map((id) => ({ id, name: id, role: 'member' as const })),
+        };
         const result = await research(rt, principal, String(job.input.query));
         // Cancelled meanwhile (tasks/cancel, lost access): the result is dropped.
         if (await rt.tasks.isCancelled(job.taskId)) return;

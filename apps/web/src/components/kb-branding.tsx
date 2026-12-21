@@ -22,7 +22,11 @@ const M = defineMessages({
  * The knowledge base whose look applies: the one chosen in the chat (`?kb=`, exactly one), else the standard
  * knowledge base of the workspace (its ID is the workspace ID). Several chosen = none of them.
  */
-export function brandingKb(kbs: KnowledgeBase[], kbParam: string | undefined, workspaceId: string | null): KnowledgeBase | null {
+export function brandingKb(
+  kbs: KnowledgeBase[],
+  kbParam: string | undefined,
+  workspaceId: string | null,
+): KnowledgeBase | null {
   const chosen = kbParam?.split(',').filter(Boolean) ?? [];
   if (chosen.length === 1) {
     const kb = kbs.find((k) => k.id === chosen[0]);
@@ -121,7 +125,13 @@ export function AccentField({
   return (
     <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 6 }}>
       <span style={{ width: 70 }}>{label}</span>
-      <input type="color" className="swatch-pick" value={shown} onChange={(e) => onChange(e.target.value)} aria-label={`${label}: ${t.custom}`} />
+      <input
+        type="color"
+        className="swatch-pick"
+        value={shown}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={`${label}: ${t.custom}`}
+      />
       <button type="button" className="btn sm" disabled={!value} onClick={() => onChange(null)}>
         {t.standard}
       </button>
@@ -129,7 +139,16 @@ export function AccentField({
         {kind === 'link' ? (
           <span style={{ color: shown, textDecoration: 'underline', fontSize: 12 }}>{t.link}</span>
         ) : (
-          <span style={{ background: shown, color: textOn(shown), padding: '3px 10px', borderRadius: 6, fontSize: 12, fontWeight: 600 }}>
+          <span
+            style={{
+              background: shown,
+              color: textOn(shown),
+              padding: '3px 10px',
+              borderRadius: 6,
+              fontSize: 12,
+              fontWeight: 600,
+            }}
+          >
             {t.sample}
           </span>
         )}

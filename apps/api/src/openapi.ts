@@ -24,10 +24,27 @@ import type { Env } from './http.ts';
  * wiki, push. Built from the same Zod schemas the handlers validate with. Admin endpoints are for the web app.
  */
 const schema = (s: z.ZodType) => z.toJSONSchema(s, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>;
-const json = (s: z.ZodType, description = 'OK') => ({ description, content: { 'application/json': { schema: schema(s) } } });
+const json = (s: z.ZodType, description = 'OK') => ({
+  description,
+  content: { 'application/json': { schema: schema(s) } },
+});
 const err = (description: string) => json(ApiError, description);
-const pathParam = (name: string, description: string) => ({ name, in: 'path', required: true, schema: { type: 'string' }, description });
-const etag = { 'If-Match': { name: 'If-Match', in: 'header', required: true, schema: { type: 'string' }, description: 'ETag der zuletzt gelesenen Fassung' } };
+const pathParam = (name: string, description: string) => ({
+  name,
+  in: 'path',
+  required: true,
+  schema: { type: 'string' },
+  description,
+});
+const etag = {
+  'If-Match': {
+    name: 'If-Match',
+    in: 'header',
+    required: true,
+    schema: { type: 'string' },
+    description: 'ETag der zuletzt gelesenen Fassung',
+  },
+};
 
 export function openApiDocument(c: Config) {
   return {
@@ -42,7 +59,11 @@ export function openApiDocument(c: Config) {
     components: {
       securitySchemes: {
         bearer: { type: 'http', scheme: 'bearer' },
-        webhook: { type: 'http', scheme: 'bearer', description: 'Webhook-Token der Quelle (kbwh_…), in der Administration angelegt' },
+        webhook: {
+          type: 'http',
+          scheme: 'bearer',
+          description: 'Webhook-Token der Quelle (kbwh_…), in der Administration angelegt',
+        },
       },
     },
     security: [{ bearer: [] }],
@@ -55,21 +76,37 @@ export function openApiDocument(c: Config) {
         },
       },
       '/api/documents/{id}': {
-        get: { summary: 'Dokument mit Attributen', parameters: [pathParam('id', 'Dokument-ID')], responses: { 200: json(DocumentAttributes), 404: err('Nicht gefunden') } },
+        get: {
+          summary: 'Dokument mit Attributen',
+          parameters: [pathParam('id', 'Dokument-ID')],
+          responses: { 200: json(DocumentAttributes), 404: err('Nicht gefunden') },
+        },
       },
       '/api/documents/{id}/text': {
-        get: { summary: 'Volltext eines Dokuments', parameters: [pathParam('id', 'Dokument-ID')], responses: { 200: { description: 'OK' }, 404: err('Nicht gefunden') } },
+        get: {
+          summary: 'Volltext eines Dokuments',
+          parameters: [pathParam('id', 'Dokument-ID')],
+          responses: { 200: { description: 'OK' }, 404: err('Nicht gefunden') },
+        },
       },
       '/api/kbs': {
         get: {
           summary: 'Wissensbasen der eigenen Workspaces; IDs für filters.kbIds',
-          parameters: [{ name: 'workspaceId', in: 'query', required: false, schema: { type: 'string', format: 'uuid' } }],
+          parameters: [
+            { name: 'workspaceId', in: 'query', required: false, schema: { type: 'string', format: 'uuid' } },
+          ],
           responses: { 200: json(z.array(KnowledgeBase)) },
         },
       },
-      '/api/wiki/spaces': { get: { summary: 'Wiki-Bereiche (Scope wiki:read)', responses: { 200: json(z.array(WikiSpace)) } } },
+      '/api/wiki/spaces': {
+        get: { summary: 'Wiki-Bereiche (Scope wiki:read)', responses: { 200: json(z.array(WikiSpace)) } },
+      },
       '/api/wiki/spaces/{id}/pages': {
-        get: { summary: 'Seiten eines Bereichs', parameters: [pathParam('id', 'Bereich')], responses: { 200: json(z.array(WikiPageSummary)) } },
+        get: {
+          summary: 'Seiten eines Bereichs',
+          parameters: [pathParam('id', 'Bereich')],
+          responses: { 200: json(z.array(WikiPageSummary)) },
+        },
         post: {
           summary: 'Seite anlegen (Scope wiki:write)',
           parameters: [pathParam('id', 'Bereich')],
@@ -78,21 +115,34 @@ export function openApiDocument(c: Config) {
         },
       },
       '/api/wiki/pages/{id}': {
-        get: { summary: 'Seite lesen (liefert ETag)', parameters: [pathParam('id', 'Seite')], responses: { 200: json(WikiPage), 404: err('Nicht gefunden') } },
+        get: {
+          summary: 'Seite lesen (liefert ETag)',
+          parameters: [pathParam('id', 'Seite')],
+          responses: { 200: json(WikiPage), 404: err('Nicht gefunden') },
+        },
         put: {
           summary: 'Seite ändern (Scope wiki:write, If-Match Pflicht)',
           parameters: [pathParam('id', 'Seite'), etag['If-Match']],
           requestBody: { content: { 'application/json': { schema: schema(WikiPageInput) } } },
           responses: { 200: json(WikiPage), 412: err('Inzwischen geändert'), 428: err('If-Match fehlt') },
         },
-        delete: { summary: 'Seite löschen (If-Match Pflicht)', parameters: [pathParam('id', 'Seite'), etag['If-Match']], responses: { 204: { description: 'Gelöscht' }, 412: err('Inzwischen geändert') } },
+        delete: {
+          summary: 'Seite löschen (If-Match Pflicht)',
+          parameters: [pathParam('id', 'Seite'), etag['If-Match']],
+          responses: { 204: { description: 'Gelöscht' }, 412: err('Inzwischen geändert') },
+        },
       },
       '/api/wiki/pages/{id}/versions': {
-        get: { summary: 'Versionen einer Seite', parameters: [pathParam('id', 'Seite')], responses: { 200: json(z.array(WikiVersion)) } },
+        get: {
+          summary: 'Versionen einer Seite',
+          parameters: [pathParam('id', 'Seite')],
+          responses: { 200: json(z.array(WikiVersion)) },
+        },
       },
       '/api/push/{workspaceId}/items/{externalId}': {
         put: {
-          summary: 'Dokument einliefern: in Dokumente, Medien oder das Wiki (Scope ingest:write, für das Wiki auch wiki:write; max. 25 MB)',
+          summary:
+            'Dokument einliefern: in Dokumente, Medien oder das Wiki (Scope ingest:write, für das Wiki auch wiki:write; max. 25 MB)',
           description:
             'Multipart mit `file` und optional `metadata` (JSON), oder roher Body mit `?name=` und optional Header `X-KB-Metadata` (Base64-JSON). Gleicher Inhalt → 200 unchanged. ' +
             '`target=dokumente` (Standard): Quelle „Uploads“, Ordner = Pfad der externalId. `target=medien`: dasselbe, nur Bilder, Audio, Video. ' +
@@ -101,13 +151,28 @@ export function openApiDocument(c: Config) {
           parameters: [
             pathParam('workspaceId', 'Workspace'),
             pathParam('externalId', 'Eigene ID des Systems, darf / enthalten'),
-            { name: 'target', in: 'query', required: false, schema: { type: 'string', enum: ['dokumente', 'medien', 'wiki'], default: 'dokumente' } },
-            { name: 'space', in: 'query', required: false, description: 'Wiki-Bereich (ID oder Kürzel), Pflicht bei target=wiki', schema: { type: 'string' } },
+            {
+              name: 'target',
+              in: 'query',
+              required: false,
+              schema: { type: 'string', enum: ['dokumente', 'medien', 'wiki'], default: 'dokumente' },
+            },
+            {
+              name: 'space',
+              in: 'query',
+              required: false,
+              description: 'Wiki-Bereich (ID oder Kürzel), Pflicht bei target=wiki',
+              schema: { type: 'string' },
+            },
           ],
           requestBody: {
             content: {
               'multipart/form-data': {
-                schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' }, metadata: schema(PushMetadata) }, required: ['file'] },
+                schema: {
+                  type: 'object',
+                  properties: { file: { type: 'string', format: 'binary' }, metadata: schema(PushMetadata) },
+                  required: ['file'],
+                },
               },
               'application/octet-stream': { schema: { type: 'string', format: 'binary' } },
             },
@@ -123,14 +188,23 @@ export function openApiDocument(c: Config) {
             422: err('Ziel passt nicht zur Datei (not_media, wiki_text_only)'),
           },
         },
-        delete: { summary: 'Dokument entfernen, wo es liegt (Wiki-Seiten: Scope wiki:write)', parameters: [pathParam('workspaceId', 'Workspace'), pathParam('externalId', 'ID')], responses: { 202: { description: 'Angenommen' } } },
+        delete: {
+          summary: 'Dokument entfernen, wo es liegt (Wiki-Seiten: Scope wiki:write)',
+          parameters: [pathParam('workspaceId', 'Workspace'), pathParam('externalId', 'ID')],
+          responses: { 202: { description: 'Angenommen' } },
+        },
       },
       '/api/push/{workspaceId}/status/{externalId}': {
-        get: { summary: 'Indexierungsstatus', parameters: [pathParam('workspaceId', 'Workspace'), pathParam('externalId', 'ID')], responses: { 200: json(PushStatus) } },
+        get: {
+          summary: 'Indexierungsstatus',
+          parameters: [pathParam('workspaceId', 'Workspace'), pathParam('externalId', 'ID')],
+          responses: { 200: json(PushStatus) },
+        },
       },
       '/api/hooks/sources/{id}': {
         post: {
-          summary: 'Webhook einer Quelle: startet einen Sync (Token der Quelle statt Schlüssel; mehrere Aufrufe kurz hintereinander = ein Lauf)',
+          summary:
+            'Webhook einer Quelle: startet einen Sync (Token der Quelle statt Schlüssel; mehrere Aufrufe kurz hintereinander = ein Lauf)',
           security: [{ webhook: [] }],
           parameters: [pathParam('id', 'Quelle')],
           responses: {

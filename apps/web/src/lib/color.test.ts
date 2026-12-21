@@ -23,7 +23,12 @@ describe('colours with readable text', () => {
   it('builds styles for badges and knowledge base chips; nothing for no colour', () => {
     expect(badgeStyle('#000000')).toEqual({ background: '#000000', color: '#ffffff' });
     expect(badgeStyle(null)).toBeUndefined();
-    expect(colorStyle('#d4a72c')).toEqual({ '--bg': '#d4a72c', background: '#d4a72c', borderColor: '#d4a72c', color: '#000000' });
+    expect(colorStyle('#d4a72c')).toEqual({
+      '--bg': '#d4a72c',
+      background: '#d4a72c',
+      borderColor: '#d4a72c',
+      color: '#000000',
+    });
     expect(colorStyle('bad')).toBeUndefined();
   });
 });

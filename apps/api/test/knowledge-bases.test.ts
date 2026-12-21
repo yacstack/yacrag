@@ -9,7 +9,11 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => h?.close(), 60_000);
 
-const kbsOf = async (workspaceId: string) => h.json<{ id: string; name: string; isDefault: boolean; color: string | null }[]>('GET', `/api/kbs?workspaceId=${workspaceId}`);
+const kbsOf = async (workspaceId: string) =>
+  h.json<{ id: string; name: string; isDefault: boolean; color: string | null }[]>(
+    'GET',
+    `/api/kbs?workspaceId=${workspaceId}`,
+  );
 
 describe('standard knowledge base', () => {
   it('every new workspace gets „Alle Inhalte“ with the workspace ID, listed first', async () => {
@@ -27,12 +31,28 @@ describe('standard knowledge base', () => {
   });
 
   it('carries a title and primary colours for light and dark, also for the standard one', async () => {
-    const body = { workspaceId: ws, name: 'Alles', title: '  Hochschul-Wissen ', accentLight: '#4a5c66', accentDark: '#80ba24' };
-    expect(await h.json('PUT', `/api/admin/kbs/${ws}`, { body })).toMatchObject({ title: 'Hochschul-Wissen', accentLight: '#4a5c66', accentDark: '#80ba24' });
-    expect((await kbsOf(ws))[0]).toMatchObject({ title: 'Hochschul-Wissen', accentLight: '#4a5c66', accentDark: '#80ba24' });
+    const body = {
+      workspaceId: ws,
+      name: 'Alles',
+      title: '  Hochschul-Wissen ',
+      accentLight: '#4a5c66',
+      accentDark: '#80ba24',
+    };
+    expect(await h.json('PUT', `/api/admin/kbs/${ws}`, { body })).toMatchObject({
+      title: 'Hochschul-Wissen',
+      accentLight: '#4a5c66',
+      accentDark: '#80ba24',
+    });
+    expect((await kbsOf(ws))[0]).toMatchObject({
+      title: 'Hochschul-Wissen',
+      accentLight: '#4a5c66',
+      accentDark: '#80ba24',
+    });
     const bad = await h.call('PUT', `/api/admin/kbs/${ws}`, { body: { ...body, accentDark: 'green' } });
     expect(bad.status).toBe(422);
-    const cleared = await h.json('PUT', `/api/admin/kbs/${ws}`, { body: { workspaceId: ws, name: 'Alles', title: '', color: '#1f6feb' } });
+    const cleared = await h.json('PUT', `/api/admin/kbs/${ws}`, {
+      body: { workspaceId: ws, name: 'Alles', title: '', color: '#1f6feb' },
+    });
     expect(cleared).toMatchObject({ title: null, accentLight: null, accentDark: null });
   });
 });
@@ -47,23 +67,34 @@ describe('own knowledge bases', () => {
   });
 
   it('accept a colour as #rrggbb only', async () => {
-    const bad = await h.call('POST', '/api/admin/kbs', { body: { workspaceId: ws, name: 'Bunt', sourceIds: [`upload-${ws}`], color: 'red' } });
+    const bad = await h.call('POST', '/api/admin/kbs', {
+      body: { workspaceId: ws, name: 'Bunt', sourceIds: [`upload-${ws}`], color: 'red' },
+    });
     expect([400, 422]).toContain(bad.status);
   });
 
   it('are created, coloured, updated and deleted', async () => {
-    const kb = await h.json('POST', '/api/admin/kbs', { body: { workspaceId: ws, name: 'Uploads', sourceIds: [`upload-${ws}`], color: '#d4a72c' } });
+    const kb = await h.json('POST', '/api/admin/kbs', {
+      body: { workspaceId: ws, name: 'Uploads', sourceIds: [`upload-${ws}`], color: '#d4a72c' },
+    });
     expect(kb).toMatchObject({ name: 'Uploads', color: '#d4a72c', isDefault: false });
-    const up = await h.json('PUT', `/api/admin/kbs/${kb.id}`, { body: { workspaceId: ws, name: 'Uploads 2', sourceIds: [`upload-${ws}`], color: null } });
+    const up = await h.json('PUT', `/api/admin/kbs/${kb.id}`, {
+      body: { workspaceId: ws, name: 'Uploads 2', sourceIds: [`upload-${ws}`], color: null },
+    });
     expect(up).toMatchObject({ name: 'Uploads 2', color: null });
     expect((await h.call('DELETE', `/api/admin/kbs/${kb.id}`)).status).toBe(204);
     expect((await kbsOf(ws)).map((k) => k.id)).toEqual([ws]);
   });
 
   it('only workspace admins change them', async () => {
-    await h.json('POST', '/api/admin/mappings', { body: { idpGroup: 'kb-members', workspaceId: ws, workspaceRole: 'member', tenantRole: null } });
+    await h.json('POST', '/api/admin/mappings', {
+      body: { idpGroup: 'kb-members', workspaceId: ws, workspaceRole: 'member', tenantRole: null },
+    });
     const member = await h.person('Mitglied', ['kb-members']);
-    const res = await h.call('POST', '/api/admin/kbs', { as: member, body: { workspaceId: ws, name: 'Nope', sourceIds: [`upload-${ws}`] } });
+    const res = await h.call('POST', '/api/admin/kbs', {
+      as: member,
+      body: { workspaceId: ws, name: 'Nope', sourceIds: [`upload-${ws}`] },
+    });
     expect(res.status).toBe(403);
     expect((await kbsOf(ws)).length).toBeGreaterThan(0);
   });
@@ -72,27 +103,38 @@ describe('own knowledge bases', () => {
 describe('contents of a knowledge base', () => {
   it('lists the documents the chat searches in it, and nothing outside', async () => {
     for (const name of ['eins.txt', 'zwei.txt']) {
-      const res = await h.call('PUT', `/api/uploads/${ws}/${name}`, { raw: { data: form(name, Buffer.from(`Inhalt ${name}`), 'text/plain') } });
+      const res = await h.call('PUT', `/api/uploads/${ws}/${name}`, {
+        raw: { data: form(name, Buffer.from(`Inhalt ${name}`), 'text/plain') },
+      });
       expect(res.status).toBe(202);
       await h.jobs.ingest({ connectorId: `upload-${ws}`, externalId: name, op: 'upsert' });
     }
-    const list = (kbId: string, q = '') => h.json<{ total: number; items: { title: string }[] }>('GET', `/api/documents?kbId=${kbId}${q}`);
-    const uploads = await h.json('POST', '/api/admin/kbs', { body: { workspaceId: ws, name: 'Dateien', sourceIds: [`upload-${ws}`] } });
+    const list = (kbId: string, q = '') =>
+      h.json<{ total: number; items: { title: string }[] }>('GET', `/api/documents?kbId=${kbId}${q}`);
+    const uploads = await h.json('POST', '/api/admin/kbs', {
+      body: { workspaceId: ws, name: 'Dateien', sourceIds: [`upload-${ws}`] },
+    });
     expect((await list(uploads.id)).total).toBe(2);
     expect((await list(uploads.id, '&q=zwei')).total).toBe(1);
     // The standard knowledge base holds everything of the workspace.
     expect((await list(ws)).total).toBe(2);
     // A folder that holds nothing: no documents, not the whole source.
-    const folder = await h.json('POST', '/api/admin/kbs', { body: { workspaceId: ws, name: 'Ordner', folders: [{ sourceId: `upload-${ws}`, path: 'nichts' }] } });
+    const folder = await h.json('POST', '/api/admin/kbs', {
+      body: { workspaceId: ws, name: 'Ordner', folders: [{ sourceId: `upload-${ws}`, path: 'nichts' }] },
+    });
     expect((await list(folder.id)).total).toBe(0);
   });
 
   it('an upload into a folder belongs to a knowledge base with that folder, titled by its file name', async () => {
     const name = 'Planung/drei.txt';
-    const res = await h.call('PUT', `/api/uploads/${ws}/${encodeURIComponent(name)}`, { raw: { data: form('drei.txt', Buffer.from('Inhalt drei'), 'text/plain') } });
+    const res = await h.call('PUT', `/api/uploads/${ws}/${encodeURIComponent(name)}`, {
+      raw: { data: form('drei.txt', Buffer.from('Inhalt drei'), 'text/plain') },
+    });
     expect(res.status).toBe(202);
     await h.jobs.ingest({ connectorId: `upload-${ws}`, externalId: name, op: 'upsert' });
-    const kb = await h.json('POST', '/api/admin/kbs', { body: { workspaceId: ws, name: 'Planung', folders: [{ sourceId: `upload-${ws}`, path: 'Planung' }] } });
+    const kb = await h.json('POST', '/api/admin/kbs', {
+      body: { workspaceId: ws, name: 'Planung', folders: [{ sourceId: `upload-${ws}`, path: 'Planung' }] },
+    });
     const docs = await h.json<{ total: number; items: { title: string }[] }>('GET', `/api/documents?kbId=${kb.id}`);
     expect(docs.items.map((d) => d.title)).toEqual(['drei']);
   });
@@ -100,9 +142,13 @@ describe('contents of a knowledge base', () => {
 
 describe('chats by knowledge base', () => {
   it('the chat list names the knowledge bases chosen in a chat, so the sidebar can file it', async () => {
-    const kb = await h.json<{ id: string }>('POST', '/api/admin/kbs', { body: { workspaceId: ws, name: 'Chatgruppe', sourceIds: [`upload-${ws}`] } });
+    const kb = await h.json<{ id: string }>('POST', '/api/admin/kbs', {
+      body: { workspaceId: ws, name: 'Chatgruppe', sourceIds: [`upload-${ws}`] },
+    });
     const ask = async (message: string, kbIds?: string[]) => {
-      const res = await h.call('POST', '/api/chat', { body: { message, workspaceId: ws, ...(kbIds ? { filters: { kbIds } } : {}) } });
+      const res = await h.call('POST', '/api/chat', {
+        body: { message, workspaceId: ws, ...(kbIds ? { filters: { kbIds } } : {}) },
+      });
       expect(res.status).toBe(200);
       await res.text();
     };

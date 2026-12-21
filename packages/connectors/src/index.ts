@@ -93,7 +93,12 @@ export function resolveS3Source(
     throw new Error('Der Plattform-Bucket kann keine Quelle sein');
   }
   return {
-    cfg: { ...cfg, endpoint, region: cfg.region ?? platform.region, forcePathStyle: cfg.forcePathStyle ?? platform.forcePathStyle },
+    cfg: {
+      ...cfg,
+      endpoint,
+      region: cfg.region ?? platform.region,
+      forcePathStyle: cfg.forcePathStyle ?? platform.forcePathStyle,
+    },
     creds: { accessKeyId: platform.accessKeyId, secretAccessKey: platform.secretAccessKey },
   };
 }
@@ -111,21 +116,34 @@ export function buildConnector(def: ConnectorDef, secrets: Record<string, string
     case 'git':
       return new GitConnector(def.id, c as unknown as GitConfig, deps.workDir, secrets.token, limits);
     case 's3': {
-      if (publicOnly && c.platformCredentials) throw new Error('Plattform-Zugangsdaten können nur Mandanten-Admins verwenden');
+      if (publicOnly && c.platformCredentials)
+        throw new Error('Plattform-Zugangsdaten können nur Mandanten-Admins verwenden');
       const s3 = resolveS3Source(c as unknown as S3SourceConfig, secrets, deps.platformS3);
       return new S3Connector(def.id, s3.cfg, s3.creds, limits);
     }
     case 'bookstack':
       return new WikiAdapterConnector(
         def.id,
-        new BookstackAdapter(c as { baseUrl: string; books?: string[] }, secrets.tokenId ?? '', secrets.tokenSecret ?? '', deps.maxDocumentBytes, publicOnly, deps.domains),
+        new BookstackAdapter(
+          c as { baseUrl: string; books?: string[] },
+          secrets.tokenId ?? '',
+          secrets.tokenSecret ?? '',
+          deps.maxDocumentBytes,
+          publicOnly,
+          deps.domains,
+        ),
       );
     case 'moodle':
       return new MoodleConnector(def.id, c as unknown as MoodleConfig, secrets.token ?? '', limits);
     case 'web':
       return new WebConnector(def.id, c as unknown as WebConfig, limits);
     case 'webdav':
-      return new WebdavConnector(def.id, c as unknown as WebdavConfig, { username: secrets.username, password: secrets.password }, limits);
+      return new WebdavConnector(
+        def.id,
+        c as unknown as WebdavConfig,
+        { username: secrets.username, password: secrets.password },
+        limits,
+      );
     case 'sharepoint':
       return new SharepointConnector(
         def.id,
@@ -135,7 +153,13 @@ export function buildConnector(def: ConnectorDef, secrets: Record<string, string
         limits,
       );
     case 'agent':
-      return new StoragePrefixConnector(def.id, 'agent', deps.storage, agentPrefix(def.id), (id) => `agent://${def.id}/${id}`);
+      return new StoragePrefixConnector(
+        def.id,
+        'agent',
+        deps.storage,
+        agentPrefix(def.id),
+        (id) => `agent://${def.id}/${id}`,
+      );
     default:
       throw new Error(`No connector for type ${def.type}`);
   }

@@ -17,7 +17,16 @@ import { detectLanguage, isImage, isMedia, mimeOf } from './detect.ts';
 import { emptyExtract, extractDocument } from './extract.ts';
 import { DocumentTooLargeError } from './limits.ts';
 import { parseFrontmatter, withFrontmatter } from './markdown.ts';
-import type { Embedder, Extracted, LlmProvider, OcrEngine, RawDocument, Tagger, Transcriber, TranscriptSegment } from './types.ts';
+import type {
+  Embedder,
+  Extracted,
+  LlmProvider,
+  OcrEngine,
+  RawDocument,
+  Tagger,
+  Transcriber,
+  TranscriptSegment,
+} from './types.ts';
 import { blockedMessage, validateFile, type Validation } from './validate.ts';
 
 /** Everything the pipeline needs to know about the source and the instance. */
@@ -116,7 +125,17 @@ const DEFAULT_MAPPING: Record<string, string> = {
 };
 
 const asList = (v: unknown): string[] =>
-  Array.isArray(v) ? v.map(String).map((s) => s.trim()).filter(Boolean) : typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  Array.isArray(v)
+    ? v
+        .map(String)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : typeof v === 'string'
+      ? v
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
 
 const asDate = (v: unknown): string | null => {
   if (v instanceof Date) return v.toISOString().slice(0, 10);
@@ -127,7 +146,13 @@ const asDate = (v: unknown): string | null => {
 };
 
 /** The Markdown of a sidecar (FR-MED-02): derivedFrom, version, OCR engine, time, edited flag. */
-export function sidecarMarkdown(p: { imageKey: string; etag: string; engine: string; text: string; description?: string }): string {
+export function sidecarMarkdown(p: {
+  imageKey: string;
+  etag: string;
+  engine: string;
+  text: string;
+  description?: string;
+}): string {
   const body = [
     p.text ? `## Text\n\n${p.text}` : '## Text\n\n_Kein Text erkannt._',
     p.description ? `## Bildbeschreibung\n\n${p.description}` : '',
@@ -135,7 +160,13 @@ export function sidecarMarkdown(p: { imageKey: string; etag: string; engine: str
     .filter(Boolean)
     .join('\n\n');
   return withFrontmatter(
-    { derivedFrom: p.imageKey, derivedFromVersion: p.etag, ocrEngine: p.engine, ocrAt: new Date().toISOString(), edited: false },
+    {
+      derivedFrom: p.imageKey,
+      derivedFromVersion: p.etag,
+      ocrEngine: p.engine,
+      ocrAt: new Date().toISOString(),
+      edited: false,
+    },
     body,
   );
 }
@@ -146,7 +177,14 @@ async function imageText(raw: RawDocument, filetype: Filetype, ctx: PipelineCont
     const { data, body } = parseFrontmatter(ctx.existingSidecar);
     // A sidecar is current when it belongs to this image version, or a person corrected it (edited: true).
     if (data.derivedFromVersion === raw.version || data.edited === true) {
-      return withOcrLanguage({ ...emptyExtract(`sidecar:${String(data.ocrEngine ?? 'manual')}`), text: body, sections: [{ text: body, kind: 'paragraph' }] }, sidecarText(body));
+      return withOcrLanguage(
+        {
+          ...emptyExtract(`sidecar:${String(data.ocrEngine ?? 'manual')}`),
+          text: body,
+          sections: [{ text: body, kind: 'paragraph' }],
+        },
+        sidecarText(body),
+      );
     }
   }
   const mime = mimeOf(filetype);
@@ -154,7 +192,10 @@ async function imageText(raw: RawDocument, filetype: Filetype, ctx: PipelineCont
   const md = sidecarMarkdown({ imageKey: raw.externalId, etag: raw.version, engine: ctx.ocr.name, text, description });
   if (ctx.writeSidecar) await ctx.writeSidecar(raw.externalId, md);
   const body = parseFrontmatter(md).body;
-  return withOcrLanguage({ ...emptyExtract(`ocr:${ctx.ocr.name}`), text: body, sections: [{ text: body, kind: 'paragraph' }] }, text);
+  return withOcrLanguage(
+    { ...emptyExtract(`ocr:${ctx.ocr.name}`), text: body, sections: [{ text: body, kind: 'paragraph' }] },
+    text,
+  );
 }
 
 /** The recognised text of a sidecar body: the section `## Text` without the German headings and the description. */
@@ -213,7 +254,11 @@ async function mediaText(raw: RawDocument, mime: string, ctx: PipelineContext): 
 }
 
 /** Embeds `texts`, taking vectors from `known` where the text is unchanged; only the rest goes to the embedder. */
-export async function embedReusing(texts: string[], embedder: Embedder, known?: Map<string, number[]>): Promise<number[][]> {
+export async function embedReusing(
+  texts: string[],
+  embedder: Embedder,
+  known?: Map<string, number[]>,
+): Promise<number[][]> {
   const out: (number[] | undefined)[] = texts.map((t) => known?.get(t));
   const missing = [...new Set(texts.filter((_, i) => !out[i]))];
   if (missing.length) {
@@ -229,7 +274,8 @@ export async function embedReusing(texts: string[], embedder: Embedder, known?: 
  * caller's job, in one transaction with the cursor.
  */
 export async function processDocument(raw: RawDocument, ctx: PipelineContext): Promise<PipelineResult> {
-  if (ctx.maxDocumentBytes && raw.body.length > ctx.maxDocumentBytes) throw new DocumentTooLargeError(raw.externalId, raw.body.length, ctx.maxDocumentBytes);
+  if (ctx.maxDocumentBytes && raw.body.length > ctx.maxDocumentBytes)
+    throw new DocumentTooLargeError(raw.externalId, raw.body.length, ctx.maxDocumentBytes);
   const validation = await (ctx.validate ?? validateFile)(raw.body, raw.name, raw.mimeType);
   if (validation.verdict === 'blocked') return blockedResult(raw, ctx, validation);
   const filetype = validation.filetype;
@@ -259,11 +305,21 @@ export async function processDocument(raw: RawDocument, ctx: PipelineContext): P
   const text = extracted.text;
   const name = raw.name.replace(/\.[^.]+$/, '');
   const title = String(mapped.title ?? raw.title ?? extracted.title ?? name).slice(0, 500) || name || raw.externalId;
-  const language = typeof mapped.language === 'string' && /^[a-z]{2}$/.test(mapped.language) ? mapped.language : detectLanguage(text || title);
+  const language =
+    typeof mapped.language === 'string' && /^[a-z]{2}$/.test(mapped.language)
+      ? mapped.language
+      : detectLanguage(text || title);
 
   // Tags: from the source (frontmatter, SharePoint, BookStack, inline #tags) plus keywords of the language model.
   const sourceTags = [...new Set([...asList(mapped.tags), ...(raw.sourceTags ?? []), ...asList(fm.inlineTags)])];
-  const { tags, unmapped } = await ctx.tagger.tag({ title, text, sourceTags, workspaceIds: ctx.connector.workspaceIds, instructions: ctx.prompts?.keywords, language });
+  const { tags, unmapped } = await ctx.tagger.tag({
+    title,
+    text,
+    sourceTags,
+    workspaceIds: ctx.connector.workspaceIds,
+    instructions: ctx.prompts?.keywords,
+    language,
+  });
 
   const keywords = [...new Set([...asList(mapped.keywords), ...extracted.keywords])].slice(0, 50);
   const documentType =
@@ -282,14 +338,23 @@ export async function processDocument(raw: RawDocument, ctx: PipelineContext): P
     path: raw.path,
     filetype,
   });
-  const strategy = (choice.strategy === 'auto' ? resolveAuto(filetype, extracted, ctx.autoMap) : choice.strategy) as Exclude<ChunkStrategy, 'auto'>;
+  const strategy = (
+    choice.strategy === 'auto' ? resolveAuto(filetype, extracted, ctx.autoMap) : choice.strategy
+  ) as Exclude<ChunkStrategy, 'auto'>;
   const invalid = validateParams(strategy, choice.params);
   if (invalid) throw new Error(`Chunking ${strategy}: ${invalid}`);
   const embed = (t: string[]) => ctx.embedder.embed(t);
   const pieces = text.trim() ? await chunkDocument(extracted, strategy, choice.params, embed) : [];
-  const vectors = await embedReusing(pieces.map((p) => p.content), ctx.embedder, ctx.reuseEmbeddings);
+  const vectors = await embedReusing(
+    pieces.map((p) => p.content),
+    ctx.embedder,
+    ctx.reuseEmbeddings,
+  );
 
-  const summary = typeof mapped.summary === 'string' ? mapped.summary.slice(0, 2000) : await summarize(ctx.llm, title, text, ctx.prompts?.summary, language);
+  const summary =
+    typeof mapped.summary === 'string'
+      ? mapped.summary.slice(0, 2000)
+      : await summarize(ctx.llm, title, text, ctx.prompts?.summary, language);
   const now = new Date().toISOString();
   const tagList: Tag[] = tags;
 
@@ -312,7 +377,13 @@ export async function processDocument(raw: RawDocument, ctx: PipelineContext): P
     references: extracted.links,
     tags: tagList,
     keywords,
-    source: { type: ctx.connector.type, id: ctx.connector.id, externalId: raw.externalId, uri: raw.uri, path: raw.path },
+    source: {
+      type: ctx.connector.type,
+      id: ctx.connector.id,
+      externalId: raw.externalId,
+      uri: raw.uri,
+      path: raw.path,
+    },
     metatags,
     workspaceIds: ctx.connector.workspaceIds,
     documentType,
@@ -361,7 +432,9 @@ function blockedResult(raw: RawDocument, ctx: PipelineContext, validation: Valid
     filetype,
   });
   const empty = emptyExtract('blocked');
-  const strategy = (choice.strategy === 'auto' ? resolveAuto(filetype, empty, ctx.autoMap) : choice.strategy) as Exclude<ChunkStrategy, 'auto'>;
+  const strategy = (
+    choice.strategy === 'auto' ? resolveAuto(filetype, empty, ctx.autoMap) : choice.strategy
+  ) as Exclude<ChunkStrategy, 'auto'>;
   const types = ctx.documentTypes;
   return {
     attributes: {
@@ -383,13 +456,23 @@ function blockedResult(raw: RawDocument, ctx: PipelineContext, validation: Valid
       references: [],
       tags: [],
       keywords: [],
-      source: { type: ctx.connector.type, id: ctx.connector.id, externalId: raw.externalId, uri: raw.uri, path: raw.path },
+      source: {
+        type: ctx.connector.type,
+        id: ctx.connector.id,
+        externalId: raw.externalId,
+        uri: raw.uri,
+        path: raw.path,
+      },
       metatags: {},
       workspaceIds: ctx.connector.workspaceIds,
       documentType: types.includes('Sonstiges') ? 'Sonstiges' : (types.at(-1) ?? 'Sonstiges'),
       status: 'active',
       contentHash: sha256(raw.body),
-      chunking: { strategy, params: { size: choice.params.size, overlap: choice.params.overlap, unit: choice.params.unit }, chosenBy: choice.chosenBy },
+      chunking: {
+        strategy,
+        params: { size: choice.params.size, overlap: choice.params.overlap, unit: choice.params.unit },
+        chosenBy: choice.chosenBy,
+      },
     },
     chunks: [],
     extractor: 'validation',

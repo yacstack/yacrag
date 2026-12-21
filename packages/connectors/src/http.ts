@@ -1,4 +1,9 @@
-import { DEFAULT_MAX_DOCUMENT_BYTES, DocumentTooLargeError, SourceUnreachableError, collectLimited } from '@yacrag/core';
+import {
+  DEFAULT_MAX_DOCUMENT_BYTES,
+  DocumentTooLargeError,
+  SourceUnreachableError,
+  collectLimited,
+} from '@yacrag/core';
 import { publicFetch, type DomainRules } from './net-guard.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -29,7 +34,8 @@ export async function fetchWithRetry(
     } catch (e) {
       // A blocked or invalid address does not get better by waiting.
       if (e instanceof SourceUnreachableError) throw e;
-      if (attempt >= retries) throw new SourceUnreachableError(`${opts.label ?? 'Quelle'} nicht erreichbar: ${(e as Error).message}`);
+      if (attempt >= retries)
+        throw new SourceUnreachableError(`${opts.label ?? 'Quelle'} nicht erreichbar: ${(e as Error).message}`);
       await sleep(delay);
       delay = Math.min(delay * 2, 60_000);
       continue;
@@ -50,7 +56,12 @@ export async function fetchWithRetry(
  * as soon as more arrives, since the header may be missing or lie. Counts decoded bytes, so gzip bombs stop too.
  * With `truncate` the first `max` bytes are returned instead of an error (robots.txt).
  */
-export async function readBodyLimited(res: Response, max: number, label: string, opts: { truncate?: boolean } = {}): Promise<Buffer> {
+export async function readBodyLimited(
+  res: Response,
+  max: number,
+  label: string,
+  opts: { truncate?: boolean } = {},
+): Promise<Buffer> {
   const declared = Number(res.headers.get('content-length'));
   if (!opts.truncate && Number.isFinite(declared) && declared > max) {
     await res.body?.cancel().catch(() => undefined);
@@ -77,6 +88,8 @@ export async function readJsonLimited<T>(res: Response, label: string, max = DEF
 /** Throws "unreachable" (with re-auth flag on 401/403) for a failed response. */
 export async function ensureOk(res: Response, label: string): Promise<Response> {
   if (res.ok) return res;
-  const body = (await readBodyLimited(res, 4096, label, { truncate: true }).catch(() => Buffer.alloc(0))).toString('utf8').slice(0, 300);
+  const body = (await readBodyLimited(res, 4096, label, { truncate: true }).catch(() => Buffer.alloc(0)))
+    .toString('utf8')
+    .slice(0, 300);
   throw new SourceUnreachableError(`${label}: HTTP ${res.status} ${body}`, res.status === 401 || res.status === 403);
 }

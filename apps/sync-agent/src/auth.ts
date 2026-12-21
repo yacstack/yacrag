@@ -28,7 +28,10 @@ async function discover(issuer: string) {
 
 export async function deviceLogin(issuer: string, clientId: string, print: (s: string) => void): Promise<Credentials> {
   const ep = await discover(issuer);
-  const start = await fetch(ep.device, { method: 'POST', body: new URLSearchParams({ client_id: clientId, scope: 'openid profile email offline_access' }) });
+  const start = await fetch(ep.device, {
+    method: 'POST',
+    body: new URLSearchParams({ client_id: clientId, scope: 'openid profile email offline_access' }),
+  });
   const d = (await start.json()) as {
     device_code: string;
     user_code: string;
@@ -47,9 +50,18 @@ export async function deviceLogin(issuer: string, clientId: string, print: (s: s
     await new Promise((r) => setTimeout(r, interval));
     const res = await fetch(ep.token, {
       method: 'POST',
-      body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: d.device_code, client_id: clientId }),
+      body: new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+        device_code: d.device_code,
+        client_id: clientId,
+      }),
     });
-    const t = (await res.json()) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string };
+    const t = (await res.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+      error?: string;
+    };
     if (t.access_token) {
       const creds: Credentials = {
         issuer,
@@ -93,9 +105,19 @@ export async function accessToken(): Promise<string> {
     method: 'POST',
     body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: c.refreshToken, client_id: c.clientId }),
   });
-  const t = (await res.json()) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string };
+  const t = (await res.json()) as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+    error?: string;
+  };
   if (!t.access_token) throw new Error(`Sitzung abgelaufen (${t.error ?? res.status}): bitte \`yacrag-agent login\``);
-  const next = { ...c, accessToken: t.access_token, refreshToken: t.refresh_token ?? c.refreshToken, expiresAt: Date.now() + (t.expires_in ?? 300) * 1000 };
+  const next = {
+    ...c,
+    accessToken: t.access_token,
+    refreshToken: t.refresh_token ?? c.refreshToken,
+    expiresAt: Date.now() + (t.expires_in ?? 300) * 1000,
+  };
   await save(next);
   return next.accessToken;
 }

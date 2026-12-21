@@ -29,7 +29,8 @@ export function query<S extends z.ZodType>(c: Context, schema: S): z.infer<S> {
 }
 
 export const uuid = (v: string) => {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) throw new ServiceError(404, 'not_found', 'Nicht gefunden');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v))
+    throw new ServiceError(404, 'not_found', 'Nicht gefunden');
   return v;
 };
 

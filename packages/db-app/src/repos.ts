@@ -49,7 +49,13 @@ export class UserRepo {
   constructor(private readonly db: SqlClient) {}
 
   /** Creates or updates a user at login (FR-IAM-10: the ID is the stable IdP ID, never the address). */
-  async upsertLogin(u: { id: string; name: string; email: string | null; method: 'oidc' | 'password'; emailVerified?: boolean }) {
+  async upsertLogin(u: {
+    id: string;
+    name: string;
+    email: string | null;
+    method: 'oidc' | 'password';
+    emailVerified?: boolean;
+  }) {
     const t = now();
     await this.db.exec(
       upsertSql(
@@ -65,9 +71,10 @@ export class UserRepo {
 
   /** Users whose verified e-mail is `email` (lower case); they receive the grants for that address. */
   async idsByVerifiedEmail(email: string): Promise<string[]> {
-    const rows = await this.db.query<{ id: string; email_verified: unknown }>('SELECT id, email_verified FROM users WHERE email = ?', [
-      email.toLowerCase(),
-    ]);
+    const rows = await this.db.query<{ id: string; email_verified: unknown }>(
+      'SELECT id, email_verified FROM users WHERE email = ?',
+      [email.toLowerCase()],
+    );
     return rows.filter((r) => bool(r.email_verified)).map((r) => r.id);
   }
 
@@ -118,14 +125,18 @@ export class WorkspaceRepo {
     const id = randomUUID();
     const t = now();
     const instructions = input.instructions ?? null;
-    await this.db.exec('INSERT INTO workspaces (id, name, description, instructions, created_at) VALUES (?, ?, ?, ?, ?)', [
+    await this.db.exec(
+      'INSERT INTO workspaces (id, name, description, instructions, created_at) VALUES (?, ?, ?, ?, ?)',
+      [id, input.name, input.description ?? null, instructions, t],
+    );
+    return {
       id,
-      input.name,
-      input.description ?? null,
+      name: input.name,
+      description: input.description ?? null,
       instructions,
-      t,
-    ]);
-    return { id, name: input.name, description: input.description ?? null, instructions, analytics: false, createdAt: t.toISOString() };
+      analytics: false,
+      createdAt: t.toISOString(),
+    };
   }
 
   /** `instructions` undefined = unchanged. */
@@ -226,7 +237,20 @@ export class KnowledgeBaseRepo {
     const t = now();
     await this.db.exec(
       'INSERT INTO knowledge_bases (id, workspace_id, name, source_ids, wiki_space_ids, folders, color, analytics, title, accent_light, accent_dark, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, k.workspaceId, k.name, k.sourceIds, k.wikiSpaceIds, k.folders, k.color ?? null, Boolean(k.analytics), k.title ?? null, k.accentLight ?? null, k.accentDark ?? null, t],
+      [
+        id,
+        k.workspaceId,
+        k.name,
+        k.sourceIds,
+        k.wikiSpaceIds,
+        k.folders,
+        k.color ?? null,
+        Boolean(k.analytics),
+        k.title ?? null,
+        k.accentLight ?? null,
+        k.accentDark ?? null,
+        t,
+      ],
     );
     return {
       id,
@@ -244,7 +268,13 @@ export class KnowledgeBaseRepo {
   /** Creates the workspace's standard knowledge base (ID = workspace ID) if it is missing; an existing one stays. */
   async ensureDefault(workspaceId: string, name: string): Promise<void> {
     await this.db.exec(
-      upsertSql(this.db.dialect, 'knowledge_bases', ['id', 'workspace_id', 'name', 'source_ids', 'wiki_space_ids', 'folders', 'created_at'], ['id'], []),
+      upsertSql(
+        this.db.dialect,
+        'knowledge_bases',
+        ['id', 'workspace_id', 'name', 'source_ids', 'wiki_space_ids', 'folders', 'created_at'],
+        ['id'],
+        [],
+      ),
       [workspaceId, workspaceId, name, [], [], [], now()],
     );
   }
@@ -254,7 +284,18 @@ export class KnowledgeBaseRepo {
     return (
       (await this.db.exec(
         'UPDATE knowledge_bases SET name = ?, source_ids = ?, wiki_space_ids = ?, folders = ?, color = ?, analytics = ?, title = ?, accent_light = ?, accent_dark = ? WHERE id = ?',
-        [k.name, k.sourceIds, k.wikiSpaceIds, k.folders, k.color ?? null, Boolean(k.analytics), k.title ?? null, k.accentLight ?? null, k.accentDark ?? null, id],
+        [
+          k.name,
+          k.sourceIds,
+          k.wikiSpaceIds,
+          k.folders,
+          k.color ?? null,
+          Boolean(k.analytics),
+          k.title ?? null,
+          k.accentLight ?? null,
+          k.accentDark ?? null,
+          id,
+        ],
       )) > 0
     );
   }
@@ -353,12 +394,20 @@ export class MembershipRepo {
     const t = now();
     return this.db.tx(async (r) => {
       if (opts.emailGrants !== false) {
-        const byMail = await r.query<{ workspace_id: string | null; workspace_role: WorkspaceRole | null; tenant_role: TenantRole | null; email_verified: unknown }>(
+        const byMail = await r.query<{
+          workspace_id: string | null;
+          workspace_role: WorkspaceRole | null;
+          tenant_role: TenantRole | null;
+          email_verified: unknown;
+        }>(
           `SELECT g.workspace_id, g.workspace_role, g.tenant_role, u.email_verified FROM email_grants g
            JOIN users u ON u.email = g.email WHERE u.id = ?`,
           [userId],
         );
-        mergeGrants(g, byMail.filter((x) => bool(x.email_verified)));
+        mergeGrants(
+          g,
+          byMail.filter((x) => bool(x.email_verified)),
+        );
       }
       const before = await r.query<{ n: number }>('SELECT count(*) AS n FROM memberships WHERE user_id = ?', [userId]);
       await r.exec('DELETE FROM user_groups WHERE user_id = ?', [userId]);
@@ -385,16 +434,21 @@ export class MembershipRepo {
 
   /** Re-applies mappings and e-mail grants to the stored groups of every IdP user (after either changed). */
   async reapplyAll(mappings: GroupMapping[]): Promise<void> {
-    const rows = await this.db.query<{ user_id: string; idp_group: string }>('SELECT user_id, idp_group FROM user_groups');
+    const rows = await this.db.query<{ user_id: string; idp_group: string }>(
+      'SELECT user_id, idp_group FROM user_groups',
+    );
     const byUser = new Map<string, string[]>();
-    for (const u of await this.db.query<{ id: string }>(`SELECT id FROM users WHERE method = 'oidc'`)) byUser.set(u.id, []);
+    for (const u of await this.db.query<{ id: string }>(`SELECT id FROM users WHERE method = 'oidc'`))
+      byUser.set(u.id, []);
     for (const r of rows) byUser.set(r.user_id, [...(byUser.get(r.user_id) ?? []), r.idp_group]);
     for (const [user, groups] of byUser) await this.applyGroups(user, groups, mappings);
   }
 
   /** Re-applies mappings and e-mail grants to one user's stored groups (after a grant for them changed). */
   async reapplyUser(userId: string, mappings: GroupMapping[]): Promise<void> {
-    const rows = await this.db.query<{ idp_group: string }>('SELECT idp_group FROM user_groups WHERE user_id = ?', [userId]);
+    const rows = await this.db.query<{ idp_group: string }>('SELECT idp_group FROM user_groups WHERE user_id = ?', [
+      userId,
+    ]);
     await this.applyGroups(
       userId,
       rows.map((r) => r.idp_group),
@@ -416,7 +470,13 @@ export class MembershipRepo {
   }
 
   async list(workspaceId?: string) {
-    return this.db.query<{ user_id: string; user_name: string; workspace_id: string; role: WorkspaceRole; synced_at: unknown }>(
+    return this.db.query<{
+      user_id: string;
+      user_name: string;
+      workspace_id: string;
+      role: WorkspaceRole;
+      synced_at: unknown;
+    }>(
       `SELECT m.user_id, u.name AS user_name, m.workspace_id, m.role, m.synced_at FROM memberships m
        JOIN users u ON u.id = m.user_id ${workspaceId ? 'WHERE m.workspace_id = ?' : ''} ORDER BY u.name`,
       workspaceId ? [workspaceId] : [],
@@ -485,18 +545,45 @@ export class EmailGrantRepo {
    * Grants a workspace role or an instance role to an address. One row per address and workspace (or role): a
    * second invitation changes the role and keeps the row.
    */
-  async upsert(g: { email: string; workspaceId?: string | null; role?: WorkspaceRole | null; tenantRole?: TenantRole | null; source: EmailGrantRow['source']; invitedBy: string }): Promise<EmailGrantRow> {
+  async upsert(g: {
+    email: string;
+    workspaceId?: string | null;
+    role?: WorkspaceRole | null;
+    tenantRole?: TenantRole | null;
+    source: EmailGrantRow['source'];
+    invitedBy: string;
+  }): Promise<EmailGrantRow> {
     const email = g.email.trim().toLowerCase();
     const found = g.workspaceId
-      ? await this.db.query<{ id: string }>('SELECT id FROM email_grants WHERE email = ? AND workspace_id = ?', [email, g.workspaceId])
-      : await this.db.query<{ id: string }>('SELECT id FROM email_grants WHERE email = ? AND tenant_role = ?', [email, g.tenantRole]);
+      ? await this.db.query<{ id: string }>('SELECT id FROM email_grants WHERE email = ? AND workspace_id = ?', [
+          email,
+          g.workspaceId,
+        ])
+      : await this.db.query<{ id: string }>('SELECT id FROM email_grants WHERE email = ? AND tenant_role = ?', [
+          email,
+          g.tenantRole,
+        ]);
     const id = found[0]?.id ?? randomUUID();
     if (found[0]) {
-      await this.db.exec('UPDATE email_grants SET workspace_role = ?, source = ?, invited_by = ? WHERE id = ?', [g.role ?? null, g.source, g.invitedBy.slice(0, 191), id]);
+      await this.db.exec('UPDATE email_grants SET workspace_role = ?, source = ?, invited_by = ? WHERE id = ?', [
+        g.role ?? null,
+        g.source,
+        g.invitedBy.slice(0, 191),
+        id,
+      ]);
     } else {
       await this.db.exec(
         'INSERT INTO email_grants (id, email, workspace_id, workspace_role, tenant_role, source, invited_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [id, email, g.workspaceId ?? null, g.role ?? null, g.tenantRole ?? null, g.source, g.invitedBy.slice(0, 191), now()],
+        [
+          id,
+          email,
+          g.workspaceId ?? null,
+          g.role ?? null,
+          g.tenantRole ?? null,
+          g.source,
+          g.invitedBy.slice(0, 191),
+          now(),
+        ],
       );
     }
     return (await this.get(id))!;
@@ -508,7 +595,10 @@ export class EmailGrantRepo {
 
   /** Grants of a deleted workspace. */
   async dropWorkspace(workspaceId: string): Promise<string[]> {
-    const rows = await this.db.query<{ email: string }>('SELECT DISTINCT email FROM email_grants WHERE workspace_id = ?', [workspaceId]);
+    const rows = await this.db.query<{ email: string }>(
+      'SELECT DISTINCT email FROM email_grants WHERE workspace_id = ?',
+      [workspaceId],
+    );
     await this.db.exec('DELETE FROM email_grants WHERE workspace_id = ?', [workspaceId]);
     return rows.map((r) => r.email);
   }
@@ -516,7 +606,10 @@ export class EmailGrantRepo {
   /** Makes the `config` grants of `role` exactly `emails`; returns every address whose grant changed. */
   async syncConfig(role: TenantRole, emails: string[]): Promise<string[]> {
     const want = new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean));
-    const have = await this.db.query<{ id: string; email: string }>("SELECT id, email FROM email_grants WHERE source = 'config' AND tenant_role = ?", [role]);
+    const have = await this.db.query<{ id: string; email: string }>(
+      "SELECT id, email FROM email_grants WHERE source = 'config' AND tenant_role = ?",
+      [role],
+    );
     const changed: string[] = [];
     for (const h of have) {
       if (want.has(h.email)) want.delete(h.email);
@@ -606,9 +699,25 @@ export class ConnectorRepo {
     const existing = await this.get(id);
     if (existing) return existing;
     await this.db.exec(
-      upsertSql(this.db.dialect, 'connectors', [
-        'id', 'name', 'type', 'config', 'secrets_enc', 'workspace_ids', 'schedule_minutes', 'chunking', 'chunking_rules', 'paused', 'created_at',
-      ], ['id'], []),
+      upsertSql(
+        this.db.dialect,
+        'connectors',
+        [
+          'id',
+          'name',
+          'type',
+          'config',
+          'secrets_enc',
+          'workspace_ids',
+          'schedule_minutes',
+          'chunking',
+          'chunking_rules',
+          'paused',
+          'created_at',
+        ],
+        ['id'],
+        [],
+      ),
       [id, name, type, {}, null, [workspaceId], 0, null, [], true, now()],
     );
     return (await this.get(id))!;
@@ -689,7 +798,18 @@ export class ServiceKeyRepo {
     await this.db.exec(
       `INSERT INTO service_keys (id, name, prefix, hash, workspace_ids, all_workspaces, scopes, expires_at, created_at, created_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [k.id, k.name, k.prefix, k.hash, k.workspaceIds, k.allWorkspaces, k.scopes, new Date(k.expiresAt), now(), k.createdBy],
+      [
+        k.id,
+        k.name,
+        k.prefix,
+        k.hash,
+        k.workspaceIds,
+        k.allWorkspaces,
+        k.scopes,
+        new Date(k.expiresAt),
+        now(),
+        k.createdBy,
+      ],
     );
   }
 
@@ -714,7 +834,10 @@ export class ServiceKeyRepo {
   }
 
   async revoke(id: string): Promise<boolean> {
-    return (await this.db.exec('UPDATE service_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL', [now(), id])) > 0;
+    return (
+      (await this.db.exec('UPDATE service_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL', [now(), id])) >
+      0
+    );
   }
 
   /**
@@ -775,7 +898,10 @@ export class PersonalKeyRepo {
   /** Keys of one person, newest first. */
   async listOf(userId: string): Promise<PersonalKeyRow[]> {
     return (
-      await this.db.query<Record<string, unknown>>('SELECT * FROM personal_keys WHERE user_id = ? ORDER BY created_at DESC', [userId])
+      await this.db.query<Record<string, unknown>>(
+        'SELECT * FROM personal_keys WHERE user_id = ? ORDER BY created_at DESC',
+        [userId],
+      )
     ).map(toPersonalKey);
   }
 
@@ -786,8 +912,10 @@ export class PersonalKeyRepo {
   /** Revokes a key of this person; another person's key counts as not found. */
   async revoke(id: string, userId: string): Promise<boolean> {
     return (
-      (await this.db.exec('UPDATE personal_keys SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL', [now(), id, userId])) >
-      0
+      (await this.db.exec(
+        'UPDATE personal_keys SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL',
+        [now(), id, userId],
+      )) > 0
     );
   }
 }
@@ -884,7 +1012,10 @@ export class WikiRepo {
 
   /** Folder paths of a space, sorted; parents of a folder are not necessarily listed. */
   async folders(spaceId: string): Promise<string[]> {
-    const rows = await this.db.query<{ path: string }>('SELECT path FROM wiki_folders WHERE space_id = ? ORDER BY path', [spaceId]);
+    const rows = await this.db.query<{ path: string }>(
+      'SELECT path FROM wiki_folders WHERE space_id = ? ORDER BY path',
+      [spaceId],
+    );
     return rows.map((r) => r.path);
   }
 
@@ -896,7 +1027,12 @@ export class WikiRepo {
     for (const path of new Set(paths)) {
       if (have.has(path)) continue;
       try {
-        await this.db.exec('INSERT INTO wiki_folders (space_id, path, created_at, created_by) VALUES (?, ?, ?, ?)', [spaceId, path, now(), by]);
+        await this.db.exec('INSERT INTO wiki_folders (space_id, path, created_at, created_by) VALUES (?, ?, ?, ?)', [
+          spaceId,
+          path,
+          now(),
+          by,
+        ]);
         added.push(path);
       } catch (e) {
         // Created concurrently: fine.
@@ -911,11 +1047,17 @@ export class WikiRepo {
     await this.db.tx(async (r) => {
       const rows = await r.query<{ path: string }>('SELECT path FROM wiki_folders WHERE space_id = ?', [spaceId]);
       const moved = rows.map((x) => x.path).filter((x) => x === from || x.startsWith(`${from}/`));
-      for (const path of moved) await r.exec('DELETE FROM wiki_folders WHERE space_id = ? AND path = ?', [spaceId, path]);
+      for (const path of moved)
+        await r.exec('DELETE FROM wiki_folders WHERE space_id = ? AND path = ?', [spaceId, path]);
       const keep = new Set(rows.map((x) => x.path).filter((x) => !moved.includes(x)));
       for (const path of moved.map((x) => to + x.slice(from.length))) {
         if (keep.has(path)) continue;
-        await r.exec('INSERT INTO wiki_folders (space_id, path, created_at, created_by) VALUES (?, ?, ?, ?)', [spaceId, path, now(), by]);
+        await r.exec('INSERT INTO wiki_folders (space_id, path, created_at, created_by) VALUES (?, ?, ?, ?)', [
+          spaceId,
+          path,
+          now(),
+          by,
+        ]);
       }
     });
   }
@@ -963,7 +1105,9 @@ export class WikiRepo {
     etag: string;
     expectEtag: string | null;
     deleted?: boolean;
-  }): Promise<{ ok: true; pageId: string; version: number } | { ok: false; reason: 'conflict' | 'exists' | 'not_found' }> {
+  }): Promise<
+    { ok: true; pageId: string; version: number } | { ok: false; reason: 'conflict' | 'exists' | 'not_found' }
+  > {
     return this.db.tx(async (r) => {
       const t = now();
       if (!p.pageId) {
@@ -1089,7 +1233,9 @@ export interface AnalyticsSummary {
 }
 
 const feedbackOf = (r: Record<string, unknown>): { rating: 'up' | 'down'; comment: string | null } | null =>
-  r.rating === 'up' || r.rating === 'down' ? { rating: r.rating, comment: (r.feedback_comment as string | null) ?? null } : null;
+  r.rating === 'up' || r.rating === 'down'
+    ? { rating: r.rating, comment: (r.feedback_comment as string | null) ?? null }
+    : null;
 
 export class ChatRepo {
   constructor(private readonly db: SqlClient) {}
@@ -1140,7 +1286,9 @@ export class ChatRepo {
   }
 
   async get(id: string, userId: string) {
-    const r = (await this.db.query<Record<string, unknown>>('SELECT * FROM chats WHERE id = ? AND user_id = ?', [id, userId]))[0];
+    const r = (
+      await this.db.query<Record<string, unknown>>('SELECT * FROM chats WHERE id = ? AND user_id = ?', [id, userId])
+    )[0];
     return r
       ? {
           id: r.id as string,
@@ -1160,15 +1308,10 @@ export class ChatRepo {
   async create(userId: string, title: string, workspaceId: string | null = null): Promise<string> {
     const id = randomUUID();
     const t = now();
-    await this.db.exec('INSERT INTO chats (id, user_id, title, pinned, created_at, updated_at, workspace_id) VALUES (?, ?, ?, ?, ?, ?, ?)', [
-      id,
-      userId,
-      title.slice(0, 300),
-      false,
-      t,
-      t,
-      workspaceId,
-    ]);
+    await this.db.exec(
+      'INSERT INTO chats (id, user_id, title, pinned, created_at, updated_at, workspace_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [id, userId, title.slice(0, 300), false, t, t, workspaceId],
+    );
     return id;
   }
 
@@ -1217,7 +1360,13 @@ export class ChatRepo {
    * Rates an answer of the person's own chat; `rating: null` removes the rating. False when the chat is not theirs
    * or the message is not an answer in it.
    */
-  async setFeedback(chatId: string, userId: string, messageId: string, rating: 'up' | 'down' | null, comment: string | null) {
+  async setFeedback(
+    chatId: string,
+    userId: string,
+    messageId: string,
+    rating: 'up' | 'down' | null,
+    comment: string | null,
+  ) {
     if (!(await this.get(chatId, userId))) return false;
     const n = await this.db.exec(
       "UPDATE chat_messages SET rating = ?, feedback_comment = ?, rated_at = ? WHERE id = ? AND chat_id = ? AND role = 'assistant'",
@@ -1252,7 +1401,11 @@ export class ChatRepo {
     }
     if (opts.workspaceIds) {
       if (!opts.workspaceIds.length)
-        return { items: [], total: 0, summary: { answers: 0, up: 0, down: 0, notFound: 0, uncategorized: 0, categories: [] } };
+        return {
+          items: [],
+          total: 0,
+          summary: { answers: 0, up: 0, down: 0, notFound: 0, uncategorized: 0, categories: [] },
+        };
       where.push(`c.workspace_id IN (${opts.workspaceIds.map(() => '?').join(', ')})`);
       args.push(...opts.workspaceIds);
     }
@@ -1291,16 +1444,17 @@ export class ChatRepo {
       args.push(opts.category);
     }
     const from = `FROM chat_messages m JOIN chats c ON c.id = m.chat_id WHERE ${where.join(' AND ')}`;
-    const sums = (
-      await this.db.query<Record<string, unknown>>(
-        `SELECT count(*) AS answers,
+    const sums =
+      (
+        await this.db.query<Record<string, unknown>>(
+          `SELECT count(*) AS answers,
            SUM(CASE WHEN m.rating = 'up' THEN 1 ELSE 0 END) AS up,
            SUM(CASE WHEN m.rating = 'down' THEN 1 ELSE 0 END) AS down,
            SUM(CASE WHEN m.not_found = ? THEN 1 ELSE 0 END) AS not_found
          ${from}`,
-        [true, ...args],
-      )
-    )[0] ?? {};
+          [true, ...args],
+        )
+      )[0] ?? {};
     const rows = await this.db.query<Record<string, unknown>>(
       `SELECT m.id, m.content, m.citations, m.created_at, m.rating, m.feedback_comment, m.category, m.not_found, c.workspace_id,
          (SELECT u.content FROM chat_messages u WHERE u.chat_id = m.chat_id AND u.role = 'user' AND u.created_at <= m.created_at
@@ -1352,13 +1506,18 @@ export class ChatRepo {
   }
 
   async setCategory(messageId: string, category: string | null) {
-    await this.db.exec('UPDATE chat_messages SET category = ? WHERE id = ?', [category?.slice(0, 100) ?? null, messageId]);
+    await this.db.exec('UPDATE chat_messages SET category = ? WHERE id = ?', [
+      category?.slice(0, 100) ?? null,
+      messageId,
+    ]);
   }
 
   /** Clears the categories of the answers in these workspaces (null = all), so they are sorted again. */
   async clearCategories(workspaceIds: string[] | null) {
     if (workspaceIds && !workspaceIds.length) return;
-    const ws = workspaceIds ? ` AND chat_id IN (SELECT id FROM chats WHERE workspace_id IN (${workspaceIds.map(() => '?').join(', ')}))` : '';
+    const ws = workspaceIds
+      ? ` AND chat_id IN (SELECT id FROM chats WHERE workspace_id IN (${workspaceIds.map(() => '?').join(', ')}))`
+      : '';
     await this.db.exec(`UPDATE chat_messages SET category = NULL WHERE role = 'assistant'${ws}`, workspaceIds ?? []);
   }
 
@@ -1458,7 +1617,9 @@ export class DraftRepo {
   }
 
   async get(id: string, userId: string): Promise<DraftRow | null> {
-    const r = (await this.db.query<Record<string, unknown>>('SELECT * FROM drafts WHERE id = ? AND user_id = ?', [id, userId]))[0];
+    const r = (
+      await this.db.query<Record<string, unknown>>('SELECT * FROM drafts WHERE id = ? AND user_id = ?', [id, userId])
+    )[0];
     return r ? this.map(r) : null;
   }
 
@@ -1477,7 +1638,12 @@ export class DraftRepo {
       let id = p.id;
       let version = 1;
       if (id) {
-        const cur = (await r.query<{ version: number }>('SELECT version FROM drafts WHERE id = ? AND user_id = ? FOR UPDATE', [id, p.userId]))[0];
+        const cur = (
+          await r.query<{ version: number }>('SELECT version FROM drafts WHERE id = ? AND user_id = ? FOR UPDATE', [
+            id,
+            p.userId,
+          ])
+        )[0];
         if (!cur) return null;
         version = Number(cur.version) + 1;
         await r.exec('UPDATE drafts SET title = ?, version = ?, updated_at = ?, expires_at = ? WHERE id = ?', [
@@ -1495,13 +1661,23 @@ export class DraftRepo {
         );
       }
       const key = p.s3Key(id, version);
-      await r.exec('INSERT INTO draft_versions (draft_id, version, s3_key, created_at) VALUES (?, ?, ?, ?)', [id, version, key, t]);
+      await r.exec('INSERT INTO draft_versions (draft_id, version, s3_key, created_at) VALUES (?, ?, ?, ?)', [
+        id,
+        version,
+        key,
+        t,
+      ]);
       return { id, version, key };
     });
   }
 
   async versionKey(id: string, version: number): Promise<string | null> {
-    const r = (await this.db.query<{ s3_key: string }>('SELECT s3_key FROM draft_versions WHERE draft_id = ? AND version = ?', [id, version]))[0];
+    const r = (
+      await this.db.query<{ s3_key: string }>('SELECT s3_key FROM draft_versions WHERE draft_id = ? AND version = ?', [
+        id,
+        version,
+      ])
+    )[0];
     return r?.s3_key ?? null;
   }
 
@@ -1515,12 +1691,18 @@ export class DraftRepo {
   }
 
   async markAdopted(id: string, wikiPageId: string, version: number) {
-    await this.db.exec('UPDATE drafts SET wiki_page_id = ?, adopted_version = ? WHERE id = ?', [wikiPageId, version, id]);
+    await this.db.exec('UPDATE drafts SET wiki_page_id = ?, adopted_version = ? WHERE id = ?', [
+      wikiPageId,
+      version,
+      id,
+    ]);
   }
 
   async delete(id: string, userId: string): Promise<string[]> {
     return this.db.tx(async (r) => {
-      const keys = (await r.query<{ s3_key: string }>('SELECT s3_key FROM draft_versions WHERE draft_id = ?', [id])).map((x) => x.s3_key);
+      const keys = (
+        await r.query<{ s3_key: string }>('SELECT s3_key FROM draft_versions WHERE draft_id = ?', [id])
+      ).map((x) => x.s3_key);
       const n = await r.exec('DELETE FROM drafts WHERE id = ? AND user_id = ?', [id, userId]);
       if (!n) return [];
       await r.exec('DELETE FROM draft_versions WHERE draft_id = ?', [id]);
@@ -1530,7 +1712,9 @@ export class DraftRepo {
 
   /** Expired drafts with their S3 keys, for the retention job. */
   async expired(at: Date): Promise<{ id: string; userId: string }[]> {
-    return (await this.db.query<{ id: string; user_id: string }>('SELECT id, user_id FROM drafts WHERE expires_at < ?', [at])).map((r) => ({
+    return (
+      await this.db.query<{ id: string; user_id: string }>('SELECT id, user_id FROM drafts WHERE expires_at < ?', [at])
+    ).map((r) => ({
       id: r.id,
       userId: r.user_id,
     }));
@@ -1553,15 +1737,20 @@ export class KeyValueRepo {
   }
 
   async get<T>(key: string, fallback: T): Promise<T> {
-    const r = (await this.db.query<Record<string, unknown>>(`SELECT ${this.valCol} AS v FROM ${this.table} WHERE ${this.keyCol} = ?`, [key]))[0];
+    const r = (
+      await this.db.query<Record<string, unknown>>(
+        `SELECT ${this.valCol} AS v FROM ${this.table} WHERE ${this.keyCol} = ?`,
+        [key],
+      )
+    )[0];
     return r ? json<T>(r.v, fallback) : fallback;
   }
 
   async set(key: string, value: unknown) {
-    await this.db.exec(upsertSql(this.db.dialect, this.table, [this.keyCol, this.valCol], [this.keyCol], [this.valCol]), [
-      key,
-      value,
-    ]);
+    await this.db.exec(
+      upsertSql(this.db.dialect, this.table, [this.keyCol, this.valCol], [this.keyCol], [this.valCol]),
+      [key, value],
+    );
   }
 }
 
@@ -1613,16 +1802,20 @@ export class HandoffRepo {
 
   async put(id: string, data: unknown, seconds: number) {
     await this.db.exec('DELETE FROM auth_handoff WHERE expires_at < ?', [now()]);
-    await this.db.exec(upsertSql(this.db.dialect, 'auth_handoff', ['id', 'data', 'expires_at'], ['id'], ['data', 'expires_at']), [
-      id,
-      data,
-      new Date(Date.now() + seconds * 1000),
-    ]);
+    await this.db.exec(
+      upsertSql(this.db.dialect, 'auth_handoff', ['id', 'data', 'expires_at'], ['id'], ['data', 'expires_at']),
+      [id, data, new Date(Date.now() + seconds * 1000)],
+    );
   }
 
   async take<T>(id: string): Promise<T | null> {
     return this.db.tx(async (r: SqlRunner) => {
-      const row = (await r.query<{ data: unknown; expires_at: unknown }>('SELECT data, expires_at FROM auth_handoff WHERE id = ?', [id]))[0];
+      const row = (
+        await r.query<{ data: unknown; expires_at: unknown }>(
+          'SELECT data, expires_at FROM auth_handoff WHERE id = ?',
+          [id],
+        )
+      )[0];
       await r.exec('DELETE FROM auth_handoff WHERE id = ?', [id]);
       if (!row || new Date(row.expires_at as string) < now()) return null;
       return json<T>(row.data, null as T);

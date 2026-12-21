@@ -10,7 +10,8 @@ export const MAX_KEY_DAYS = 365;
 /** SHA-256 of the full key. Keys carry 256 random bits, so a plain hash is enough (no password hashing). */
 export const hashKey = (key: string) => createHash('sha256').update(key).digest('hex');
 
-export const looksLikeKey = (s: string | undefined | null): s is string => !!s && s.startsWith(KEY_PREFIX) && s.length > 30;
+export const looksLikeKey = (s: string | undefined | null): s is string =>
+  !!s && s.startsWith(KEY_PREFIX) && s.length > 30;
 
 /** Prefix of personal MCP keys; distinct from service keys, so REST can refuse them by their look alone. */
 export const PERSONAL_KEY_PREFIX = 'kb_pk_';
@@ -26,10 +27,16 @@ export interface CreatedKey {
 }
 
 /** Validates and creates a key; the plain text is returned once and never stored (FR-IAM-15). */
-export async function createServiceKey(db: AppDb, input: ServiceKeyInput, createdBy: string, now = new Date()): Promise<CreatedKey | { error: string }> {
+export async function createServiceKey(
+  db: AppDb,
+  input: ServiceKeyInput,
+  createdBy: string,
+  now = new Date(),
+): Promise<CreatedKey | { error: string }> {
   const expires = new Date(input.expiresAt);
   if (expires <= now) return { error: 'Ablaufdatum muss in der Zukunft liegen' };
-  if (expires.getTime() - now.getTime() > MAX_KEY_DAYS * 86400_000) return { error: `Höchstens ${MAX_KEY_DAYS} Tage gültig` };
+  if (expires.getTime() - now.getTime() > MAX_KEY_DAYS * 86400_000)
+    return { error: `Höchstens ${MAX_KEY_DAYS} Tage gültig` };
   const known = new Set(await db.workspaces.allIds());
   const unknown = input.workspaceIds.filter((w) => !known.has(w));
   if (unknown.length) return { error: `Unbekannte Workspaces: ${unknown.join(', ')}` };
@@ -66,11 +73,20 @@ export async function createPersonalKey(
 ): Promise<{ row: PersonalKeyRow; plain: string } | { error: string }> {
   const expires = new Date(input.expiresAt);
   if (expires <= now) return { error: 'Ablaufdatum muss in der Zukunft liegen' };
-  if (expires.getTime() - now.getTime() > MAX_KEY_DAYS * 86400_000) return { error: `Höchstens ${MAX_KEY_DAYS} Tage gültig` };
+  if (expires.getTime() - now.getTime() > MAX_KEY_DAYS * 86400_000)
+    return { error: `Höchstens ${MAX_KEY_DAYS} Tage gültig` };
   const active = (await db.personalKeys.listOf(userId)).filter((k) => !k.revokedAt && new Date(k.expiresAt) > now);
-  if (active.length >= MAX_PERSONAL_KEYS) return { error: `Höchstens ${MAX_PERSONAL_KEYS} aktive Schlüssel; widerrufen Sie einen alten` };
+  if (active.length >= MAX_PERSONAL_KEYS)
+    return { error: `Höchstens ${MAX_PERSONAL_KEYS} aktive Schlüssel; widerrufen Sie einen alten` };
   const plain = `${PERSONAL_KEY_PREFIX}${randomBytes(32).toString('base64url')}`;
-  const row = { id: randomUUID(), userId, name: input.name, prefix: plain.slice(0, 12), hash: hashKey(plain), expiresAt: expires.toISOString() };
+  const row = {
+    id: randomUUID(),
+    userId,
+    name: input.name,
+    prefix: plain.slice(0, 12),
+    hash: hashKey(plain),
+    expiresAt: expires.toISOString(),
+  };
   await db.personalKeys.create(row);
   const stored = (await db.personalKeys.listOf(userId)).find((k) => k.id === row.id)!;
   return { row: stored, plain };

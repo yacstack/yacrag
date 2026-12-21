@@ -84,7 +84,11 @@ export async function startHarness(): Promise<Harness> {
     admin: '',
     async person(name, groups, email) {
       const uid = `keycloak:${name.toLowerCase().replace(/\W+/g, '-')}`;
-      await applyLogin(rt.app, { id: uid, name, email: email ?? null, emailVerified: Boolean(email), groups, groupsOverage: false }, null);
+      await applyLogin(
+        rt.app,
+        { id: uid, name, email: email ?? null, emailVerified: Boolean(email), groups, groupsOverage: false },
+        null,
+      );
       const session = encodeSession({ uid, name, method: 'oidc', exp: Date.now() + 3600_000 }, c.BETTER_AUTH_SECRET);
       return `${SESSION_COOKIE}=${session}`;
     },
@@ -100,7 +104,10 @@ export async function startHarness(): Promise<Harness> {
   };
 
   // The local admin of testConfig (admin / a-long-test-password).
-  const login = await call('POST', '/api/auth/password', { as: null, body: { user: 'admin', password: 'a-long-test-password' } });
+  const login = await call('POST', '/api/auth/password', {
+    as: null,
+    body: { user: 'admin', password: 'a-long-test-password' },
+  });
   if (login.status !== 200) throw new Error(`login failed: ${login.status} ${await login.text()}`);
   h.admin = (login.headers.get('set-cookie') ?? '').split(';')[0]!;
   return h;
@@ -115,7 +122,9 @@ export function pdf(pages: string[]): Buffer {
     const page = 3 + i * 2;
     kids.push(`${page} 0 R`);
     const stream = `BT /F1 18 Tf 20 100 Td (${text}) Tj ET`;
-    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents ${page + 1} 0 R /Resources << /Font << /F1 ${font} 0 R >> >> >>`);
+    objs.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents ${page + 1} 0 R /Resources << /Font << /F1 ${font} 0 R >> >> >>`,
+    );
     objs.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
   });
   objs[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages.length} >>`;

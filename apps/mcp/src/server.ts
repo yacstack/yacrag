@@ -60,7 +60,10 @@ async function run<T>(fn: () => Promise<T>): Promise<CallToolResult> {
 }
 
 export async function buildMcpServer(rt: Runtime, p: Principal): Promise<McpServer> {
-  const server = new McpServer({ name: await new AdminService(rt).instanceName(), version: VERSION }, { capabilities: { tools: {} } });
+  const server = new McpServer(
+    { name: await new AdminService(rt).instanceName(), version: VERSION },
+    { capabilities: { tools: {} } },
+  );
   // Advertised in server/discover; tasks.ts answers the requests in front of the SDK.
   server.server.registerCapabilities({ extensions: { [TASKS_EXTENSION_ID]: {} } });
   (await skillsFor(rt)).attach(server);
@@ -218,7 +221,8 @@ export async function buildMcpServer(rt: Runtime, p: Principal): Promise<McpServ
     async ({ spaceId, pageId, etag, path, title, content }, ctx) => {
       // FR-WIK-11: a client that can elicit asks its user before the page is written; others save as before.
       const gate = confirmGate(ctx, `Wiki-Seite „${title}“ (${path}) ${pageId ? 'ändern' : 'anlegen'}?`);
-      if (gate === 'declined') return toolText({ saved: false, message: 'Nicht gespeichert: die Person hat abgelehnt.' });
+      if (gate === 'declined')
+        return toolText({ saved: false, message: 'Nicht gespeichert: die Person hat abgelehnt.' });
       if (gate !== 'go' && gate !== 'ask') {
         // Do not ask about a space the caller cannot even read.
         try {
@@ -317,14 +321,27 @@ function registerAdminTools(server: McpServer, rt: Runtime, p: Principal) {
   const confirm = z
     .boolean()
     .optional()
-    .describe('Nur für Clients ohne Rückfrage-Dialog: true, nachdem die Person dem Lauf zugestimmt hat. Clients mit Elicitation fragen selbst.');
-  const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
+    .describe(
+      'Nur für Clients ohne Rückfrage-Dialog: true, nachdem die Person dem Lauf zugestimmt hat. Clients mit Elicitation fragen selbst.',
+    );
+  const annotations = {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  } as const;
 
   const handler =
     (kind: AdminTaskKind) =>
-    async (args: { connectorId?: string; confirm?: boolean }, ctx: Parameters<Parameters<McpServer['registerTool']>[2]>[1]) => {
+    async (
+      args: { connectorId?: string; confirm?: boolean },
+      ctx: Parameters<Parameters<McpServer['registerTool']>[2]>[1],
+    ) => {
       try {
-        const plan = await planAdminTask(rt, p, { kind, ...(args.connectorId ? { connectorId: args.connectorId } : {}) });
+        const plan = await planAdminTask(rt, p, {
+          kind,
+          ...(args.connectorId ? { connectorId: args.connectorId } : {}),
+        });
         const gate = confirmGate(ctx, plan.message, args.confirm);
         if (gate === 'declined') return toolText({ started: false, message: 'Abgebrochen: nichts gestartet.' });
         if (gate === 'ask')

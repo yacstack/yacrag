@@ -29,7 +29,15 @@ const M = defineMessages({
 });
 
 /** Thumbs up/down on one answer; thumbs down asks for an optional comment. A second click takes the rating back. */
-export function AnswerFeedback({ chatId, messageId, value }: { chatId: string; messageId: string; value: ChatFeedback | null }) {
+export function AnswerFeedback({
+  chatId,
+  messageId,
+  value,
+}: {
+  chatId: string;
+  messageId: string;
+  value: ChatFeedback | null;
+}) {
   const t = useT(M);
   const qc = useQueryClient();
   const toast = useToast();
@@ -41,7 +49,10 @@ export function AnswerFeedback({ chatId, messageId, value }: { chatId: string; m
     const before = rating;
     setRating(next);
     try {
-      await api(`/api/chats/${chatId}/messages/${messageId}/feedback`, { method: 'PUT', body: { rating: next, comment: text } });
+      await api(`/api/chats/${chatId}/messages/${messageId}/feedback`, {
+        method: 'PUT',
+        body: { rating: next, comment: text },
+      });
       await qc.invalidateQueries({ queryKey: qk.chat(chatId) });
       return true;
     } catch (e) {

@@ -9,7 +9,14 @@ import type { ConnectorTestResult, ConnectorWithSync } from '@/lib/types';
 
 const M = defineMessages({
   de: {
-    actions: { sync: 'Sync', full: 'Vollständiger Sync', test: 'Test', resume: 'Fortsetzen', pause: 'Pausieren', cancel: 'Abbrechen' },
+    actions: {
+      sync: 'Sync',
+      full: 'Vollständiger Sync',
+      test: 'Test',
+      resume: 'Fortsetzen',
+      pause: 'Pausieren',
+      cancel: 'Abbrechen',
+    },
     cancelBtn: 'Abbrechen',
     cancelTitle: 'Lauf nach dem aktuellen Dokument beenden; nichts wird gelöscht',
     cancelRequested: 'Abbruch angefordert',

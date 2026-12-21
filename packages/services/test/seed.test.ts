@@ -40,7 +40,11 @@ describe('seedDefaults', () => {
   it('creates the workspace and the configured mappings on an empty instance', async () => {
     const { state, app } = fakeDb();
     const r = await seedDefaults(
-      cfg({ DEFAULT_WORKSPACE_GROUP: 'kb-allgemein', DEFAULT_WORKSPACE_ADMIN_GROUP: 'kb-allgemein-admins', TENANT_ADMIN_GROUP: 'kb-mandanten-admins' }),
+      cfg({
+        DEFAULT_WORKSPACE_GROUP: 'kb-allgemein',
+        DEFAULT_WORKSPACE_ADMIN_GROUP: 'kb-allgemein-admins',
+        TENANT_ADMIN_GROUP: 'kb-mandanten-admins',
+      }),
       app,
     );
     expect(r).toEqual({ workspaceId: 'ws-1' });
@@ -74,7 +78,13 @@ describe('seedDefaults', () => {
   });
 
   it('does not duplicate an existing tenant admin mapping', async () => {
-    const existing = { id: 'm-0', idpGroup: 'kb-mandanten-admins', workspaceId: null, workspaceRole: null, tenantRole: 'tenant_admin' } as GroupMapping;
+    const existing = {
+      id: 'm-0',
+      idpGroup: 'kb-mandanten-admins',
+      workspaceId: null,
+      workspaceRole: null,
+      tenantRole: 'tenant_admin',
+    } as GroupMapping;
     const { state, app } = fakeDb([], [existing]);
     await seedDefaults(cfg({ TENANT_ADMIN_GROUP: 'kb-mandanten-admins' }), app);
     expect(state.mappings).toEqual([existing]);

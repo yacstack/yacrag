@@ -26,7 +26,12 @@ import {
   type SourceRef,
 } from '@yacrag/core';
 import type { StoredChunk } from '@yacrag/db-rag';
-import { KEEP_COPY_TYPES, promptsWithDefaults, type Connector as ConnectorDef, type ChunkPosition } from '@yacrag/shared';
+import {
+  KEEP_COPY_TYPES,
+  promptsWithDefaults,
+  type Connector as ConnectorDef,
+  type ChunkPosition,
+} from '@yacrag/shared';
 import { AdminService, platformS3, type Runtime } from '@yacrag/services';
 
 /** Limits and the extraction runner for every document (see app.ts). */
@@ -129,7 +134,9 @@ export class Indexer {
     ctx: Omit<PipelineContext, 'writeSidecar' | 'existingSidecar'>,
   ): Promise<IndexOutcome> {
     try {
-      const raw = (await conn.fetchDocument(ref)) as Awaited<ReturnType<Connector['fetchDocument']>> & { sidecar?: string | null };
+      const raw = (await conn.fetchDocument(ref)) as Awaited<ReturnType<Connector['fetchDocument']>> & {
+        sidecar?: string | null;
+      };
       const writer = (conn as { writeSidecar?: (k: string, md: string) => Promise<void> }).writeSidecar;
       const res = await processDocument(raw, {
         ...ctx,
@@ -153,7 +160,13 @@ export class Indexer {
           embeddingModel: this.rt.embedder.model,
         }),
       );
-      if (res.unmappedTags.length) await this.rt.docs.log(def.id, 'info', `Nicht zugeordnete Tags: ${res.unmappedTags.slice(0, 20).join(', ')}`, raw.externalId);
+      if (res.unmappedTags.length)
+        await this.rt.docs.log(
+          def.id,
+          'info',
+          `Nicht zugeordnete Tags: ${res.unmappedTags.slice(0, 20).join(', ')}`,
+          raw.externalId,
+        );
       if (res.status === 'blocked') {
         await this.rt.docs.log(def.id, 'warn', res.message ?? 'Blockiert', raw.externalId);
         return { kind: 'blocked', documentId, message: res.message ?? 'Blockiert' };
@@ -181,10 +194,21 @@ export class Indexer {
     const k = copyKeys(def.id, raw.externalId);
     try {
       await this.rt.storage.put(k.file, raw.body, raw.mimeType || 'application/octet-stream');
-      const meta = { externalId: raw.externalId, name: raw.name, uri: raw.uri, path: raw.path ?? null, mimeType: raw.mimeType ?? null, version: raw.version, timestamp: raw.timestamp ?? null, copiedAt: new Date().toISOString() };
+      const meta = {
+        externalId: raw.externalId,
+        name: raw.name,
+        uri: raw.uri,
+        path: raw.path ?? null,
+        mimeType: raw.mimeType ?? null,
+        version: raw.version,
+        timestamp: raw.timestamp ?? null,
+        copiedAt: new Date().toISOString(),
+      };
       await this.rt.storage.put(k.meta, JSON.stringify(meta), 'application/json');
     } catch (e) {
-      await this.rt.docs.log(def.id, 'warn', `Kopie nicht gespeichert: ${(e as Error).message}`.slice(0, 1000), raw.externalId).catch(() => undefined);
+      await this.rt.docs
+        .log(def.id, 'warn', `Kopie nicht gespeichert: ${(e as Error).message}`.slice(0, 1000), raw.externalId)
+        .catch(() => undefined);
     }
   }
 
@@ -198,7 +222,9 @@ export class Indexer {
       const v = await (this.opts.validate ?? validateFile)(raw.body, raw.name, raw.mimeType);
       if (v.verdict === 'clean') await this.saveCopy(def, raw);
     } catch (e) {
-      await this.rt.docs.log(def.id, 'warn', `Kopie nicht gespeichert: ${(e as Error).message}`.slice(0, 1000), ref.externalId).catch(() => undefined);
+      await this.rt.docs
+        .log(def.id, 'warn', `Kopie nicht gespeichert: ${(e as Error).message}`.slice(0, 1000), ref.externalId)
+        .catch(() => undefined);
     }
   }
 
@@ -232,5 +258,4 @@ export class Indexer {
     const names = { wiki: 'Wiki', api: 'Push-API', upload: 'Uploads' } as const;
     return this.rt.app.connectors.ensureBuiltin(ids[b.type](b.workspaceId), b.type, names[b.type], b.workspaceId);
   }
-
 }

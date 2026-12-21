@@ -216,7 +216,7 @@ Check quality with the same questions after every change:
 
 | What                                         | Where                                                                                                                                                                                          |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hit rate of your test questions              | `YACRAG_URL=… YACRAG_KEY=… pnpm eval eval/questions.json` (hit@1, hit@5, MRR; `--mode chat` for the chat's sources)                                                                                    |
+| Hit rate of your test questions              | `YACRAG_URL=… YACRAG_KEY=… pnpm eval eval/questions.json` (hit@1, hit@5, MRR; `--mode chat` for the chat's sources)                                                                            |
 | Is the right passage among the hits, and why | Search page, click a hit: vector rank and similarity, BM25 rank, configuration and score                                                                                                       |
 | Is the answer backed by the sources          | Chat: click each `[n]` badge                                                                                                                                                                   |
 | What people think                            | Thumbs up or down under every answer, optional comment                                                                                                                                         |

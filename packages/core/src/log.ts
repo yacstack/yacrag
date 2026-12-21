@@ -13,13 +13,17 @@ export const scrub = (s: string) =>
     // Starts only at a word boundary and keeps the dots out of the domain labels: without that, a long word without `@`
     // is rescanned from every character (quadratic, ReDoS).
     // Every match starts at a separator and parts exclude separators, so matching stays linear.
-    .replace(/(?<![^\s"'<>@,;&?=|/()[\]{}:])[^\s"'<>@,;&?=|/()[\]{}:]+@[^\s"'<>@,;&?=|/()[\]{}:.]+(?:\.[^\s"'<>@,;&?=|/()[\]{}:.]+)*\.[a-z]{2,}/gi, '<address>')
+    .replace(
+      /(?<![^\s"'<>@,;&?=|/()[\]{}:])[^\s"'<>@,;&?=|/()[\]{}:]+@[^\s"'<>@,;&?=|/()[\]{}:.]+(?:\.[^\s"'<>@,;&?=|/()[\]{}:.]+)*\.[a-z]{2,}/gi,
+      '<address>',
+    )
     .replace(/(kb_sk_)[A-Za-z0-9_-]+/g, '$1…')
     .replace(/Bearer\s+[A-Za-z0-9._-]+/g, 'Bearer …');
 
 export function log(level: Level, msg: string, fields: Record<string, unknown> = {}) {
   if (ORDER[level] < ORDER[min]) return;
   const out: Record<string, unknown> = { t: new Date().toISOString(), level, msg };
-  for (const [k, v] of Object.entries(fields)) out[k] = typeof v === 'string' ? scrub(v) : v instanceof Error ? scrub(v.message) : v;
+  for (const [k, v] of Object.entries(fields))
+    out[k] = typeof v === 'string' ? scrub(v) : v instanceof Error ? scrub(v.message) : v;
   (level === 'error' ? console.error : console.log)(JSON.stringify(out));
 }

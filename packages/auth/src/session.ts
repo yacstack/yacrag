@@ -92,7 +92,10 @@ export class LoginThrottle {
  * without the web app) yields its first entry, which the outermost proxy wrote.
  */
 export function clientOf(xff: string | null | undefined, hops = 0): string {
-  const parts = (xff ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const parts = (xff ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   if (!parts.length) return 'direct';
   return parts[Math.max(0, parts.length - 1 - hops)]!;
 }

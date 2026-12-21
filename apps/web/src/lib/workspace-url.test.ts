@@ -43,7 +43,16 @@ describe('workspace switch', () => {
   });
 
   it('stays on lists, the wizard and other pages', () => {
-    for (const p of ['/', '/chat', '/admin/sources', '/admin/sources/new', '/wiki', '/search', '/media', '/admin/settings'])
+    for (const p of [
+      '/',
+      '/chat',
+      '/admin/sources',
+      '/admin/sources/new',
+      '/wiki',
+      '/search',
+      '/media',
+      '/admin/settings',
+    ])
       expect(listPageOf(p), p).toBeNull();
   });
 });

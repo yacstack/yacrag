@@ -3,7 +3,17 @@ import { wikiConnectorId } from '@yacrag/connectors';
 import { parseFrontmatter, sha256, wikilinks, withFrontmatter } from '@yacrag/core';
 import type { WikiPageRow } from '@yacrag/db-app';
 import { QUEUES, type IngestJob } from '@yacrag/db-rag';
-import { WIKI_HOME_PATH, trimChars, type WikiMoveInput, type WikiPage, type WikiPageInput, type WikiPageSummary, type WikiSpace, type WikiSpaceInput, type WikiVersion } from '@yacrag/shared';
+import {
+  WIKI_HOME_PATH,
+  trimChars,
+  type WikiMoveInput,
+  type WikiPage,
+  type WikiPageInput,
+  type WikiPageSummary,
+  type WikiSpace,
+  type WikiSpaceInput,
+  type WikiVersion,
+} from '@yacrag/shared';
 import { ServiceError, forbidden, notFound } from './errors.ts';
 import type { Runtime } from './runtime.ts';
 
@@ -17,10 +27,18 @@ const fileKey = (spaceId: string, name: string) => `wiki/${spaceId}/files/${name
 
 /** Images a wiki page may embed, recognised by their first bytes (the browser's MIME type is not trusted). */
 const IMAGE_TYPES: { ext: string; mime: string; test: (b: Buffer) => boolean }[] = [
-  { ext: 'png', mime: 'image/png', test: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
+  {
+    ext: 'png',
+    mime: 'image/png',
+    test: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  },
   { ext: 'jpg', mime: 'image/jpeg', test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
   { ext: 'gif', mime: 'image/gif', test: (b) => /^GIF8[79]a$/.test(b.subarray(0, 6).toString('latin1')) },
-  { ext: 'webp', mime: 'image/webp', test: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' },
+  {
+    ext: 'webp',
+    mime: 'image/webp',
+    test: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP',
+  },
 ];
 export const WIKI_FILE_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -84,7 +102,8 @@ export class WikiService {
       await this.ensureHome(p, s);
       return s;
     } catch (e) {
-      if (/duplicate|unique/i.test((e as Error).message)) throw new ServiceError(409, 'exists', 'Bereich existiert bereits');
+      if (/duplicate|unique/i.test((e as Error).message))
+        throw new ServiceError(409, 'exists', 'Bereich existiert bereits');
       throw e;
     }
   }
@@ -96,7 +115,8 @@ export class WikiService {
     await this.rt.app.wiki.deleteSpace(id);
     for (const pg of pages) await this.enqueue(s.workspaceId, pg.id, 'delete');
     // Every version and file of the space lives under its prefix.
-    for await (const o of this.rt.storage.list(`wiki/${id}/`)) await this.rt.storage.delete(o.key).catch(() => undefined);
+    for await (const o of this.rt.storage.list(`wiki/${id}/`))
+      await this.rt.storage.delete(o.key).catch(() => undefined);
     await this.audit(p, 'wiki.space.delete', id, { pages: pages.length });
   }
 
@@ -127,7 +147,8 @@ export class WikiService {
   private async pageRow(p: Principal, pageId: string, write = false): Promise<WikiPageRow> {
     const r = /^[0-9a-f-]{36}$/i.test(pageId) ? await this.rt.app.wiki.getPage(pageId) : null;
     if (!r || r.deletedAt || !mayRead(p, r.workspaceId)) throw notFound('Seite nicht gefunden');
-    if (write && !mayWrite(p, r.workspaceId)) throw forbidden(p.kind === 'service_key' ? 'scope_required' : 'forbidden');
+    if (write && !mayWrite(p, r.workspaceId))
+      throw forbidden(p.kind === 'service_key' ? 'scope_required' : 'forbidden');
     return r;
   }
 
@@ -182,7 +203,8 @@ export class WikiService {
       expectEtag: pageId ? ifMatch : null,
     });
     if (!res.ok) {
-      if (res.reason === 'conflict') throw new ServiceError(412, 'precondition_failed', 'Die Seite wurde inzwischen geändert');
+      if (res.reason === 'conflict')
+        throw new ServiceError(412, 'precondition_failed', 'Die Seite wurde inzwischen geändert');
       if (res.reason === 'exists') throw new ServiceError(409, 'exists', 'Unter diesem Pfad gibt es schon eine Seite');
       throw notFound('Seite nicht gefunden');
     }
@@ -192,13 +214,17 @@ export class WikiService {
     await this.rt.app.wiki.addFolders(spaceId, parentsOf(input.path), p.name);
     await this.rt.app.connectors.ensureBuiltin(wikiConnectorId(s.workspaceId), 'wiki', 'Wiki', s.workspaceId);
     await this.enqueue(s.workspaceId, res.pageId, 'upsert', opts.pushId);
-    await this.audit(p, pageId ? 'wiki.page.update' : 'wiki.page.create', res.pageId, { version: res.version, path: input.path });
+    await this.audit(p, pageId ? 'wiki.page.update' : 'wiki.page.create', res.pageId, {
+      version: res.version,
+      path: input.path,
+    });
     return this.page(p, res.pageId);
   }
 
   async remove(p: Principal, pageId: string, ifMatch: string | null, opts: { pushId?: string } = {}) {
     const r = await this.pageRow(p, pageId, true);
-    if (r.path === WIKI_HOME_PATH) throw new ServiceError(409, 'home_page', 'Die Startseite eines Bereichs lässt sich nicht löschen');
+    if (r.path === WIKI_HOME_PATH)
+      throw new ServiceError(409, 'home_page', 'Die Startseite eines Bereichs lässt sich nicht löschen');
     if (!ifMatch) throw new ServiceError(428, 'precondition_required', 'If-Match mit dem ETag der Seite fehlt');
     const key = await this.rt.app.wiki.currentKey(r.id);
     const res = await this.rt.app.wiki.writeVersion({
@@ -229,7 +255,8 @@ export class WikiService {
     const s = await this.writable(p, spaceId);
     if (under(path, WIKI_HOME_PATH))
       throw new ServiceError(409, 'home_page', 'Unter der Startseite lassen sich keine Ordner anlegen');
-    if ((await this.folders(p, spaceId)).includes(path)) throw new ServiceError(409, 'exists', 'Den Ordner gibt es schon');
+    if ((await this.folders(p, spaceId)).includes(path))
+      throw new ServiceError(409, 'exists', 'Den Ordner gibt es schon');
     await this.rt.app.wiki.addFolders(spaceId, [...parentsOf(path), path], p.name);
     await this.audit(p, 'wiki.folder.create', s.id, { path });
     return this.folders(p, spaceId);
@@ -242,8 +269,10 @@ export class WikiService {
   async move(p: Principal, spaceId: string, input: WikiMoveInput): Promise<{ path: string; moved: number }> {
     const s = await this.writable(p, spaceId);
     const { from, to } = input;
-    if (under(WIKI_HOME_PATH, from)) throw new ServiceError(409, 'home_page', 'Die Startseite eines Bereichs lässt sich nicht verschieben');
-    if (under(to, from) && to !== from) throw new ServiceError(409, 'into_itself', 'Ein Ordner lässt sich nicht in sich selbst verschieben');
+    if (under(WIKI_HOME_PATH, from))
+      throw new ServiceError(409, 'home_page', 'Die Startseite eines Bereichs lässt sich nicht verschieben');
+    if (under(to, from) && to !== from)
+      throw new ServiceError(409, 'into_itself', 'Ein Ordner lässt sich nicht in sich selbst verschieben');
     const pages = await this.rt.app.wiki.pages(spaceId);
     const moving = pages.filter((r) => under(r.path, from));
     const folders = await this.folders(p, spaceId);
@@ -253,13 +282,20 @@ export class WikiService {
       const taken = new Set(pages.filter((r) => !under(r.path, from)).map((r) => r.path));
       const clash = moving.map((r) => target(r.path)).find((x) => taken.has(x));
       if (clash) throw new ServiceError(409, 'exists', `Unter „${clash}“ gibt es schon eine Seite`);
-      if (!moving.some((r) => r.path === from) && folders.includes(to)) throw new ServiceError(409, 'exists', `Den Ordner „${to}“ gibt es schon`);
+      if (!moving.some((r) => r.path === from) && folders.includes(to))
+        throw new ServiceError(409, 'exists', `Den Ordner „${to}“ gibt es schon`);
     }
     for (const r of moving) {
       const cur = await this.page(p, r.id);
       const title = r.path === from && input.title ? input.title : cur.title;
       if (target(r.path) === r.path && title === cur.title) continue;
-      await this.save(p, spaceId, r.id, { path: target(r.path), title, content: cur.content, attributes: cur.attributes }, cur.etag);
+      await this.save(
+        p,
+        spaceId,
+        r.id,
+        { path: target(r.path), title, content: cur.content, attributes: cur.attributes },
+        cur.etag,
+      );
     }
     if (to !== from) {
       await this.rt.app.wiki.moveFolders(spaceId, from, to, p.name);
@@ -272,7 +308,8 @@ export class WikiService {
   /** Deletes a folder with every page in it; the pages' versions stay in the history (FR-WIK-04). */
   async deleteFolder(p: Principal, spaceId: string, path: string): Promise<{ deleted: number }> {
     const s = await this.writable(p, spaceId);
-    if (under(WIKI_HOME_PATH, path)) throw new ServiceError(409, 'home_page', 'Die Startseite eines Bereichs lässt sich nicht löschen');
+    if (under(WIKI_HOME_PATH, path))
+      throw new ServiceError(409, 'home_page', 'Die Startseite eines Bereichs lässt sich nicht löschen');
     const pages = (await this.rt.app.wiki.pages(spaceId)).filter((r) => r.path.startsWith(`${path}/`));
     for (const r of pages) await this.remove(p, r.id, r.etag);
     await this.rt.app.wiki.deleteFolders(spaceId, path);
@@ -311,21 +348,34 @@ export class WikiService {
     const r = await this.pageRow(p, pageId, true);
     const old = await this.versionText(p, pageId, version);
     const { title: _t, ...attributes } = old.attributes;
-    return this.save(p, r.spaceId, r.id, { path: old.path, title: old.title, content: old.content, attributes }, ifMatch);
+    return this.save(
+      p,
+      r.spaceId,
+      r.id,
+      { path: old.path, title: old.title, content: old.content, attributes },
+      ifMatch,
+    );
   }
 
   /**
    * Stores an image of a space (PNG, JPEG, GIF, WebP, at most 10 MB). The name is kept readable and made unique,
    * so pages can embed it as `![](url)` or Obsidian-style `![[name]]`.
    */
-  async uploadFile(p: Principal, spaceId: string, original: string, body: Buffer): Promise<{ name: string; url: string }> {
+  async uploadFile(
+    p: Principal,
+    spaceId: string,
+    original: string,
+    body: Buffer,
+  ): Promise<{ name: string; url: string }> {
     const s = await this.space(p, spaceId);
     if (!mayWrite(p, s.workspaceId)) throw forbidden(p.kind === 'service_key' ? 'scope_required' : 'forbidden');
     if (body.length > WIKI_FILE_MAX_BYTES) throw new ServiceError(413, 'too_large', 'Bild größer als 10 MB');
     const type = IMAGE_TYPES.find((t) => t.test(body));
-    if (!type) throw new ServiceError(422, 'unsupported_type', 'Nur Bilder (PNG, JPEG, GIF, WebP) lassen sich hochladen');
+    if (!type)
+      throw new ServiceError(422, 'unsupported_type', 'Nur Bilder (PNG, JPEG, GIF, WebP) lassen sich hochladen');
     let name = fileName(original, type.ext);
-    for (let i = 1; await this.rt.storage.head(fileKey(spaceId, name)); i++) name = fileName(`${original.replace(/\.[^.]*$/, '')}-${i}`, type.ext);
+    for (let i = 1; await this.rt.storage.head(fileKey(spaceId, name)); i++)
+      name = fileName(`${original.replace(/\.[^.]*$/, '')}-${i}`, type.ext);
     await this.rt.storage.put(fileKey(spaceId, name), body, type.mime);
     await this.audit(p, 'wiki.file.upload', spaceId, { name, bytes: body.length });
     return { name, url: `/api/wiki/spaces/${spaceId}/files/${encodeURIComponent(name)}` };
@@ -342,7 +392,12 @@ export class WikiService {
   }
 
   private async enqueue(workspaceId: string, pageId: string, op: IngestJob['op'], pushId?: string) {
-    const job: IngestJob = { connectorId: wikiConnectorId(workspaceId), externalId: pageId, op, ...(pushId ? { pushId } : {}) };
+    const job: IngestJob = {
+      connectorId: wikiConnectorId(workspaceId),
+      externalId: pageId,
+      op,
+      ...(pushId ? { pushId } : {}),
+    };
     await this.rt.jobs.send(QUEUES.ingest, job, { singletonKey: `${job.connectorId}:${pageId}` });
   }
 

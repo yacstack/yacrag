@@ -131,7 +131,7 @@ export const SearchHit = z.object({
     rerank: z.number().optional(),
   }),
 });
-export type SearchHit =z.infer<typeof SearchHit>;
+export type SearchHit = z.infer<typeof SearchHit>;
 
 export const SearchResponse = z.object({
   hits: z.array(SearchHit),
@@ -181,7 +181,10 @@ export const GroupMappingInput = GroupMapping.omit({ id: true }).refine(
 export type GroupMappingInput = z.infer<typeof GroupMappingInput>;
 
 /** E-mail address of an invitation; compared in lower case. */
-const InviteEmail = z.email().max(320).transform((e) => e.trim().toLowerCase());
+const InviteEmail = z
+  .email()
+  .max(320)
+  .transform((e) => e.trim().toLowerCase());
 
 /** A workspace with an optional first admin, invited by e-mail. */
 export const WorkspaceCreateInput = WorkspaceInput.extend({ adminEmail: InviteEmail.optional() });
@@ -272,7 +275,16 @@ export const Appearance = z.object({
 export type Appearance = z.infer<typeof Appearance>;
 
 /** Source types whose originals can be kept in the platform's S3 (`keepCopy`); wiki, push API and agent already are. */
-export const KEEP_COPY_TYPES = ['sharepoint', 'bookstack', 'web', 's3', 'folder', 'git', 'moodle', 'webdav'] as const satisfies readonly SourceType[];
+export const KEEP_COPY_TYPES = [
+  'sharepoint',
+  'bookstack',
+  'web',
+  's3',
+  'folder',
+  'git',
+  'moodle',
+  'webdav',
+] as const satisfies readonly SourceType[];
 
 export const ConnectorInput = z.object({
   name: z.string().min(1).max(200),
@@ -462,7 +474,10 @@ export const PushTarget = z.enum(['dokumente', 'medien', 'wiki']);
 export type PushTarget = z.infer<typeof PushTarget>;
 
 /** Query of `PUT /api/push/{ws}/items/{externalId}`: target and, for `wiki`, the space (ID or slug). */
-export const PushQuery = z.object({ target: PushTarget.default('dokumente'), space: z.string().min(1).max(200).optional() });
+export const PushQuery = z.object({
+  target: PushTarget.default('dokumente'),
+  space: z.string().min(1).max(200).optional(),
+});
 export type PushQuery = z.infer<typeof PushQuery>;
 
 export const PushAccepted = z.object({ documentKey: z.string(), jobId: z.string().nullable(), unchanged: z.boolean() });
@@ -554,8 +569,12 @@ export type KbFolder = z.infer<typeof KbFolder>;
  * A knowledge base without sources, folders and wiki spaces (never the standard one): it may be set up first and
  * filled later, but the chat and the MCP list do not offer it, since it would find nothing.
  */
-export const isEmptyKb = (k: { isDefault: boolean; sourceIds: unknown[]; wikiSpaceIds: unknown[]; folders: unknown[] }) =>
-  !k.isDefault && !k.sourceIds.length && !k.wikiSpaceIds.length && !k.folders.length;
+export const isEmptyKb = (k: {
+  isDefault: boolean;
+  sourceIds: unknown[];
+  wikiSpaceIds: unknown[];
+  folders: unknown[];
+}) => !k.isDefault && !k.sourceIds.length && !k.wikiSpaceIds.length && !k.folders.length;
 
 /** Sources, folders and wiki spaces count only for knowledge bases other than the standard one (checked there). */
 export const KnowledgeBaseInput = z.object({
@@ -660,17 +679,15 @@ export type WikiMoveInput = z.infer<typeof WikiMoveInput>;
 
 /** `Urlaub & Reisen` → `urlaub-reisen`: the name a page gets in its path from its title. */
 export function wikiSlug(title: string): string {
-  const slug = (
-    title
-      .toLowerCase()
-      .replace(/ä/g, 'ae')
-      .replace(/ö/g, 'oe')
-      .replace(/ü/g, 'ue')
-      .replace(/ß/g, 'ss')
-      .normalize('NFKD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-  );
+  const slug = title
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-');
   return trimChars(slug, '-').slice(0, 120) || 'seite';
 }
 

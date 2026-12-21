@@ -1,8 +1,34 @@
 import { canRead, hasScope, isWorkspaceAdmin, type Principal } from '@yacrag/auth';
-import { apiConnectorId, publicFetch, pushKeys, pushPrefix, readBodyLimited, uploadConnectorId, uploadPrefix, type StoredMeta } from '@yacrag/connectors';
-import { DocumentTooLargeError, SourceUnreachableError, firstHeading, mimeOf, parseFrontmatter, sha256, withFrontmatter } from '@yacrag/core';
+import {
+  apiConnectorId,
+  publicFetch,
+  pushKeys,
+  pushPrefix,
+  readBodyLimited,
+  uploadConnectorId,
+  uploadPrefix,
+  type StoredMeta,
+} from '@yacrag/connectors';
+import {
+  DocumentTooLargeError,
+  SourceUnreachableError,
+  firstHeading,
+  mimeOf,
+  parseFrontmatter,
+  sha256,
+  withFrontmatter,
+} from '@yacrag/core';
 import { QUEUES, type IngestJob } from '@yacrag/db-rag';
-import { Filetype, PUSH_MAX_BYTES, trimChars, type PushAccepted, type PushMetadata, type PushStatus, type PushTarget, type UploadJobState } from '@yacrag/shared';
+import {
+  Filetype,
+  PUSH_MAX_BYTES,
+  trimChars,
+  type PushAccepted,
+  type PushMetadata,
+  type PushStatus,
+  type PushTarget,
+  type UploadJobState,
+} from '@yacrag/shared';
 import { AdminService } from './admin.ts';
 import { ServiceError, badRequest, forbidden, notFound } from './errors.ts';
 import type { Runtime } from './runtime.ts';
@@ -18,13 +44,16 @@ import { etagOf, type WikiService } from './wiki.ts';
  * read, queried and deleted.
  */
 function check(p: Principal, workspaceId: string) {
-  if (!hasScope(p, 'ingest:write') || p.kind !== 'service_key') throw forbidden('scope_required', 'Scope ingest:write fehlt');
-  if (!canRead(p, workspaceId)) throw forbidden('workspace_forbidden', 'Schlüssel ist nicht an diesen Workspace gebunden');
+  if (!hasScope(p, 'ingest:write') || p.kind !== 'service_key')
+    throw forbidden('scope_required', 'Scope ingest:write fehlt');
+  if (!canRead(p, workspaceId))
+    throw forbidden('workspace_forbidden', 'Schlüssel ist nicht an diesen Workspace gebunden');
 }
 
 /** Uploads in the UI (media page): members of the workspace, like writing its wiki. */
 function checkUpload(p: Principal, workspaceId: string) {
-  if (p.kind === 'service_key') throw forbidden('user_required', 'Nur für angemeldete Personen; Systeme nutzen die Push-API');
+  if (p.kind === 'service_key')
+    throw forbidden('user_required', 'Nur für angemeldete Personen; Systeme nutzen die Push-API');
   if (!canRead(p, workspaceId)) throw forbidden('workspace_forbidden', 'Kein Mitglied dieses Workspace');
 }
 
@@ -38,19 +67,25 @@ async function checkOwnUpload(rt: Runtime, p: Principal, workspaceId: string, me
   if (!text) return; // nothing there yet (new file) or already gone
   const m = JSON.parse(text) as StoredMeta;
   if ((m.uploadedBy ?? m.owner) !== p.id)
-    throw forbidden('not_owner', 'Nur wer die Datei hochgeladen hat oder ein Admin des Workspace darf sie ersetzen oder löschen');
+    throw forbidden(
+      'not_owner',
+      'Nur wer die Datei hochgeladen hat oder ein Admin des Workspace darf sie ersetzen oder löschen',
+    );
 }
 
 /** Largest file the upload accepts. */
 export const UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
 
 function checkId(externalId: string) {
-  if (!externalId || externalId.length > 1000 || /[\0]/.test(externalId)) throw badRequest('externalId ungültig (1–1000 Zeichen)');
+  if (!externalId || externalId.length > 1000 || /[\0]/.test(externalId))
+    throw badRequest('externalId ungültig (1–1000 Zeichen)');
 }
 
-const MEDIA_EXT = /\.(png|jpe?g|gif|webp|bmp|tiff?|heic|svg|mp3|wav|m4a|aac|ogg|oga|flac|opus|mp4|m4v|mov|webm|mkv|avi)$/i;
+const MEDIA_EXT =
+  /\.(png|jpe?g|gif|webp|bmp|tiff?|heic|svg|mp3|wav|m4a|aac|ogg|oga|flac|opus|mp4|m4v|mov|webm|mkv|avi)$/i;
 /** Images, audio and video: what the Medien page shows. */
-const isMedia = (contentType: string, name: string) => /^(image|audio|video)\//i.test(contentType) || MEDIA_EXT.test(name);
+const isMedia = (contentType: string, name: string) =>
+  /^(image|audio|video)\//i.test(contentType) || MEDIA_EXT.test(name);
 
 /** File type → extension for a downloaded file whose name has none (`video/mp4` → `.mp4`). */
 const EXT_BY_MIME = new Map(Filetype.options.map((t) => [mimeOf(t), t] as const));
@@ -60,28 +95,38 @@ const EXT_BY_MIME = new Map(Filetype.options.map((t) => [mimeOf(t), t] as const)
  * `download`; an extension from the content type when the name has none.
  */
 export function downloadName(url: string, contentType: string, disposition: string | null): string {
-  const cd = disposition ? (/filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1] ?? /filename="?([^";]+)"?/i.exec(disposition)?.[1]) : undefined;
+  const cd = disposition
+    ? (/filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1] ?? /filename="?([^";]+)"?/i.exec(disposition)?.[1])
+    : undefined;
   let name = cd ?? new URL(url).pathname.split('/').filter(Boolean).pop() ?? '';
   try {
     name = decodeURIComponent(name);
   } catch {
     // keep it as it is
   }
-  name = name.replace(/[\\/\0]+/g, '_').replace(/^\.+/, '').trim().slice(0, 200) || 'download';
+  name =
+    name
+      .replace(/[\\/\0]+/g, '_')
+      .replace(/^\.+/, '')
+      .trim()
+      .slice(0, 200) || 'download';
   const ext = EXT_BY_MIME.get(contentType.split(';')[0]!.trim().toLowerCase());
   return /\.[a-z0-9]{1,5}$/i.test(name) || !ext ? name : `${name}.${ext}`;
 }
 
 const TEXT_EXT = /\.(md|markdown|txt)$/i;
 /** What a wiki page can hold: Markdown or plain text. */
-const isText = (contentType: string, name: string) => /^text\/(markdown|x-markdown|plain)\b/i.test(contentType) || TEXT_EXT.test(name);
+const isText = (contentType: string, name: string) =>
+  /^text\/(markdown|x-markdown|plain)\b/i.test(contentType) || TEXT_EXT.test(name);
 
 /** `Rezepte/Desserts/tiramisu.md` → `Rezepte/Desserts/tiramisu`; segments must not be empty or start with a dot. */
 function wikiPath(externalId: string): string {
   const path = externalId.replace(TEXT_EXT, '');
   const segs = path.split('/');
   if (!path || path.length > 500 || segs.some((s) => !s || s.startsWith('.')))
-    throw badRequest('externalId taugt nicht als Wiki-Pfad: keine leeren Teile, keiner mit „.“ am Anfang, höchstens 500 Zeichen');
+    throw badRequest(
+      'externalId taugt nicht als Wiki-Pfad: keine leeren Teile, keiner mit „.“ am Anfang, höchstens 500 Zeichen',
+    );
   return path;
 }
 
@@ -119,12 +164,24 @@ export class PushService {
     const prev = await this.rt.push.get(workspaceId, externalId);
     // One external ID, one place: moving it means deleting it first, so nothing is left behind in the old place.
     const prevLive = prev && prev.message !== 'delete';
-    if (prevLive && prev.target !== target && (prev.target !== 'api' || (await this.legacyExists(workspaceId, externalId))))
-      throw new ServiceError(409, 'target_changed', `Unter dieser externalId liegt schon ein Dokument in „${prev.target}“; erst löschen`);
+    if (
+      prevLive &&
+      prev.target !== target &&
+      (prev.target !== 'api' || (await this.legacyExists(workspaceId, externalId)))
+    )
+      throw new ServiceError(
+        409,
+        'target_changed',
+        `Unter dieser externalId liegt schon ein Dokument in „${prev.target}“; erst löschen`,
+      );
     const documentKey = `${workspaceId}/${externalId}`;
     if (target === 'wiki') return this.putWiki(p, workspaceId, externalId, file, meta, opts.space, documentKey);
     if (target === 'medien' && !isMedia(file.contentType, file.name))
-      throw new ServiceError(422, 'not_media', 'Unter „medien“ nur Bilder, Audio und Video; andere Dateien nach „dokumente“');
+      throw new ServiceError(
+        422,
+        'not_media',
+        'Unter „medien“ nur Bilder, Audio und Video; andere Dateien nach „dokumente“',
+      );
 
     const stored: StoredMeta = { ...meta, name: file.name, contentType: file.contentType, uploadedBy: p.id };
     const hash = sha256(Buffer.concat([file.body, Buffer.from(JSON.stringify(stored))]));
@@ -136,9 +193,20 @@ export class PushService {
     await this.rt.storage.put(keys.file, file.body, file.contentType);
     await this.rt.storage.put(keys.meta, JSON.stringify(stored), 'application/json');
     await this.rt.app.connectors.ensureBuiltin(uploadConnectorId(workspaceId), 'upload', 'Uploads', workspaceId);
-    const job: IngestJob = { connectorId: uploadConnectorId(workspaceId), externalId, op: 'upsert', pushId: externalId };
+    const job: IngestJob = {
+      connectorId: uploadConnectorId(workspaceId),
+      externalId,
+      op: 'upsert',
+      pushId: externalId,
+    };
     const jobId = await this.rt.jobs.send(QUEUES.ingest, job);
-    await this.rt.push.set(workspaceId, externalId, { status: 'pending', contentHash: hash, jobId, message: null, target });
+    await this.rt.push.set(workspaceId, externalId, {
+      status: 'pending',
+      contentHash: hash,
+      jobId,
+      message: null,
+      target,
+    });
     await this.audit(p, 'push.put', documentKey, { target, bytes: file.body.length });
     return { documentKey, jobId, unchanged: false };
   }
@@ -161,17 +229,35 @@ export class PushService {
     const { data, body } = parseFrontmatter(file.body.toString('utf8'));
     const { title: fmTitle, ...fmAttrs } = data;
     const heading = firstHeading(body);
-    const title = (meta.title ?? (typeof fmTitle === 'string' && fmTitle.trim() ? fmTitle : null) ?? heading ?? path.split('/').pop()!).slice(0, 500);
+    const title = (
+      meta.title ??
+      (typeof fmTitle === 'string' && fmTitle.trim() ? fmTitle : null) ??
+      heading ??
+      path.split('/').pop()!
+    ).slice(0, 500);
     const attributes = { ...fmAttrs, ...wikiAttributes(meta) };
 
     const cur = await this.rt.app.wiki.pageByPath(space.id, path);
     const live = cur && !cur.deletedAt ? cur : null;
     if (live && live.etag === etagOf(`${path}\n${withFrontmatter({ title, ...attributes }, body)}`))
       return { documentKey, jobId: null, unchanged: true };
-    const page = await this.wiki.save(p, space.id, live?.id ?? null, { path, title, content: body, attributes }, live?.etag ?? null, {
-      pushId: externalId,
+    const page = await this.wiki.save(
+      p,
+      space.id,
+      live?.id ?? null,
+      { path, title, content: body, attributes },
+      live?.etag ?? null,
+      {
+        pushId: externalId,
+      },
+    );
+    await this.rt.push.set(workspaceId, externalId, {
+      status: 'pending',
+      contentHash: page.etag,
+      message: null,
+      target: 'wiki',
+      ref: page.id,
     });
-    await this.rt.push.set(workspaceId, externalId, { status: 'pending', contentHash: page.etag, message: null, target: 'wiki', ref: page.id });
     await this.audit(p, 'push.put', documentKey, { target: 'wiki', spaceId: space.id, path, pageId: page.id });
     return { documentKey, jobId: null, unchanged: false };
   }
@@ -224,7 +310,12 @@ export class PushService {
    * „Uploads“, apart from documents systems deliver through the push API. The file name is the ID, so the same
    * name replaces the file.
    */
-  async upload(p: Principal, workspaceId: string, name: string, file: { body: Buffer; contentType: string }): Promise<{ jobId: string | null }> {
+  async upload(
+    p: Principal,
+    workspaceId: string,
+    name: string,
+    file: { body: Buffer; contentType: string },
+  ): Promise<{ jobId: string | null }> {
     checkUpload(p, workspaceId);
     checkId(name);
     if (file.body.length > UPLOAD_MAX_BYTES) throw new ServiceError(413, 'too_large', 'Datei größer als 25 MB');
@@ -232,13 +323,24 @@ export class PushService {
     const keys = pushKeys(uploadPrefix(workspaceId), name);
     await checkOwnUpload(this.rt, p, workspaceId, keys.meta);
     // `Ordner/datei.pdf` lands in that folder (path = name); title and file type come from the file name alone.
-    const meta: StoredMeta = { name: name.split('/').pop() || name, contentType: file.contentType, owner: p.id, uploadedBy: p.id };
+    const meta: StoredMeta = {
+      name: name.split('/').pop() || name,
+      contentType: file.contentType,
+      owner: p.id,
+      uploadedBy: p.id,
+    };
     await this.rt.storage.put(keys.file, file.body, file.contentType);
     await this.rt.storage.put(keys.meta, JSON.stringify(meta), 'application/json');
     await this.rt.app.connectors.ensureBuiltin(uploadConnectorId(workspaceId), 'upload', 'Uploads', workspaceId);
     const job: IngestJob = { connectorId: uploadConnectorId(workspaceId), externalId: name, op: 'upsert' };
     const jobId = await this.rt.jobs.send(QUEUES.ingest, job);
-    await this.rt.app.audit.add({ actor: p.id, actorType: p.actorType, action: 'upload.put', target: `${workspaceId}/${name}`, details: { bytes: file.body.length } });
+    await this.rt.app.audit.add({
+      actor: p.id,
+      actorType: p.actorType,
+      action: 'upload.put',
+      target: `${workspaceId}/${name}`,
+      details: { bytes: file.body.length },
+    });
     return { jobId };
   }
 
@@ -246,11 +348,21 @@ export class PushService {
    * Upload from a URL: the server downloads the file (public addresses only, the super admin's domain lists, at
    * most 25 MB) and stores it like an upload. Audio and video are transcribed by the indexer.
    */
-  async uploadFromUrl(p: Principal, workspaceId: string, url: string, name?: string, folder?: string): Promise<{ jobId: string | null; name: string }> {
+  async uploadFromUrl(
+    p: Principal,
+    workspaceId: string,
+    url: string,
+    name?: string,
+    folder?: string,
+  ): Promise<{ jobId: string | null; name: string }> {
     checkUpload(p, workspaceId);
     let res: Response;
     try {
-      res = await publicFetch(url, { signal: AbortSignal.timeout(120_000), headers: { 'user-agent': 'yacRag-Upload/1.0' } }, await new AdminService(this.rt).domainRules());
+      res = await publicFetch(
+        url,
+        { signal: AbortSignal.timeout(120_000), headers: { 'user-agent': 'yacRag-Upload/1.0' } },
+        await new AdminService(this.rt).domainRules(),
+      );
     } catch (e) {
       if (e instanceof SourceUnreachableError) throw new ServiceError(422, 'url_blocked', e.message);
       throw new ServiceError(422, 'url_unreachable', `Adresse nicht erreichbar: ${(e as Error).message}`);
@@ -270,7 +382,13 @@ export class PushService {
     const base = name?.trim() || downloadName(url, contentType, res.headers.get('content-disposition'));
     const file = folder ? `${trimChars(folder, '/')}/${base}` : base;
     const out = await this.upload(p, workspaceId, file, { body, contentType });
-    await this.rt.app.audit.add({ actor: p.id, actorType: p.actorType, action: 'upload.url', target: `${workspaceId}/${file}`, details: { host: new URL(url).host } });
+    await this.rt.app.audit.add({
+      actor: p.id,
+      actorType: p.actorType,
+      action: 'upload.url',
+      target: `${workspaceId}/${file}`,
+      details: { host: new URL(url).host },
+    });
     return { ...out, name: file };
   }
 
@@ -280,8 +398,18 @@ export class PushService {
     const keys = pushKeys(uploadPrefix(workspaceId), name);
     await checkOwnUpload(this.rt, p, workspaceId, keys.meta);
     await Promise.all([this.rt.storage.delete(keys.file), this.rt.storage.delete(keys.meta)]);
-    const jobId = await this.rt.jobs.send(QUEUES.ingest, { connectorId: uploadConnectorId(workspaceId), externalId: name, op: 'delete' } satisfies IngestJob);
-    await this.rt.app.audit.add({ actor: p.id, actorType: p.actorType, action: 'upload.delete', target: `${workspaceId}/${name}`, details: {} });
+    const jobId = await this.rt.jobs.send(QUEUES.ingest, {
+      connectorId: uploadConnectorId(workspaceId),
+      externalId: name,
+      op: 'delete',
+    } satisfies IngestJob);
+    await this.rt.app.audit.add({
+      actor: p.id,
+      actorType: p.actorType,
+      action: 'upload.delete',
+      target: `${workspaceId}/${name}`,
+      details: {},
+    });
     return { jobId };
   }
 
@@ -300,7 +428,10 @@ export class PushService {
         const output = job.output as { message?: unknown; kind?: unknown } | null;
         const text = typeof output?.message === 'string' ? output.message.slice(0, 300) : null;
         // A blocked file (file validation) ends the job normally, but for the uploader it failed: show why.
-        if (job.state === 'completed') return output?.kind === 'blocked' ? { jobId, state: 'failed', message: text } : { jobId, state: 'done', message: null };
+        if (job.state === 'completed')
+          return output?.kind === 'blocked'
+            ? { jobId, state: 'failed', message: text }
+            : { jobId, state: 'done', message: null };
         if (job.state === 'failed' || job.state === 'cancelled') return { jobId, state: 'failed', message: text };
         if (job.state === 'active') return { jobId, state: 'running', message: null };
         return { jobId, state: 'waiting', message: job.state === 'retry' ? text : null };

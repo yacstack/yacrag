@@ -202,9 +202,7 @@ export function FilterPopover({
               </div>
             </>
           )}
-          <div className="fgroup-label fgroup-sep">
-            {t.source}
-          </div>
+          <div className="fgroup-label fgroup-sep">{t.source}</div>
           <div>
             {allIds.length > 1 ? (
               <button
@@ -228,9 +226,7 @@ export function FilterPopover({
             ))}
             {sources.data && !sources.data.length ? <span className="muted">{t.noSources}</span> : null}
           </div>
-          <div className="fgroup-label fgroup-sep">
-            {t.documentType}
-          </div>
+          <div className="fgroup-label fgroup-sep">{t.documentType}</div>
           <div>
             {(settings.data?.documentTypes ?? []).map((dt) => (
               <button
@@ -245,9 +241,7 @@ export function FilterPopover({
           </div>
           {tags.data?.length ? (
             <>
-              <div className="fgroup-label fgroup-sep">
-                {t.tags}
-              </div>
+              <div className="fgroup-label fgroup-sep">{t.tags}</div>
               <div>
                 {tags.data.slice(0, 40).map((tag) => (
                   <button
@@ -262,9 +256,7 @@ export function FilterPopover({
               </div>
             </>
           ) : null}
-          <div className="fgroup-label fgroup-sep">
-            {t.period}
-          </div>
+          <div className="fgroup-label fgroup-sep">{t.period}</div>
           <AppSelect
             className="select"
             value={value.since}

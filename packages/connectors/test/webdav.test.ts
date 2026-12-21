@@ -38,12 +38,23 @@ function touch(path: string) {
   if (style === 'nextcloud' && path !== '') touch(parentOf(path));
 }
 function mkdir(path: string) {
-  tree.set(path, { dir: true, etag: `e${++tick}`, fileid: nextId++, mtime: new Date(Date.UTC(2026, 0, 1)).toUTCString() });
+  tree.set(path, {
+    dir: true,
+    etag: `e${++tick}`,
+    fileid: nextId++,
+    mtime: new Date(Date.UTC(2026, 0, 1)).toUTCString(),
+  });
   if (path !== '') touch(parentOf(path));
 }
 function put(path: string, body: string) {
   const old = tree.get(path);
-  tree.set(path, { dir: false, etag: `e${++tick}`, body, fileid: old?.fileid ?? nextId++, mtime: new Date(Date.UTC(2026, 0, 2)).toUTCString() });
+  tree.set(path, {
+    dir: false,
+    etag: `e${++tick}`,
+    body,
+    fileid: old?.fileid ?? nextId++,
+    mtime: new Date(Date.UTC(2026, 0, 2)).toUTCString(),
+  });
   touch(parentOf(path));
 }
 function remove(path: string) {
@@ -145,13 +156,18 @@ const cfg = (extra: Partial<WebdavConfig> = {}): WebdavConfig => ({
   exclude: ['**/Archiv/**', '**/*.tmp'],
   ...extra,
 });
-const connector = (extra: Partial<WebdavConfig> = {}, secrets = { username: USER, password: PASS }) => new WebdavConnector('c1', cfg(extra), secrets);
+const connector = (extra: Partial<WebdavConfig> = {}, secrets = { username: USER, password: PASS }) =>
+  new WebdavConnector('c1', cfg(extra), secrets);
 
 async function run(conn: WebdavConnector, cursor: string | null, full = false) {
   const events: ChangeEvent[] = [];
   for await (const ev of conn.listChanges(cursor, { full })) events.push(ev);
   const next = events.find((e) => e.op === 'cursor') as { cursor: string } | undefined;
-  const ids = (op: string) => events.filter((e) => e.op === op).map((e) => (e as { ref: { externalId: string } }).ref.externalId).sort();
+  const ids = (op: string) =>
+    events
+      .filter((e) => e.op === op)
+      .map((e) => (e as { ref: { externalId: string } }).ref.externalId)
+      .sort();
   return { events, cursor: next?.cursor ?? null, upserts: ids('upsert'), deletes: ids('delete') };
 }
 const propfinds = () => calls.filter((c) => c.method === 'PROPFIND').map((c) => c.path.slice(prefix.length));
@@ -173,8 +189,28 @@ describe('parseMultistatus', () => {
       <response><href>/dav/dir/</href><propstat><prop><resourcetype><collection/></resourcetype></prop><status>HTTP/1.1 200 OK</status></propstat></response>
     </multistatus>`;
     expect(parseMultistatus(xml)).toEqual([
-      { href: '/dav/a%20%26%20b.pdf', collection: false, etag: 'abc', size: 12, lastModified: undefined, created: undefined, contentType: undefined, fileId: undefined, owner: undefined },
-      { href: '/dav/dir/', collection: true, etag: undefined, size: undefined, lastModified: undefined, created: undefined, contentType: undefined, fileId: undefined, owner: undefined },
+      {
+        href: '/dav/a%20%26%20b.pdf',
+        collection: false,
+        etag: 'abc',
+        size: 12,
+        lastModified: undefined,
+        created: undefined,
+        contentType: undefined,
+        fileId: undefined,
+        owner: undefined,
+      },
+      {
+        href: '/dav/dir/',
+        collection: true,
+        etag: undefined,
+        size: undefined,
+        lastModified: undefined,
+        created: undefined,
+        contentType: undefined,
+        fileId: undefined,
+        owner: undefined,
+      },
     ]);
   });
 
@@ -244,7 +280,10 @@ describe('WebdavConnector (Nextcloud style)', () => {
   it('fetches a file with its metadata and a Nextcloud link', async () => {
     const conn = connector();
     const r = await run(conn, null);
-    const ev = r.events.find((e) => e.op === 'upsert' && e.ref.externalId === 'Kurs A/skript.md') as Extract<ChangeEvent, { op: 'upsert' }>;
+    const ev = r.events.find((e) => e.op === 'upsert' && e.ref.externalId === 'Kurs A/skript.md') as Extract<
+      ChangeEvent,
+      { op: 'upsert' }
+    >;
     const doc = await conn.fetchDocument(ev.ref);
     expect(doc.body.toString()).toBe('# Skript A');
     expect(doc.name).toBe('skript.md');
@@ -263,7 +302,10 @@ describe('WebdavConnector (Nextcloud style)', () => {
     tree.set(nfd, { dir: false, etag: 'eu', body: '# Übung', fileid: 999, mtime: new Date(0).toUTCString() });
     const conn = connector();
     const r = await run(conn, null);
-    const ev = r.events.find((e) => e.op === 'upsert' && e.ref.externalId === 'Übung.md'.normalize('NFC')) as Extract<ChangeEvent, { op: 'upsert' }>;
+    const ev = r.events.find((e) => e.op === 'upsert' && e.ref.externalId === 'Übung.md'.normalize('NFC')) as Extract<
+      ChangeEvent,
+      { op: 'upsert' }
+    >;
     expect(ev).toBeDefined();
     expect((await conn.fetchDocument(ev.ref)).body.toString()).toBe('# Übung');
   });

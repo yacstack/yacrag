@@ -97,7 +97,10 @@ export function RankMove({ rank, baseRank, label }: { rank: number; baseRank: nu
   const d = baseRank - rank;
   if (!d) return <span className="rankmove">=</span>;
   return (
-    <span className={`rankmove ${d > 0 ? 'up' : 'down'}`} title={label ? t.moveIn(label, baseRank) : t.moveTitle(baseRank)}>
+    <span
+      className={`rankmove ${d > 0 ? 'up' : 'down'}`}
+      title={label ? t.moveIn(label, baseRank) : t.moveTitle(baseRank)}
+    >
       {d > 0 ? `▲ ${d}` : `▼ ${-d}`}
     </span>
   );
@@ -238,10 +241,14 @@ export function HitModal({
         <ScoreRow
           label={t.bm25}
           value={s.bm25 ? fmt(s.bm25.score, 2) : '–'}
-          detail={s.bm25 ? t.bm25Detail(s.bm25.rank, s.bm25.config, fmt(s.keywordWeight / (s.rrfK + s.bm25.rank))) : t.noBm25}
+          detail={
+            s.bm25 ? t.bm25Detail(s.bm25.rank, s.bm25.config, fmt(s.keywordWeight / (s.rrfK + s.bm25.rank))) : t.noBm25
+          }
           share={s.bm25 && maxBm25 > 0 ? s.bm25.score / maxBm25 : null}
         />
-        {s.rerank !== undefined ? <ScoreRow label={t.rerank} value={fmt(s.rerank, 3)} detail={t.rerankDetail} share={s.rerank} /> : null}
+        {s.rerank !== undefined ? (
+          <ScoreRow label={t.rerank} value={fmt(s.rerank, 3)} detail={t.rerankDetail} share={s.rerank} />
+        ) : null}
         <div className="small muted" style={{ marginTop: 6 }}>
           {t.rrfNote(s.rrfK, fmt(s.vectorWeight, 1), fmt(s.keywordWeight, 1))}
         </div>

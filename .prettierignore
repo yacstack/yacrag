@@ -4,3 +4,4 @@ dist
 pnpm-lock.yaml
 docs/prototype
 **/drizzle
+**/routeTree.gen.ts

@@ -41,7 +41,12 @@ export function summarize(items: UploadItem[]): UploadSummary {
 }
 
 /** Runs `work` for every index with at most `concurrency` at a time; stops taking new ones once `signal` aborts. */
-export async function runQueue(count: number, concurrency: number, work: (i: number) => Promise<void>, signal?: AbortSignal) {
+export async function runQueue(
+  count: number,
+  concurrency: number,
+  work: (i: number) => Promise<void>,
+  signal?: AbortSignal,
+) {
   let next = 0;
   const worker = async () => {
     while (next < count && !signal?.aborted) {

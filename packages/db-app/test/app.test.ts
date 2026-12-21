@@ -7,7 +7,8 @@ import { createAppDb, type AppDb } from '../src/index.ts';
 const PG = process.env.TEST_PG_URL ?? 'postgres://kb:kb@127.0.0.1:5433/kb';
 const MYSQL_ROOT = process.env.TEST_MYSQL_ROOT_URL ?? 'mysql://root:root@127.0.0.1:3309';
 const Q = '?allowPublicKeyRetrieval=true';
-const rootConn = () => mysql.createConnection({ uri: MYSQL_ROOT, allowPublicKeyRetrieval: true } as mysql.ConnectionOptions);
+const rootConn = () =>
+  mysql.createConnection({ uri: MYSQL_ROOT, allowPublicKeyRetrieval: true } as mysql.ConnectionOptions);
 const stamp = Date.now();
 const pgSchema = `test_app_${stamp}`;
 const myDb = `kb_test_${stamp}`;
@@ -55,8 +56,18 @@ describe.each(['pg', 'mysql'])('repositories on %s', (d) => {
   it('maps IdP groups to memberships and detects lost access', async () => {
     const ws = await db().workspaces.create({ name: `WS ${d}` });
     await db().mappings.create({ idpGroup: 'g-ws', workspaceId: ws.id, workspaceRole: 'member', tenantRole: null });
-    await db().mappings.create({ idpGroup: 'g-ws-admin', workspaceId: ws.id, workspaceRole: 'admin', tenantRole: null });
-    await db().mappings.create({ idpGroup: 'g-tenant', workspaceId: null, workspaceRole: null, tenantRole: 'tenant_admin' });
+    await db().mappings.create({
+      idpGroup: 'g-ws-admin',
+      workspaceId: ws.id,
+      workspaceRole: 'admin',
+      tenantRole: null,
+    });
+    await db().mappings.create({
+      idpGroup: 'g-tenant',
+      workspaceId: null,
+      workspaceRole: null,
+      tenantRole: 'tenant_admin',
+    });
     const user = `oidc:${randomUUID()}`;
     await db().users.upsertLogin({ id: user, name: 'Alice', email: 'a@example.test', method: 'oidc' });
     const maps = await db().mappings.list();
@@ -76,17 +87,32 @@ describe.each(['pg', 'mysql'])('repositories on %s', (d) => {
     const mail = `inv-${d}-${randomUUID().slice(0, 8)}@example.test`;
     await db().users.upsertLogin({ id: verified, name: 'Vera', email: mail, emailVerified: true, method: 'oidc' });
     await db().users.upsertLogin({ id: unverified, name: 'Udo', email: mail, emailVerified: false, method: 'oidc' });
-    const g = await db().grants.upsert({ email: mail.toUpperCase(), workspaceId: ws.id, role: 'member', source: 'invite', invitedBy: 'Admin' });
+    const g = await db().grants.upsert({
+      email: mail.toUpperCase(),
+      workspaceId: ws.id,
+      role: 'member',
+      source: 'invite',
+      invitedBy: 'Admin',
+    });
     expect(g).toMatchObject({ email: mail, role: 'member', userName: 'Vera', source: 'invite' });
     // A second invitation changes the role of the same row.
-    const again = await db().grants.upsert({ email: mail, workspaceId: ws.id, role: 'admin', source: 'invite', invitedBy: 'Admin' });
+    const again = await db().grants.upsert({
+      email: mail,
+      workspaceId: ws.id,
+      role: 'admin',
+      source: 'invite',
+      invitedBy: 'Admin',
+    });
     expect(again.id).toBe(g.id);
     await db().grants.upsert({ email: mail, tenantRole: 'workspace_creator', source: 'invite', invitedBy: 'Admin' });
     expect(await db().users.idsByVerifiedEmail(mail)).toEqual([verified]);
     const maps = await db().mappings.list();
     await db().memberships.reapplyUser(verified, maps);
     await db().memberships.reapplyUser(unverified, maps);
-    expect(await db().memberships.accessOf(verified)).toEqual({ workspaces: [{ id: ws.id, name: `Inv ${d}`, role: 'admin' }], tenantRoles: ['workspace_creator'] });
+    expect(await db().memberships.accessOf(verified)).toEqual({
+      workspaces: [{ id: ws.id, name: `Inv ${d}`, role: 'admin' }],
+      tenantRoles: ['workspace_creator'],
+    });
     expect(await db().memberships.accessOf(unverified)).toEqual({ workspaces: [], tenantRoles: [] });
     // Unknown to the IdP: no e-mail grants either.
     await db().memberships.applyGroups(verified, [], maps, { emailGrants: false });
@@ -112,7 +138,10 @@ describe.each(['pg', 'mysql'])('repositories on %s', (d) => {
     const ws = await db().workspaces.create({ name: 'Anw', instructions: 'Antworte in Stichpunkten.' });
     expect((await db().workspaces.get(ws.id))?.instructions).toBe('Antworte in Stichpunkten.');
     await db().workspaces.update(ws.id, { name: 'Anw 2' });
-    expect(await db().workspaces.get(ws.id)).toMatchObject({ name: 'Anw 2', instructions: 'Antworte in Stichpunkten.' });
+    expect(await db().workspaces.get(ws.id)).toMatchObject({
+      name: 'Anw 2',
+      instructions: 'Antworte in Stichpunkten.',
+    });
     await db().workspaces.update(ws.id, { name: 'Anw 2', instructions: null });
     expect((await db().workspaces.get(ws.id))?.instructions).toBeNull();
   });
@@ -120,14 +149,50 @@ describe.each(['pg', 'mysql'])('repositories on %s', (d) => {
   it('wiki writes need the current etag', async () => {
     const ws = await db().workspaces.create({ name: 'Wiki' });
     const space = await db().wiki.createSpace({ workspaceId: ws.id, name: 'Handbuch', slug: 'handbuch' });
-    const first = await db().wiki.writeVersion({ pageId: null, spaceId: space.id, path: 'a', title: 'A', author: 'u', s3Key: (v, id) => `${id}/${v}`, etag: 'e1', expectEtag: null });
+    const first = await db().wiki.writeVersion({
+      pageId: null,
+      spaceId: space.id,
+      path: 'a',
+      title: 'A',
+      author: 'u',
+      s3Key: (v, id) => `${id}/${v}`,
+      etag: 'e1',
+      expectEtag: null,
+    });
     expect(first.ok).toBe(true);
     const pageId = first.ok ? first.pageId : '';
-    const stale = await db().wiki.writeVersion({ pageId, spaceId: space.id, path: 'a', title: 'A2', author: 'u', s3Key: (v, id) => `${id}/${v}`, etag: 'e2', expectEtag: 'wrong' });
+    const stale = await db().wiki.writeVersion({
+      pageId,
+      spaceId: space.id,
+      path: 'a',
+      title: 'A2',
+      author: 'u',
+      s3Key: (v, id) => `${id}/${v}`,
+      etag: 'e2',
+      expectEtag: 'wrong',
+    });
     expect(stale).toEqual({ ok: false, reason: 'conflict' });
-    const ok = await db().wiki.writeVersion({ pageId, spaceId: space.id, path: 'a', title: 'A2', author: 'u', s3Key: (v, id) => `${id}/${v}`, etag: 'e2', expectEtag: 'e1' });
+    const ok = await db().wiki.writeVersion({
+      pageId,
+      spaceId: space.id,
+      path: 'a',
+      title: 'A2',
+      author: 'u',
+      s3Key: (v, id) => `${id}/${v}`,
+      etag: 'e2',
+      expectEtag: 'e1',
+    });
     expect(ok).toMatchObject({ ok: true, version: 2 });
-    const dup = await db().wiki.writeVersion({ pageId: null, spaceId: space.id, path: 'a', title: 'X', author: 'u', s3Key: (v, id) => `${id}/${v}`, etag: 'e3', expectEtag: null });
+    const dup = await db().wiki.writeVersion({
+      pageId: null,
+      spaceId: space.id,
+      path: 'a',
+      title: 'X',
+      author: 'u',
+      s3Key: (v, id) => `${id}/${v}`,
+      etag: 'e3',
+      expectEtag: null,
+    });
     expect(dup).toEqual({ ok: false, reason: 'exists' });
     expect((await db().wiki.versions(pageId)).map((v) => v.version)).toEqual([2, 1]);
   });
@@ -154,7 +219,14 @@ describe.each(['pg', 'mysql'])('repositories on %s', (d) => {
     const b = await db().workspaces.create({ name: 'B' });
     const k1 = randomUUID();
     const k2 = randomUUID();
-    const base = { name: 'k', prefix: 'kb_sk_x', scopes: ['search:read' as const], expiresAt: new Date(Date.now() + 86400e3).toISOString(), createdBy: 'u', allWorkspaces: false };
+    const base = {
+      name: 'k',
+      prefix: 'kb_sk_x',
+      scopes: ['search:read' as const],
+      expiresAt: new Date(Date.now() + 86400e3).toISOString(),
+      createdBy: 'u',
+      allWorkspaces: false,
+    };
     await db().keys.create({ ...base, id: k1, hash: `h1${k1}`.slice(0, 64), workspaceIds: [a.id, b.id] });
     await db().keys.create({ ...base, id: k2, hash: `h2${k2}`.slice(0, 64), workspaceIds: [a.id] });
     await db().keys.dropWorkspace(a.id);
@@ -179,7 +251,16 @@ describe.each(['pg', 'mysql'])('repositories on %s', (d) => {
   it('connectors keep the keepCopy flag', async () => {
     const ws = await db().workspaces.create({ name: `Copy ${d}` });
     const c = await db().connectors.create(
-      { name: 'Web', type: 'web', config: { startUrl: 'https://example.org/' }, workspaceIds: [ws.id], confirmReadableByAll: true, scheduleMinutes: 15, paused: true, keepCopy: true },
+      {
+        name: 'Web',
+        type: 'web',
+        config: { startUrl: 'https://example.org/' },
+        workspaceIds: [ws.id],
+        confirmReadableByAll: true,
+        scheduleMinutes: 15,
+        paused: true,
+        keepCopy: true,
+      },
       null,
     );
     expect(c.keepCopy).toBe(true);
@@ -199,7 +280,13 @@ describe.each(['pg', 'mysql'])('repositories on %s', (d) => {
   it('settings and audit round-trip', async () => {
     await db().settings.set('x', { y: [1, 2] });
     expect(await db().settings.get('x', null)).toEqual({ y: [1, 2] });
-    await db().audit.add({ actor: 'local:admin', actorType: 'local_admin', action: 'test.do', target: 't', details: { n: 1 } });
+    await db().audit.add({
+      actor: 'local:admin',
+      actorType: 'local_admin',
+      action: 'test.do',
+      target: 't',
+      details: { n: 1 },
+    });
     const [e] = await db().audit.list({ limit: 1 });
     expect(e).toMatchObject({ actor: 'local:admin', action: 'test.do', details: { n: 1 } });
   });
@@ -208,13 +295,29 @@ describe.each(['pg', 'mysql'])('repositories on %s', (d) => {
     const ws = await db().workspaces.create({ name: `KB ${d}` });
     const other = await db().workspaces.create({ name: `KB other ${d}` });
     const space = randomUUID();
-    const kb = await db().kbs.create({ workspaceId: ws.id, name: 'Vertrieb', sourceIds: ['c1'], wikiSpaceIds: [space], folders: [] });
+    const kb = await db().kbs.create({
+      workspaceId: ws.id,
+      name: 'Vertrieb',
+      sourceIds: ['c1'],
+      wikiSpaceIds: [space],
+      folders: [],
+    });
     await db().kbs.create({ workspaceId: other.id, name: 'Fremd', sourceIds: ['c2'], wikiSpaceIds: [], folders: [] });
     expect((await db().kbs.list([ws.id])).map((k) => k.name)).toEqual(['Vertrieb']);
     expect(await db().kbs.get(kb.id)).toMatchObject({ sourceIds: ['c1'], wikiSpaceIds: [space] });
-    await db().kbs.update(kb.id, { name: 'Sales', sourceIds: [], wikiSpaceIds: [space], folders: [{ sourceId: 'c1', path: 'Verträge/2026' }], color: '#1f6feb' });
+    await db().kbs.update(kb.id, {
+      name: 'Sales',
+      sourceIds: [],
+      wikiSpaceIds: [space],
+      folders: [{ sourceId: 'c1', path: 'Verträge/2026' }],
+      color: '#1f6feb',
+    });
     expect((await db().kbs.get(kb.id))?.color).toBe('#1f6feb');
-    expect((await db().kbs.getMany([kb.id]))[0]).toMatchObject({ name: 'Sales', sourceIds: [], folders: [{ sourceId: 'c1', path: 'Verträge/2026' }] });
+    expect((await db().kbs.getMany([kb.id]))[0]).toMatchObject({
+      name: 'Sales',
+      sourceIds: [],
+      folders: [{ sourceId: 'c1', path: 'Verträge/2026' }],
+    });
     await db().workspaces.delete(ws.id);
     expect(await db().kbs.list([ws.id])).toEqual([]);
     expect(await db().kbs.list([other.id])).toHaveLength(1);

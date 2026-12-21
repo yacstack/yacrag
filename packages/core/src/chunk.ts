@@ -15,7 +15,8 @@ export function validateParams(strategy: ChunkStrategy, p: ChunkParams): string 
   if (p.overlap >= p.size) return 'Überlappung muss kleiner als die Größe sein';
   if (strategy === 'semantic' && (p.threshold === undefined || p.threshold <= 0 || p.threshold >= 1))
     return 'Schwellwert für semantic muss zwischen 0 und 1 liegen';
-  if (strategy === 'time' && (!p.seconds || p.seconds < 5)) return 'Abschnittslänge für time muss mindestens 5 Sekunden sein';
+  if (strategy === 'time' && (!p.seconds || p.seconds < 5))
+    return 'Abschnittslänge für time muss mindestens 5 Sekunden sein';
   return null;
 }
 
@@ -108,7 +109,9 @@ function structure(doc: Extracted, p: ChunkParams): ChunkOut[] {
   const out: ChunkOut[] = [];
   for (const g of groups) {
     const units = g.flatMap((s) =>
-      len(s.text, p.unit) > p.size ? sentences(s.text).map((t) => ({ text: t, pos: posOf(s) })) : [{ text: s.text, pos: posOf(s) }],
+      len(s.text, p.unit) > p.size
+        ? sentences(s.text).map((t) => ({ text: t, pos: posOf(s) }))
+        : [{ text: s.text, pos: posOf(s) }],
     );
     out.push(...pack(units, p, '\n\n'));
   }
@@ -153,7 +156,11 @@ function table(doc: Extracted, p: ChunkParams): ChunkOut[] {
   const out: ChunkOut[] = [];
   let sheet: Section[] = [];
   const emit = () => {
-    for (const c of pack(sheet.map((s) => ({ text: s.text, pos: posOf(s) })), room, '\n'))
+    for (const c of pack(
+      sheet.map((s) => ({ text: s.text, pos: posOf(s) })),
+      room,
+      '\n',
+    ))
       out.push({ content: `${header}${c.content}`, position: c.position });
     sheet = [];
   };
@@ -207,7 +214,11 @@ const cosine = (a: number[], b: number[]) => {
   return na && nb ? d / Math.sqrt(na * nb) : 0;
 };
 
-async function semantic(doc: Extracted, p: ChunkParams, embed?: (t: string[]) => Promise<number[][]>): Promise<ChunkOut[]> {
+async function semantic(
+  doc: Extracted,
+  p: ChunkParams,
+  embed?: (t: string[]) => Promise<number[][]>,
+): Promise<ChunkOut[]> {
   const sents = sentences(doc.text);
   if (!embed || sents.length < 3) return sentence(doc, p);
   const vecs = await embed(sents);
@@ -233,7 +244,8 @@ function hierarchical(doc: Extracted, p: ChunkParams): ChunkOut[] {
   const parents = structure(doc, { ...p, size: p.size * 4, overlap: 0 });
   const out: ChunkOut[] = [];
   for (const parent of parents) {
-    for (const child of windows(parent.content, p)) out.push({ content: child, context: parent.content, position: parent.position });
+    for (const child of windows(parent.content, p))
+      out.push({ content: child, context: parent.content, position: parent.position });
   }
   return out;
 }
@@ -258,7 +270,11 @@ export const DEFAULT_AUTO_MAP: Record<Filetype, ChunkStrategy> = {
 };
 
 /** Resolves `auto` for a document. PDF without headings falls back to `page` (FR-ING-02a). */
-export function resolveAuto(filetype: Filetype, doc: Extracted, map: Partial<Record<Filetype, ChunkStrategy>> = {}): ChunkStrategy {
+export function resolveAuto(
+  filetype: Filetype,
+  doc: Extracted,
+  map: Partial<Record<Filetype, ChunkStrategy>> = {},
+): ChunkStrategy {
   const s = map[filetype] ?? DEFAULT_AUTO_MAP[filetype];
   if (filetype === 'pdf' && s === 'structure' && !doc.sections.some((x) => x.headingPath?.length)) return 'page';
   return s;
@@ -328,14 +344,18 @@ export function chooseChunking(opts: {
 }): ChunkChoice {
   let cfg: ChunkingConfig = { strategy: 'auto' };
   let chosenBy: ChunkChoice['chosenBy'] = 'auto';
-  if (opts.instance) [cfg, chosenBy] = [{ ...cfg, ...opts.instance }, opts.instance.strategy === 'auto' ? 'auto' : 'instance'];
+  if (opts.instance)
+    [cfg, chosenBy] = [{ ...cfg, ...opts.instance }, opts.instance.strategy === 'auto' ? 'auto' : 'instance'];
   if (opts.connector) [cfg, chosenBy] = [{ ...cfg, ...opts.connector }, 'source'];
   const rule = opts.rules?.find(
-    (r) => (!r.match.filetype || r.match.filetype === opts.filetype) && (!r.match.pathGlob || (opts.path && globMatch(r.match.pathGlob, opts.path))),
+    (r) =>
+      (!r.match.filetype || r.match.filetype === opts.filetype) &&
+      (!r.match.pathGlob || (opts.path && globMatch(r.match.pathGlob, opts.path))),
   );
   if (rule) [cfg, chosenBy] = [{ ...cfg, ...rule.chunking }, 'rule'];
   if (opts.document) [cfg, chosenBy] = [{ ...cfg, ...opts.document }, 'document'];
-  if (cfg.strategy === 'auto' && chosenBy !== 'document') chosenBy = chosenBy === 'source' || chosenBy === 'rule' ? chosenBy : 'auto';
+  if (cfg.strategy === 'auto' && chosenBy !== 'document')
+    chosenBy = chosenBy === 'source' || chosenBy === 'rule' ? chosenBy : 'auto';
   return {
     strategy: cfg.strategy,
     params: {

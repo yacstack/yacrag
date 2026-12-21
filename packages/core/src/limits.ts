@@ -18,7 +18,9 @@ export class DocumentTooLargeError extends Error {
     /** The size is a lower bound: reading stopped at the limit. */
     readonly partial = false,
   ) {
-    super(`Dokument zu groß, übersprungen: ${label} (${partial ? 'mehr als ' : ''}${mb(size)} MB, Grenze ${mb(max)} MB)`);
+    super(
+      `Dokument zu groß, übersprungen: ${label} (${partial ? 'mehr als ' : ''}${mb(size)} MB, Grenze ${mb(max)} MB)`,
+    );
     this.name = 'DocumentTooLargeError';
   }
 }
@@ -98,13 +100,14 @@ function walkZip(buf: Buffer, limits: typeof ZIP_LIMITS) {
     cdSize = Number(buf.readBigUInt64LE(z + 40));
     cdOffset = Number(buf.readBigUInt64LE(z + 48));
   }
-  if (count > limits.maxEntries) throw new UnsafeArchiveError(`ZIP: zu viele Einträge (${count}, Grenze ${limits.maxEntries})`);
+  if (count > limits.maxEntries)
+    throw new UnsafeArchiveError(`ZIP: zu viele Einträge (${count}, Grenze ${limits.maxEntries})`);
   const end = cdOffset + cdSize;
   if (end > buf.length) throw new UnsafeArchiveError('ZIP: Zentralverzeichnis außerhalb der Datei');
 
   let total = 0;
   let n = 0;
-  for (let p = cdOffset; p + 46 <= end && buf.readUInt32LE(p) === SIG_CENTRAL; ) {
+  for (let p = cdOffset; p + 46 <= end && buf.readUInt32LE(p) === SIG_CENTRAL;) {
     if (++n > limits.maxEntries) throw new UnsafeArchiveError(`ZIP: zu viele Einträge (Grenze ${limits.maxEntries})`);
     const method = buf.readUInt16LE(p + 10);
     let csize = buf.readUInt32LE(p + 20);
@@ -115,7 +118,7 @@ function walkZip(buf: Buffer, limits: typeof ZIP_LIMITS) {
     let local = buf.readUInt32LE(p + 42);
     if (usize === MAX32 || csize === MAX32 || local === MAX32) {
       // ZIP64 extra field: only the fields that are 0xFFFFFFFF above, in this order.
-      for (let e = p + 46 + nameLen, eEnd = e + extraLen; e + 4 <= eEnd; ) {
+      for (let e = p + 46 + nameLen, eEnd = e + extraLen; e + 4 <= eEnd;) {
         const id = buf.readUInt16LE(e);
         const len = buf.readUInt16LE(e + 2);
         if (id === 0x0001) {
@@ -158,7 +161,8 @@ function verifyEntry(buf: Buffer, local: number, csize: number, usize: number, m
   try {
     inflateRawSync(buf.subarray(start, start + csize), { maxOutputLength: usize + 1 });
   } catch (e) {
-    if ((e as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') throw new UnsafeArchiveError('ZIP: Eintrag größer als angegeben');
+    if ((e as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE')
+      throw new UnsafeArchiveError('ZIP: Eintrag größer als angegeben');
     throw e;
   }
 }

@@ -24,7 +24,15 @@ import {
   sessionCookie,
 } from '@yacrag/auth';
 import { log, safeEqual } from '@yacrag/core';
-import { AdminService, ChatService, KnowledgeBaseService, PushService, ServiceError, WikiService, type Runtime } from '@yacrag/services';
+import {
+  AdminService,
+  ChatService,
+  KnowledgeBaseService,
+  PushService,
+  ServiceError,
+  WikiService,
+  type Runtime,
+} from '@yacrag/services';
 import { PersonalKeyInput, type PersonalKey } from '@yacrag/shared';
 import { z } from 'zod';
 import { adminRoutes } from './routes-admin.ts';
@@ -48,7 +56,13 @@ const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 export function createApi(rt: Runtime) {
   const c = rt.c;
   const wiki = new WikiService(rt);
-  const svc: Services = { wiki, push: new PushService(rt, wiki), chat: new ChatService(rt, wiki), admin: new AdminService(rt), kbs: new KnowledgeBaseService(rt) };
+  const svc: Services = {
+    wiki,
+    push: new PushService(rt, wiki),
+    chat: new ChatService(rt, wiki),
+    admin: new AdminService(rt),
+    kbs: new KnowledgeBaseService(rt),
+  };
   const oidc = createOidcLogin(c, rt.app);
   const groupSource = createGroupSource(c);
   const bearer = new BearerVerifier(c, rt.app);
@@ -75,7 +89,11 @@ export function createApi(rt: Runtime) {
       ctx.set('principal', p);
       ctx.set('via', 'bearer');
     } else {
-      const p = await principalOfCookie(rt.app, readCookie(ctx.req.header('cookie'), SESSION_COOKIE), c.BETTER_AUTH_SECRET);
+      const p = await principalOfCookie(
+        rt.app,
+        readCookie(ctx.req.header('cookie'), SESSION_COOKIE),
+        c.BETTER_AUTH_SECRET,
+      );
       ctx.set('principal', p);
       ctx.set('via', p ? 'cookie' : 'none');
       // CSRF: cookie-authenticated changes need a custom header, which a foreign site cannot send without CORS.
@@ -114,17 +132,33 @@ export function createApi(rt: Runtime) {
   app.post('/api/auth/password', async (ctx) => {
     if (!c.admin) throw new ServiceError(404, 'not_found', 'Lokale Anmeldung ist nicht eingerichtet');
     const client = clientOf(ctx.req.header('x-forwarded-for'), c.TRUSTED_PROXY_HOPS);
-    if (throttle.blocked(client)) throw new ServiceError(429, 'throttled', 'Zu viele Fehlversuche, bitte 15 Minuten warten');
+    if (throttle.blocked(client))
+      throw new ServiceError(429, 'throttled', 'Zu viele Fehlversuche, bitte 15 Minuten warten');
     const input = await body(ctx, z.object({ user: z.string().max(200), password: z.string().max(500) }));
     const ok = safeEqual(input.user, c.admin.user) && safeEqual(input.password, c.admin.password);
     if (!ok) {
       throttle.fail(client);
-      await rt.app.audit.add({ actor: input.user.slice(0, 100), actorType: 'local_admin', action: 'login.failed', target: null, details: { client } });
+      await rt.app.audit.add({
+        actor: input.user.slice(0, 100),
+        actorType: 'local_admin',
+        action: 'login.failed',
+        target: null,
+        details: { client },
+      });
       throw new ServiceError(401, 'invalid_credentials', 'Benutzer oder Passwort falsch');
     }
     throttle.succeed(client);
-    const session = encodeSession({ uid: LOCAL_ADMIN_ID, name: c.admin.user, method: 'password', exp: Date.now() + sessionSeconds * 1000 }, c.BETTER_AUTH_SECRET);
-    await rt.app.audit.add({ actor: LOCAL_ADMIN_ID, actorType: 'local_admin', action: 'login', target: null, details: { client } });
+    const session = encodeSession(
+      { uid: LOCAL_ADMIN_ID, name: c.admin.user, method: 'password', exp: Date.now() + sessionSeconds * 1000 },
+      c.BETTER_AUTH_SECRET,
+    );
+    await rt.app.audit.add({
+      actor: LOCAL_ADMIN_ID,
+      actorType: 'local_admin',
+      action: 'login',
+      target: null,
+      details: { client },
+    });
     ctx.header('set-cookie', sessionCookie(session, sessionSeconds, secure));
     return ctx.json({ ok: true });
   });
@@ -149,12 +183,24 @@ export function createApi(rt: Runtime) {
       return ctx.redirect(`${c.PUBLIC_URL}/login?error=${result.reason}`);
     }
     await applyLogin(rt.app, result.identity, groupSource);
-    await rt.app.audit.add({ actor: result.identity.id, actorType: 'user', action: 'login', target: null, details: { groups: result.identity.groups.length } });
+    await rt.app.audit.add({
+      actor: result.identity.id,
+      actorType: 'user',
+      action: 'login',
+      target: null,
+      details: { groups: result.identity.groups.length },
+    });
     // The ID token stays on the server (too big for the cookie); the session only carries its key.
     const lk = result.idToken ? randomUUID() : undefined;
     if (lk) await rt.app.handoff.put(`logout:${lk}`, { idToken: result.idToken }, sessionSeconds);
     const session = encodeSession(
-      { uid: result.identity.id, name: result.identity.name, method: 'oidc', exp: Date.now() + sessionSeconds * 1000, ...(lk ? { lk } : {}) },
+      {
+        uid: result.identity.id,
+        name: result.identity.name,
+        method: 'oidc',
+        exp: Date.now() + sessionSeconds * 1000,
+        ...(lk ? { lk } : {}),
+      },
       c.BETTER_AUTH_SECRET,
     );
     ctx.header('set-cookie', sessionCookie(session, sessionSeconds, secure), { append: true });
@@ -202,7 +248,8 @@ export function createApi(rt: Runtime) {
   /** Personal MCP keys: only people with an IdP login; the key acts with their rights at the MCP server. */
   const keyOwner = (ctx: Parameters<typeof who>[0]) => {
     const p = who(ctx);
-    if (p.kind !== 'user') throw new ServiceError(403, 'user_required', 'Persönliche Schlüssel gibt es nur für angemeldete Personen');
+    if (p.kind !== 'user')
+      throw new ServiceError(403, 'user_required', 'Persönliche Schlüssel gibt es nur für angemeldete Personen');
     return p;
   };
   const keyView = ({ id, name, prefix, expiresAt, createdAt, lastUsedAt, revokedAt }: PersonalKey): PersonalKey => ({
@@ -220,13 +267,20 @@ export function createApi(rt: Runtime) {
     const input = await body(ctx, PersonalKeyInput);
     const res = await createPersonalKey(rt.app, p.id, input);
     if ('error' in res) throw new ServiceError(400, 'bad_request', res.error);
-    await rt.app.audit.add({ actor: p.id, actorType: 'user', action: 'personal_key.create', target: res.row.id, details: { name: input.name } });
+    await rt.app.audit.add({
+      actor: p.id,
+      actorType: 'user',
+      action: 'personal_key.create',
+      target: res.row.id,
+      details: { name: input.name },
+    });
     return ctx.json({ ...keyView(res.row), key: res.plain }, 201);
   });
   app.delete('/api/me/keys/:id', async (ctx) => {
     const p = keyOwner(ctx);
     const id = ctx.req.param('id');
-    if (!(await rt.app.personalKeys.revoke(id, p.id))) throw new ServiceError(404, 'not_found', 'Schlüssel nicht gefunden');
+    if (!(await rt.app.personalKeys.revoke(id, p.id)))
+      throw new ServiceError(404, 'not_found', 'Schlüssel nicht gefunden');
     await rt.app.audit.add({ actor: p.id, actorType: 'user', action: 'personal_key.revoke', target: id, details: {} });
     return ctx.body(null, 204);
   });

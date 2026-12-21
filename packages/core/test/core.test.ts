@@ -1,9 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import {
-  classifyQuestions, parseCategories,
-  chooseChunking, chunkDocument, DEFAULT_PARAMS, detectFiletype, detectLanguage, encryptSecret, decryptSecret,
-  globMatch, HashEmbedder, markdownExtractor, csvExtractor, markdownSections, processDocument, resolveAuto,
-  htmlExtractor, imageAltText, KeywordTagger, parseKeywords, classifyDocumentType, summarize, answerLanguage, sidecarText, ExtractiveLlm, NoOcr, validateParams, wikilinks, parseFrontmatter, sidecarMarkdown,
+  classifyQuestions,
+  parseCategories,
+  chooseChunking,
+  chunkDocument,
+  DEFAULT_PARAMS,
+  detectFiletype,
+  detectLanguage,
+  encryptSecret,
+  decryptSecret,
+  globMatch,
+  HashEmbedder,
+  markdownExtractor,
+  csvExtractor,
+  markdownSections,
+  processDocument,
+  resolveAuto,
+  htmlExtractor,
+  imageAltText,
+  KeywordTagger,
+  parseKeywords,
+  classifyDocumentType,
+  summarize,
+  answerLanguage,
+  sidecarText,
+  ExtractiveLlm,
+  NoOcr,
+  validateParams,
+  wikilinks,
+  parseFrontmatter,
+  sidecarMarkdown,
 } from '../src/index.ts';
 
 const md = `---
@@ -28,7 +54,10 @@ Die Führungskraft genehmigt den Antrag innerhalb von drei Tagen.
 `;
 
 /** Start of a real PNG (signature + IHDR header): enough for the type check. */
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
+const PNG = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2,
+  0, 0, 0,
+]);
 
 describe('markdown', () => {
   it('parses frontmatter, sections and links', async () => {
@@ -69,11 +98,21 @@ describe('chunking', () => {
 
   it('chooses by level: instance < source < rule < document', () => {
     expect(chooseChunking({ filetype: 'md' }).chosenBy).toBe('auto');
-    expect(chooseChunking({ filetype: 'md', connector: { strategy: 'fixed' } })).toMatchObject({ strategy: 'fixed', chosenBy: 'source' });
+    expect(chooseChunking({ filetype: 'md', connector: { strategy: 'fixed' } })).toMatchObject({
+      strategy: 'fixed',
+      chosenBy: 'source',
+    });
     expect(
-      chooseChunking({ filetype: 'md', path: 'docs/a/b.md', connector: { strategy: 'fixed' }, rules: [{ match: { pathGlob: 'docs/**' }, chunking: { strategy: 'sentence' } }] }),
+      chooseChunking({
+        filetype: 'md',
+        path: 'docs/a/b.md',
+        connector: { strategy: 'fixed' },
+        rules: [{ match: { pathGlob: 'docs/**' }, chunking: { strategy: 'sentence' } }],
+      }),
     ).toMatchObject({ strategy: 'sentence', chosenBy: 'rule' });
-    expect(chooseChunking({ filetype: 'md', document: { strategy: 'whole' }, connector: { strategy: 'fixed' } })).toMatchObject({ strategy: 'whole', chosenBy: 'document' });
+    expect(
+      chooseChunking({ filetype: 'md', document: { strategy: 'whole' }, connector: { strategy: 'fixed' } }),
+    ).toMatchObject({ strategy: 'whole', chosenBy: 'document' });
     expect(globMatch('docs/*.md', 'docs/x.md')).toBe(true);
     expect(globMatch('docs/*.md', 'docs/a/x.md')).toBe(false);
     // A leading slash on either side does not matter.
@@ -93,7 +132,9 @@ describe('detection', () => {
   it('detects types from content and languages', () => {
     expect(detectFiletype(Buffer.from('%PDF-1.7'), 'x.bin')).toBe('pdf');
     expect(detectFiletype(Buffer.from('<!doctype html><p>x'), 'x')).toBe('html');
-    expect(detectLanguage('Der Antrag auf Urlaub wird im Personalportal gestellt und von der Führungskraft genehmigt.')).toBe('de');
+    expect(
+      detectLanguage('Der Antrag auf Urlaub wird im Personalportal gestellt und von der Führungskraft genehmigt.'),
+    ).toBe('de');
     expect(detectLanguage('The vacation request is submitted in the portal and approved by the manager.')).toBe('en');
   });
 });
@@ -109,14 +150,31 @@ describe('pipeline', () => {
   it('builds attributes, maps frontmatter and keeps the tags of the source', async () => {
     const tagger = new KeywordTagger();
     const res = await processDocument(
-      { externalId: 'hr/urlaub.md', uri: 'file:///hr/urlaub.md', path: 'hr/urlaub.md', name: 'urlaub.md', body: Buffer.from(md), version: 'v1' },
+      {
+        externalId: 'hr/urlaub.md',
+        uri: 'file:///hr/urlaub.md',
+        path: 'hr/urlaub.md',
+        name: 'urlaub.md',
+        body: Buffer.from(md),
+        version: 'v1',
+      },
       {
         connector: { id: 'c1', type: 'folder', workspaceIds: ['00000000-0000-4000-8000-000000000001'] },
         documentTypes: ['Richtlinie', 'Anleitung', 'Sonstiges'],
-        embedder: new HashEmbedder(32), tagger, llm: new ExtractiveLlm(), ocr: new NoOcr(),
+        embedder: new HashEmbedder(32),
+        tagger,
+        llm: new ExtractiveLlm(),
+        ocr: new NoOcr(),
       },
     );
-    expect(res.attributes).toMatchObject({ title: 'Urlaub', owner: 'Personalabteilung', validUntil: '2027-01-31', language: 'de', filetype: 'md', documentType: 'Anleitung' });
+    expect(res.attributes).toMatchObject({
+      title: 'Urlaub',
+      owner: 'Personalabteilung',
+      validUntil: '2027-01-31',
+      language: 'de',
+      filetype: 'md',
+      documentType: 'Anleitung',
+    });
     expect(res.attributes.tags).toEqual([
       { concept: 'HR', origin: 'source' },
       { concept: 'Antrag', origin: 'source' },
@@ -132,30 +190,54 @@ describe('pipeline', () => {
       { externalId: 'fotos/a.png', uri: 's3://b/fotos/a.png', name: 'a.png', body: PNG, version: 'etag1' },
       {
         connector: { id: 's3', type: 's3', workspaceIds: ['00000000-0000-4000-8000-000000000001'] },
-        documentTypes: ['Sonstiges'], embedder: new HashEmbedder(8),
-        tagger: new KeywordTagger(), llm: new ExtractiveLlm(),
+        documentTypes: ['Sonstiges'],
+        embedder: new HashEmbedder(8),
+        tagger: new KeywordTagger(),
+        llm: new ExtractiveLlm(),
         ocr: { name: 'fake', recognize: async () => ({ text: 'Rechnung 4711', description: 'Ein Beleg' }) },
-        writeSidecar: async (_k, m) => { written = m; },
+        writeSidecar: async (_k, m) => {
+          written = m;
+        },
       },
     );
-    expect(parseFrontmatter(written).data).toMatchObject({ derivedFrom: 'fotos/a.png', derivedFromVersion: 'etag1', edited: false });
+    expect(parseFrontmatter(written).data).toMatchObject({
+      derivedFrom: 'fotos/a.png',
+      derivedFromVersion: 'etag1',
+      edited: false,
+    });
     expect(res.chunks[0]!.content).toContain('Rechnung 4711');
     expect(sidecarMarkdown({ imageKey: 'k', etag: 'e', engine: 'x', text: '' })).toContain('Kein Text erkannt');
   });
 
   it('takes the language of an image from its recognised text, not from the German sidecar headings', async () => {
-    const english = 'Q1 roadmap: shared folders for external partners, audit export in the admin console, single sign-on for the team plan';
+    const english =
+      'Q1 roadmap: shared folders for external partners, audit export in the admin console, single sign-on for the team plan';
     const ctx = {
       connector: { id: 's3', type: 's3' as const, workspaceIds: ['00000000-0000-4000-8000-000000000001'] },
-      documentTypes: ['Sonstiges'], embedder: new HashEmbedder(8),
-      tagger: new KeywordTagger(), llm: new ExtractiveLlm(),
-      ocr: { name: 'fake', recognize: async () => ({ text: english, description: 'Die Folie zeigt eine Roadmap mit vier geplanten Funktionen für das erste Quartal.' }) },
+      documentTypes: ['Sonstiges'],
+      embedder: new HashEmbedder(8),
+      tagger: new KeywordTagger(),
+      llm: new ExtractiveLlm(),
+      ocr: {
+        name: 'fake',
+        recognize: async () => ({
+          text: english,
+          description: 'Die Folie zeigt eine Roadmap mit vier geplanten Funktionen für das erste Quartal.',
+        }),
+      },
     };
-    const res = await processDocument({ externalId: 'r.png', uri: 's3://b/r.png', name: 'r.png', body: PNG, version: 'e1' }, ctx);
+    const res = await processDocument(
+      { externalId: 'r.png', uri: 's3://b/r.png', name: 'r.png', body: PNG, version: 'e1' },
+      ctx,
+    );
     expect(res.attributes.language).toBe('en');
-    const body = parseFrontmatter(sidecarMarkdown({ imageKey: 'k', etag: 'e', engine: 'x', text: english, description: 'Eine Folie.' })).body;
+    const body = parseFrontmatter(
+      sidecarMarkdown({ imageKey: 'k', etag: 'e', engine: 'x', text: english, description: 'Eine Folie.' }),
+    ).body;
     expect(sidecarText(body)).toBe(english);
-    expect(sidecarText(parseFrontmatter(sidecarMarkdown({ imageKey: 'k', etag: 'e', engine: 'x', text: '' })).body)).toBe('');
+    expect(
+      sidecarText(parseFrontmatter(sidecarMarkdown({ imageKey: 'k', etag: 'e', engine: 'x', text: '' })).body),
+    ).toBe('');
   });
 });
 
@@ -177,7 +259,12 @@ describe('analytics categories', () => {
   const cats = ['Personal', 'IT & Technik', 'Sonstiges'];
 
   it('reads one line per question; unknown or missing lines fall back to Sonstiges', () => {
-    expect(parseCategories('1: Personal\n2) it & technik\n3: Kantine', cats, 4, 'Sonstiges')).toEqual(['Personal', 'IT & Technik', 'Sonstiges', 'Sonstiges']);
+    expect(parseCategories('1: Personal\n2) it & technik\n3: Kantine', cats, 4, 'Sonstiges')).toEqual([
+      'Personal',
+      'IT & Technik',
+      'Sonstiges',
+      'Sonstiges',
+    ]);
     expect(parseCategories('2: „Personal“\n9: Personal', cats, 2, 'Sonstiges')).toEqual(['Sonstiges', 'Personal']);
   });
 
@@ -197,14 +284,25 @@ describe('keywords and document types', () => {
   });
 
   it('reads one keyword per line, reuses the spelling of existing tags and stops at the limit', () => {
-    expect(parseKeywords('- urlaub\n2. Personalportal\n#Antrag\n-\nab\nUrlaub', ['Urlaub'], 5)).toEqual(['Urlaub', 'Personalportal', 'Antrag']);
+    expect(parseKeywords('- urlaub\n2. Personalportal\n#Antrag\n-\nab\nUrlaub', ['Urlaub'], 5)).toEqual([
+      'Urlaub',
+      'Personalportal',
+      'Antrag',
+    ]);
     expect(parseKeywords('A1x\nB2y\nC3z', [], 2)).toEqual(['A1x', 'B2y']);
   });
 
   it('adds keywords of the language model to the source tags and offers the tags of the workspace', async () => {
     const seen: string[] = [];
-    const tagger = new KeywordTagger(model('Urlaub\nhr\nPersonalportal', seen) as never, async (ws) => (ws.length ? ['Urlaub'] : []));
-    const r = await tagger.tag({ title: 'Urlaub', text: 'Urlaub beantragen', sourceTags: ['#HR'], workspaceIds: ['w1'] });
+    const tagger = new KeywordTagger(model('Urlaub\nhr\nPersonalportal', seen) as never, async (ws) =>
+      ws.length ? ['Urlaub'] : [],
+    );
+    const r = await tagger.tag({
+      title: 'Urlaub',
+      text: 'Urlaub beantragen',
+      sourceTags: ['#HR'],
+      workspaceIds: ['w1'],
+    });
     expect(r.tags).toEqual([
       { concept: 'HR', origin: 'source' },
       { concept: 'Urlaub', origin: 'auto' },
@@ -214,9 +312,15 @@ describe('keywords and document types', () => {
   });
 
   it('without a language model only the source tags remain and the document type is Sonstiges', async () => {
-    expect((await new KeywordTagger().tag({ title: 'Rechnung', text: 'Rechnung 4711', sourceTags: [] })).tags).toEqual([]);
-    expect(await classifyDocumentType(new ExtractiveLlm(), ['Rechnung', 'Sonstiges'], 'Rechnung', 'Rechnung 4711')).toBe('Sonstiges');
-    expect(await classifyDocumentType(model('Rechnung') as never, ['Rechnung', 'Sonstiges'], 'Beleg', '4711')).toBe('Rechnung');
+    expect((await new KeywordTagger().tag({ title: 'Rechnung', text: 'Rechnung 4711', sourceTags: [] })).tags).toEqual(
+      [],
+    );
+    expect(
+      await classifyDocumentType(new ExtractiveLlm(), ['Rechnung', 'Sonstiges'], 'Rechnung', 'Rechnung 4711'),
+    ).toBe('Sonstiges');
+    expect(await classifyDocumentType(model('Rechnung') as never, ['Rechnung', 'Sonstiges'], 'Beleg', '4711')).toBe(
+      'Rechnung',
+    );
   });
 
   it('takes edited instructions and still appends the answer format the parser needs', async () => {
@@ -230,8 +334,15 @@ describe('keywords and document types', () => {
     };
     await classifyDocumentType(llm as never, ['Rechnung', 'Sonstiges'], 'Beleg', '4711', 'Eigene Anweisung.');
     expect(systems[0]).toBe('Eigene Anweisung.\nAntworte nur mit einem Wort aus: Rechnung, Sonstiges.');
-    await new KeywordTagger(llm as never, async () => [], 3).tag({ title: 'x', text: 'y', sourceTags: [], instructions: 'Nur Fachbegriffe.' });
-    expect(systems[1]).toBe('Nur Fachbegriffe.\nAntworte nur mit höchstens 3 Schlagwörtern, eines pro Zeile. Keine anderen Wörter.');
+    await new KeywordTagger(llm as never, async () => [], 3).tag({
+      title: 'x',
+      text: 'y',
+      sourceTags: [],
+      instructions: 'Nur Fachbegriffe.',
+    });
+    expect(systems[1]).toBe(
+      'Nur Fachbegriffe.\nAntworte nur mit höchstens 3 Schlagwörtern, eines pro Zeile. Keine anderen Wörter.',
+    );
   });
 
   it('asks for keywords and summaries in the detected document language', async () => {
@@ -243,7 +354,12 @@ describe('keywords and document types', () => {
         return 'Travel';
       },
     };
-    await new KeywordTagger(llm as never, async () => [], 3).tag({ title: 'x', text: 'y', sourceTags: [], language: 'en' });
+    await new KeywordTagger(llm as never, async () => [], 3).tag({
+      title: 'x',
+      text: 'y',
+      sourceTags: [],
+      language: 'en',
+    });
     expect(systems[0]).toMatch(/\nAntworte auf Englisch\.$/);
     await summarize(llm as never, 'Travel policy', 'Book trains first.', 'Summarise.', 'en');
     expect(systems[1]).toBe('Summarise.\nAntworte auf Englisch.');
@@ -261,8 +377,8 @@ describe('images in HTML', () => {
 
   it('keeps only the alt text, never an image link', async () => {
     const text = await extract(
-      '<main><p>Team <img alt="Menschen am [Tisch]" src="@@PLUGINFILE@@/a.png"> heute</p>'
-        + '<p><img src="/img/logo.png"><img alt="x" src="data:image/png;base64,AAAA"></p></main>',
+      '<main><p>Team <img alt="Menschen am [Tisch]" src="@@PLUGINFILE@@/a.png"> heute</p>' +
+        '<p><img src="/img/logo.png"><img alt="x" src="data:image/png;base64,AAAA"></p></main>',
     );
     expect(text).toContain('Team \\[Bild: Menschen am Tisch\\] heute');
     expect(text).toContain('\\[Bild: x\\]');
@@ -280,7 +396,9 @@ describe('images in HTML', () => {
     const table = await extract('<table><tr><td><img alt="a|b" src="x.png"></td><td>c</td></tr></table>');
     expect(table).toContain('| \\[Bild: a b\\] | c |');
     expect(table).not.toContain('x.png');
-    expect(await extract('<p><a href="https://ok.example"><img alt="Logo" src="/l.png"></a></p>')).not.toContain('/l.png');
+    expect(await extract('<p><a href="https://ok.example"><img alt="Logo" src="/l.png"></a></p>')).not.toContain(
+      '/l.png',
+    );
   });
 
   it('imageAltText drops empty alt and Markdown characters and caps the length', () => {

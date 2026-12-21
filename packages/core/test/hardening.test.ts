@@ -32,7 +32,7 @@ const fast = <T>(ms: number, fn: () => T): T => {
 /** Deterministic random strings over a small alphabet, for comparing the scanners with the old regexes. */
 function* randomStrings(alphabet: string[], count: number, maxLen: number) {
   let seed = 42;
-  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   for (let n = 0; n < count; n++) {
     let s = '';
     const len = Math.floor(rnd() * maxLen);
@@ -72,9 +72,13 @@ describe('linear scanners on adversarial input (ReDoS)', () => {
   });
 
   it('Markdown links and wikilinks match exactly what the old regexes matched', () => {
-    const oldMd = (t: string) => [...new Set([...t.matchAll(/(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)].map((m) => m[1]!))];
+    const oldMd = (t: string) => [
+      ...new Set([...t.matchAll(/(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)].map((m) => m[1]!)),
+    ];
     const oldWiki = (t: string) => [
-      ...new Set([...t.matchAll(/\[\[([^\]|#\n]+)(?:#[^\]|\n]*)?(?:\|[^\]\n]*)?\]\]/g)].map((m) => m[1]!.trim()).filter(Boolean)),
+      ...new Set(
+        [...t.matchAll(/\[\[([^\]|#\n]+)(?:#[^\]|\n]*)?(?:\|[^\]\n]*)?\]\]/g)].map((m) => m[1]!.trim()).filter(Boolean),
+      ),
     ];
     for (const s of randomStrings(['[', ']', '(', ')', '!', ' ', '"', 'a', 'b', '#', '|', '\n'], 20_000, 24)) {
       expect(mdLinks(s), JSON.stringify(s)).toEqual(oldMd(s));
@@ -90,7 +94,9 @@ describe('linear scanners on adversarial input (ReDoS)', () => {
     fast(500, () => corePropsOf('<dc:a>'.repeat(big / 6)));
     for (const s of randomStrings(['<', '>', '/', 's', 'i', 'x', ' '], 20_000, 30)) {
       expect(stripTags(s), JSON.stringify(s)).toBe(s.replace(/<[^>]+>/g, ''));
-      expect([...elementTexts(s, 'si')], JSON.stringify(s)).toEqual([...s.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => m[1]));
+      expect([...elementTexts(s, 'si')], JSON.stringify(s)).toEqual(
+        [...s.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => m[1]),
+      );
     }
   });
 });
@@ -99,13 +105,19 @@ describe('linear scanners on adversarial input (ReDoS)', () => {
 async function xlsx() {
   const z = new JSZip();
   z.file('xl/workbook.xml', '<workbook><sheets><sheet name="Tabelle 1" sheetId="1" r:id="rId1"/></sheets></workbook>');
-  z.file('xl/sharedStrings.xml', '<sst><si><t>Name</t></si><si><r><t>Al</t></r><r><t>ice</t></r><rPh><t>x</t></rPh></si></sst>');
+  z.file(
+    'xl/sharedStrings.xml',
+    '<sst><si><t>Name</t></si><si><r><t>Al</t></r><r><t>ice</t></r><rPh><t>x</t></rPh></si></sst>',
+  );
   z.file(
     'xl/worksheets/sheet1.xml',
     '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Wert</t></is></c></row>' +
       '<row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2"><v>42</v></c><c r="C2"/></row></sheetData><rowBreaks count="0"/></worksheet>',
   );
-  z.file('docProps/core.xml', '<cp:coreProperties xmlns:cp="c" xmlns:dc="d"><dc:title>Liste</dc:title><dc:creator>Ana</dc:creator></cp:coreProperties>');
+  z.file(
+    'docProps/core.xml',
+    '<cp:coreProperties xmlns:cp="c" xmlns:dc="d"><dc:title>Liste</dc:title><dc:creator>Ana</dc:creator></cp:coreProperties>',
+  );
   return z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
 
@@ -120,8 +132,15 @@ describe('Office extraction after the rewrite', () => {
 
   it('reads pptx paragraphs', async () => {
     const z = new JSZip();
-    z.file('ppt/slides/slide1.xml', '<p:sld><a:p><a:r><a:t>Hallo</a:t></a:r><a:r><a:t> &amp; Welt</a:t></a:r></a:p><a:p><a:t>Zwei</a:t></a:p></p:sld>');
-    const r = await pptxExtractor.extract(await z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }), 'pptx', 'a.pptx');
+    z.file(
+      'ppt/slides/slide1.xml',
+      '<p:sld><a:p><a:r><a:t>Hallo</a:t></a:r><a:r><a:t> &amp; Welt</a:t></a:r></a:p><a:p><a:t>Zwei</a:t></a:p></p:sld>',
+    );
+    const r = await pptxExtractor.extract(
+      await z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }),
+      'pptx',
+      'a.pptx',
+    );
     expect(r.sections[0]).toMatchObject({ text: 'Hallo & Welt\nZwei', slide: 1 });
   });
 });
@@ -140,7 +159,9 @@ describe('zip bomb check', () => {
   it('refuses too much unpacked data, absurd ratios and too many entries', async () => {
     const zeros = await zip({ 'word/document.xml': Buffer.alloc(6 * 1024 * 1024) });
     expect(() => checkZip(zeros)).toThrow(/Kompressionsrate/);
-    expect(() => checkZip(zeros, { ...ZIP_LIMITS, maxRatio: 1e9, maxUncompressedBytes: 1024 * 1024 })).toThrow(/entpackt zu groß/);
+    expect(() => checkZip(zeros, { ...ZIP_LIMITS, maxRatio: 1e9, maxUncompressedBytes: 1024 * 1024 })).toThrow(
+      /entpackt zu groß/,
+    );
     const many = await zip(Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`f${i}.xml`, 'x'])));
     expect(() => checkZip(many, { ...ZIP_LIMITS, maxEntries: 10 })).toThrow(/zu viele Einträge/);
     await expect(xlsxExtractor.extract(zeros, 'xlsx', 'bomb.xlsx')).rejects.toThrow(/Kompressionsrate/);
@@ -173,8 +194,13 @@ describe('extraction threads', () => {
       await expect(pool.extract(Buffer.from(''), 'txt', 'hang')).rejects.toBeInstanceOf(ExtractTimeoutError);
       expect(performance.now() - t).toBeLessThan(3000);
       await expect(pool.extract(Buffer.from(''), 'txt', 'oom')).rejects.toThrow(/Speichergrenze|abgebrochen/);
-      await expect(pool.extract(Buffer.from(''), 'txt', 'fail')).rejects.toMatchObject({ name: 'UnsafeArchiveError', message: 'kaputt' });
-      const many = await Promise.all(Array.from({ length: 6 }, (_, i) => pool.extract(Buffer.from(`d${i}`), 'txt', 'x')));
+      await expect(pool.extract(Buffer.from(''), 'txt', 'fail')).rejects.toMatchObject({
+        name: 'UnsafeArchiveError',
+        message: 'kaputt',
+      });
+      const many = await Promise.all(
+        Array.from({ length: 6 }, (_, i) => pool.extract(Buffer.from(`d${i}`), 'txt', 'x')),
+      );
       expect(many.map((r) => r.text)).toEqual(['d0', 'd1', 'd2', 'd3', 'd4', 'd5']);
     } finally {
       await pool.close();
@@ -193,8 +219,11 @@ describe('pipeline size limit', () => {
         throw new Error('must not extract');
       },
     } as unknown as PipelineContext;
-    await expect(processDocument({ externalId: 'big.txt', uri: 'x', path: 'big.txt', name: 'big.txt', body: Buffer.alloc(11), version: '1' }, ctx)).rejects.toBeInstanceOf(
-      DocumentTooLargeError,
-    );
+    await expect(
+      processDocument(
+        { externalId: 'big.txt', uri: 'x', path: 'big.txt', name: 'big.txt', body: Buffer.alloc(11), version: '1' },
+        ctx,
+      ),
+    ).rejects.toBeInstanceOf(DocumentTooLargeError);
   });
 });

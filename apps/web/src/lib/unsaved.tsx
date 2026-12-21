@@ -1,4 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useBlocker } from '@tanstack/react-router';
 import { ConfirmDialog } from '@/components/ui';
 import { defineMessages, useT } from '@/lib/i18n';
@@ -85,7 +95,11 @@ export function useUnsaved(dirty: boolean, opts: { samePage?: boolean } = {}): {
  * For forms in a dialog: `close(fn)` runs `fn` at once without changes, else asks first. Render `dialog`.
  * Navigation away is guarded as well (`useUnsaved`).
  */
-export function useGuardedClose(dirty: boolean): { close: (fn: () => void) => void; dialog: ReactNode; release: () => void } {
+export function useGuardedClose(dirty: boolean): {
+  close: (fn: () => void) => void;
+  dialog: ReactNode;
+  release: () => void;
+} {
   const t = useT(M);
   const { release } = useUnsaved(dirty);
   const [pending, setPending] = useState<(() => void) | null>(null);

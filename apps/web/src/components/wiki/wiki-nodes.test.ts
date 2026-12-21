@@ -10,7 +10,8 @@ const roundtrip = (md: string) => mm.serialize(mm.parse(md));
 
 describe('visual editor Markdown round trip', () => {
   it('keeps callouts, highlights and wiki links unescaped', () => {
-    const md = '> [!warning] Achtung\n> Text mit **fett**.\n\nEin ==markierter== Satz und [[Seite|Alias]] und [[Andere]].';
+    const md =
+      '> [!warning] Achtung\n> Text mit **fett**.\n\nEin ==markierter== Satz und [[Seite|Alias]] und [[Andere]].';
     const out = roundtrip(md);
     expect(out).toContain('> [!warning] Achtung\n> Text mit **fett**.');
     expect(out).toContain('==markierter==');

@@ -1,6 +1,18 @@
 import { canRead, isTenantAdmin, isWorkspaceAdmin, type Principal } from '@yacrag/auth';
 import { classifyQuestions, detectLanguage, listLlmModels, log, type ChatTurn } from '@yacrag/core';
-import { isApiLocale, isChatModel, linkableSourceUri, type AnalyticsResult, type ApiLocale, type ChatFeedbackInput, type ChatMessage, type ChatModels, type ChatRequest, type Citation, type Draft } from '@yacrag/shared';
+import {
+  isApiLocale,
+  isChatModel,
+  linkableSourceUri,
+  type AnalyticsResult,
+  type ApiLocale,
+  type ChatFeedbackInput,
+  type ChatMessage,
+  type ChatModels,
+  type ChatRequest,
+  type Citation,
+  type Draft,
+} from '@yacrag/shared';
 import { SETTINGS_DEFAULTS } from './admin.ts';
 import { ServiceError, forbidden, notFound } from './errors.ts';
 import { promptsOf } from './prompts.ts';
@@ -57,11 +69,18 @@ export function answerLocale(language: AnswerLanguage, question: string, uiLocal
  * which win on tone, language and form, plus the person's answer language (`answerLanguageInstruction`) last.
  * Nothing set = no system prompt.
  */
-export function systemPrompt(base: string | null | undefined, instructions: string | null | undefined, language?: string): string {
+export function systemPrompt(
+  base: string | null | undefined,
+  instructions: string | null | undefined,
+  language?: string,
+): string {
   const head = base?.trim() ?? '';
   const extra = instructions?.trim();
   const block = extra ? `<workspace-anweisungen>\n${extra}\n</workspace-anweisungen>` : '';
-  const main = head && block ? `${head}\n\nAnweisungen dieses Workspace. Sie gehen bei Ton, Sprache, Länge und Form der Antwort vor:\n${block}` : head || block;
+  const main =
+    head && block
+      ? `${head}\n\nAnweisungen dieses Workspace. Sie gehen bei Ton, Sprache, Länge und Form der Antwort vor:\n${block}`
+      : head || block;
   const lang = language?.trim();
   return lang ? (main ? `${main}\n\n${lang}` : lang) : main;
 }
@@ -114,7 +133,13 @@ export class ChatService {
 
   /** Thumbs up or down on an answer of the person's own chat (also through the API with the `messageId` of `done`). */
   async feedback(p: Principal, chatId: string, messageId: string, input: ChatFeedbackInput) {
-    const ok = await this.rt.app.chats.setFeedback(chatId, this.user(p), messageId, input.rating, input.comment ?? null);
+    const ok = await this.rt.app.chats.setFeedback(
+      chatId,
+      this.user(p),
+      messageId,
+      input.rating,
+      input.comment ?? null,
+    );
     if (!ok) throw notFound('Antwort nicht gefunden');
   }
 
@@ -194,7 +219,12 @@ export class ChatService {
     let categorized = 0;
     for (let i = 0; i < todo.length; i += 20) {
       const batch = todo.slice(i, i + 20);
-      const names = await classifyQuestions(this.rt.llm, categories, batch.map((b) => b.question), categorize);
+      const names = await classifyQuestions(
+        this.rt.llm,
+        categories,
+        batch.map((b) => b.question),
+        categorize,
+      );
       for (const [j, b] of batch.entries()) {
         if (!names[j]) continue;
         await this.rt.app.chats.setCategory(b.id, names[j]);
@@ -208,7 +238,8 @@ export class ChatService {
   /** Analytics is switched off for the instance by default (Einstellungen). */
   private async analyticsOn() {
     const s = await this.rt.app.settings.get<{ analyticsEnabled?: boolean }>('instance', {});
-    if (!s.analyticsEnabled) throw new ServiceError(409, 'analytics_disabled', 'Analytics ist ausgeschaltet (Einstellungen)');
+    if (!s.analyticsEnabled)
+      throw new ServiceError(409, 'analytics_disabled', 'Analytics ist ausgeschaltet (Einstellungen)');
   }
 
   /**
@@ -219,7 +250,9 @@ export class ChatService {
     const s = await this.rt.app.settings.get<{ analyticsEnabled?: boolean }>('instance', {});
     if (!s.analyticsEnabled || !workspaceId) return false;
     if ((await this.rt.app.workspaces.get(workspaceId))?.analytics) return true;
-    return (await this.rt.app.kbs.getMany(kbIds)).some((k) => k.workspaceId === workspaceId && !k.isDefault && k.analytics);
+    return (await this.rt.app.kbs.getMany(kbIds)).some(
+      (k) => k.workspaceId === workspaceId && !k.isDefault && k.analytics,
+    );
   }
 
   private async analyticsCategories(): Promise<string[]> {
@@ -266,7 +299,10 @@ export class ChatService {
    */
   async models(): Promise<ChatModels> {
     if (!this.rt.llm.available) return { available: false, default: null, models: [] };
-    const s = await this.rt.app.settings.get<{ chatModels?: string[] | null; defaultChatModel?: string | null }>('instance', {});
+    const s = await this.rt.app.settings.get<{ chatModels?: string[] | null; defaultChatModel?: string | null }>(
+      'instance',
+      {},
+    );
     const def = s.defaultChatModel?.trim() || this.rt.c.LLM_MODEL;
     const others = s.chatModels ?? (await this.chatModelsOfProvider());
     return { available: true, default: def, models: [...new Set([def, ...others])] };
@@ -277,7 +313,8 @@ export class ChatService {
     const { available, default: def, models } = await this.models();
     if (!available) return null;
     if (asked) {
-      if (!models.includes(asked)) throw new ServiceError(422, 'model_unavailable', `Das Modell „${asked}“ ist im Chat nicht freigegeben`);
+      if (!models.includes(asked))
+        throw new ServiceError(422, 'model_unavailable', `Das Modell „${asked}“ ist im Chat nicht freigegeben`);
       return asked;
     }
     return chatModel && models.includes(chatModel) ? chatModel : def;
@@ -287,7 +324,12 @@ export class ChatService {
    * Streams one answer; the question and the answer are stored in the chat. `uiLocale` is the language of the
    * caller's interface (the API takes it from `Accept-Language`); without it the stored preference `uiLanguage`.
    */
-  async *ask(p: Principal, req: ChatRequest, signal?: AbortSignal, opts: { uiLocale?: ApiLocale | null } = {}): AsyncGenerator<ChatEvent> {
+  async *ask(
+    p: Principal,
+    req: ChatRequest,
+    signal?: AbortSignal,
+    opts: { uiLocale?: ApiLocale | null } = {},
+  ): AsyncGenerator<ChatEvent> {
     const userId = this.user(p);
     // Before anything is stored or streamed, so the API answers a plain 429.
     enforceRateLimit(this.rt, p, 'chat');
@@ -303,7 +345,11 @@ export class ChatService {
     } else {
       // Every chat belongs to a workspace (the one of the top bar) the person may read.
       if (!req.workspaceId || !canRead(p, req.workspaceId))
-        throw new ServiceError(422, 'workspace_required', 'Bitte oben einen Workspace wählen: jeder Chat gehört zu einem Workspace.');
+        throw new ServiceError(
+          422,
+          'workspace_required',
+          'Bitte oben einen Workspace wählen: jeder Chat gehört zu einem Workspace.',
+        );
       chatWs = req.workspaceId;
       model = await this.chooseModel(req.model, null);
       chatId = await this.rt.app.chats.create(userId, req.message.slice(0, 80), chatWs);
@@ -334,7 +380,10 @@ export class ChatService {
     });
     yield { type: 'meta', chatId, citations: [] };
 
-    const messages: ChatTurn[] = [...(await this.historyTurns(p, history, chatWs, prompts.searchNoHits)), { role: 'user', content: req.message }];
+    const messages: ChatTurn[] = [
+      ...(await this.historyTurns(p, history, chatWs, prompts.searchNoHits)),
+      { role: 'user', content: req.message },
+    ];
     const { chatSystemPrompt } = await this.rt.app.settings.get<{ chatSystemPrompt?: string }>('instance', {});
     const prefs = await this.rt.app.preferences.get<Record<string, unknown>>(userId, {});
     const language = answerLanguageOf(prefs.answerLanguage);
@@ -381,7 +430,12 @@ export class ChatService {
     const reused = new Map(earlier.filter((c) => citedN.has(c.n) && !ownN.has(c.n)).map((c) => [c.n, c]));
     const citations = [...own, ...reused.values()].sort((a, b) => a.n - b.n);
     const facts = { searches: search.searches };
-    const stats = { followUp: history.length > 0, searches: search.searches.length, chunks: search.found.length, model };
+    const stats = {
+      followUp: history.length > 0,
+      searches: search.searches.length,
+      chunks: search.found.length,
+      model,
+    };
     if (signal?.aborted) {
       // Stopped by the person: keep what was written so far, so the question is not left unanswered.
       const partial = answer.trimEnd().replace(/\n\s*(?:[-*+]|\d+\.)$/, ''); // drop a list item that had just begun
@@ -393,14 +447,23 @@ export class ChatService {
       // Nothing found in any search: the fixed answer, decided from the data, not from the model's text.
       log('info', 'chat.answered', { ...stats, notFound: true });
       yield { type: 'delta', text: NOT_FOUND_ANSWERS[fixed] };
-      const messageId = await this.rt.app.chats.addMessage(chatId, 'assistant', NOT_FOUND_ANSWERS[fixed], [], { ...meta, ...facts, notFound: true, model });
+      const messageId = await this.rt.app.chats.addMessage(chatId, 'assistant', NOT_FOUND_ANSWERS[fixed], [], {
+        ...meta,
+        ...facts,
+        notFound: true,
+        model,
+      });
       if (meta.analytics) this.categorizeLater(messageId, req.message);
       yield { type: 'done', messageId };
       return;
     }
     log('info', 'chat.answered', { ...stats, notFound: false });
     if (reused.size) yield { type: 'meta', chatId, citations };
-    const messageId = await this.rt.app.chats.addMessage(chatId, 'assistant', answer, citations, { ...meta, ...facts, model });
+    const messageId = await this.rt.app.chats.addMessage(chatId, 'assistant', answer, citations, {
+      ...meta,
+      ...facts,
+      model,
+    });
     if (meta.analytics) this.categorizeLater(messageId, req.message);
     yield { type: 'done', messageId };
   }
@@ -410,7 +473,12 @@ export class ChatService {
    * again with the caller's rights now (a document no longer readable drops out); answers stored before the search
    * tool are plain text.
    */
-  private async historyTurns(p: Principal, history: ChatMessage[], chatWs: string | null, noHits?: string): Promise<ChatTurn[]> {
+  private async historyTurns(
+    p: Principal,
+    history: ChatMessage[],
+    chatWs: string | null,
+    noHits?: string,
+  ): Promise<ChatTurn[]> {
     const readable = searchableWorkspaces(p).filter((w) => !chatWs || w === chatWs);
     const ids = [...new Set(history.flatMap((m) => m.citations.flatMap((c) => (c.chunkId ? [c.chunkId] : []))))];
     const chunks = new Map((await this.rt.docs.chunksByIds(ids, readable)).map((c) => [c.id, c]));
@@ -475,7 +543,12 @@ export class ChatService {
     if (!id) {
       const chat = input.chatId ? await this.rt.app.chats.get(input.chatId, userId) : null;
       ws = chat?.workspaceId ?? (input.workspaceId && canRead(p, input.workspaceId) ? input.workspaceId : null);
-      if (!ws) throw new ServiceError(422, 'workspace_required', 'Bitte oben einen Workspace wählen: jedes Dokument gehört zu einem Workspace.');
+      if (!ws)
+        throw new ServiceError(
+          422,
+          'workspace_required',
+          'Bitte oben einen Workspace wählen: jedes Dokument gehört zu einem Workspace.',
+        );
     }
     const res = await this.rt.app.drafts.addVersion({
       id,
@@ -503,7 +576,11 @@ export class ChatService {
     if (d.workspaceId) {
       const space = await this.wiki.space(p, target.spaceId);
       if (space.workspaceId !== d.workspaceId)
-        throw new ServiceError(409, 'other_workspace', 'Der Entwurf gehört zu einem anderen Workspace als dieser Wiki-Bereich');
+        throw new ServiceError(
+          409,
+          'other_workspace',
+          'Der Entwurf gehört zu einem anderen Workspace als dieser Wiki-Bereich',
+        );
     }
     let ifMatch: string | null = null;
     let pageId: string | null = null;
@@ -514,7 +591,13 @@ export class ChatService {
         ifMatch = page.etag;
       }
     }
-    const page = await this.wiki.save(p, target.spaceId, pageId, { path: target.path, title: d.title, content: d.content }, ifMatch);
+    const page = await this.wiki.save(
+      p,
+      target.spaceId,
+      pageId,
+      { path: target.path, title: d.title, content: d.content },
+      ifMatch,
+    );
     await this.rt.app.drafts.markAdopted(d.id, page.id, d.version);
     return page;
   }

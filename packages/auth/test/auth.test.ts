@@ -76,15 +76,21 @@ describe('identity', () => {
       email: 'a@x.de',
       groups: ['kb-vertrieb'],
     });
-    expect(identityOf({ sub: 'pairwise', oid: 'o-1', _claim_names: { groups: 'src1' } }, 'entra', 'groups')).toMatchObject({
+    expect(
+      identityOf({ sub: 'pairwise', oid: 'o-1', _claim_names: { groups: 'src1' } }, 'entra', 'groups'),
+    ).toMatchObject({
       id: 'entra:o-1',
       groupsOverage: true,
     });
     expect(identityOf({ email: 'a@x.de' }, 'entra', 'groups')).toBeNull();
     // Only an address the IdP verified may receive e-mail grants; a username is never one.
-    expect(identityOf({ sub: 's', email: 'a@x.de', email_verified: true }, 'keycloak', 'groups')?.emailVerified).toBe(true);
+    expect(identityOf({ sub: 's', email: 'a@x.de', email_verified: true }, 'keycloak', 'groups')?.emailVerified).toBe(
+      true,
+    );
     expect(identityOf({ sub: 's', email: 'a@x.de' }, 'keycloak', 'groups')?.emailVerified).toBe(false);
-    expect(identityOf({ sub: 's', preferred_username: 'a@x.de', email_verified: true }, 'keycloak', 'groups')?.emailVerified).toBe(false);
+    expect(
+      identityOf({ sub: 's', preferred_username: 'a@x.de', email_verified: true }, 'keycloak', 'groups')?.emailVerified,
+    ).toBe(false);
     expect(identityOf({ oid: 'o', email: 'a@x.de' }, 'entra', 'groups')?.emailVerified).toBe(false);
     expect(identityOf({ oid: 'o', email: 'a@x.de', xms_edov: true }, 'entra', 'groups')?.emailVerified).toBe(true);
   });
@@ -94,7 +100,12 @@ describe('principals', () => {
   it('local admin, users from groups, keys bound to workspaces', async () => {
     const a = await db.workspaces.create({ name: 'Allgemein' });
     const b = await db.workspaces.create({ name: 'Vertrieb' });
-    await db.mappings.create({ idpGroup: 'kb-allgemein', workspaceId: a.id, workspaceRole: 'member', tenantRole: null });
+    await db.mappings.create({
+      idpGroup: 'kb-allgemein',
+      workspaceId: a.id,
+      workspaceRole: 'member',
+      tenantRole: null,
+    });
     await db.mappings.create({ idpGroup: 'kb-vertrieb', workspaceId: b.id, workspaceRole: 'admin', tenantRole: null });
 
     const admin = await principalOfSession(db, { uid: LOCAL_ADMIN_ID, name: 'Admin', method: 'password', exp: 0 });
@@ -103,17 +114,36 @@ describe('principals', () => {
     // The local admin ID with an OIDC session is not the local admin.
     expect(await principalOfSession(db, { uid: LOCAL_ADMIN_ID, name: 'x', method: 'oidc', exp: 0 })).toBeNull();
 
-    const access = await applyLogin(db, { id: 'keycloak:alice', name: 'Alice', email: 'alice@x.de', emailVerified: false, groups: ['kb-allgemein'], groupsOverage: false }, null);
+    const access = await applyLogin(
+      db,
+      {
+        id: 'keycloak:alice',
+        name: 'Alice',
+        email: 'alice@x.de',
+        emailVerified: false,
+        groups: ['kb-allgemein'],
+        groupsOverage: false,
+      },
+      null,
+    );
     expect(access.workspaces.map((w) => w.id)).toEqual([a.id]);
 
     // Group sync removes the group: access is gone without a new login.
     const res = await syncAllGroups(db, { groupsOf: async () => [] });
     expect(res.lostAll).toEqual(['keycloak:alice']);
-    expect((await principalOfSession(db, { uid: 'keycloak:alice', name: 'Alice', method: 'oidc', exp: 0 }))?.workspaces).toEqual([]);
+    expect(
+      (await principalOfSession(db, { uid: 'keycloak:alice', name: 'Alice', method: 'oidc', exp: 0 }))?.workspaces,
+    ).toEqual([]);
 
     const key = await createServiceKey(
       db,
-      { name: 'CI', workspaceIds: [b.id], allWorkspaces: false, scopes: ['search:read'], expiresAt: new Date(Date.now() + 86400_000).toISOString() },
+      {
+        name: 'CI',
+        workspaceIds: [b.id],
+        allWorkspaces: false,
+        scopes: ['search:read'],
+        expiresAt: new Date(Date.now() + 86400_000).toISOString(),
+      },
       LOCAL_ADMIN_ID,
     );
     if ('error' in key) throw new Error(key.error);
@@ -125,7 +155,13 @@ describe('principals', () => {
 
     const tooLong = await createServiceKey(
       db,
-      { name: 'x', workspaceIds: [], allWorkspaces: true, scopes: ['mcp'], expiresAt: new Date(Date.now() + 400 * 86400_000).toISOString() },
+      {
+        name: 'x',
+        workspaceIds: [],
+        allWorkspaces: true,
+        scopes: ['mcp'],
+        expiresAt: new Date(Date.now() + 400 * 86400_000).toISOString(),
+      },
       LOCAL_ADMIN_ID,
     );
     expect('error' in tooLong).toBe(true);
@@ -133,10 +169,14 @@ describe('principals', () => {
 });
 
 describe('personal MCP keys', () => {
-  it('act with the owner\'s current rights, can be revoked only by the owner and expire', async () => {
+  it("act with the owner's current rights, can be revoked only by the owner and expire", async () => {
     const ws = await db.workspaces.create({ name: 'Persönlich' });
     await db.mappings.create({ idpGroup: 'kb-pk', workspaceId: ws.id, workspaceRole: 'member', tenantRole: null });
-    await applyLogin(db, { id: 'keycloak:bob', name: 'Bob', email: 'bob@x.de', groups: ['kb-pk'], groupsOverage: false }, null);
+    await applyLogin(
+      db,
+      { id: 'keycloak:bob', name: 'Bob', email: 'bob@x.de', groups: ['kb-pk'], groupsOverage: false },
+      null,
+    );
     const soon = new Date(Date.now() + 86400_000).toISOString();
 
     const created = await createPersonalKey(db, 'keycloak:bob', { name: 'Claude', expiresAt: soon });
@@ -162,8 +202,20 @@ describe('personal MCP keys', () => {
     expect(await db.personalKeys.revoke(created.row.id, 'keycloak:bob')).toBe(true);
     expect(await principalOfPersonalKey(db, created.plain)).toBeNull();
 
-    expect('error' in (await createPersonalKey(db, 'keycloak:bob', { name: 'alt', expiresAt: new Date(Date.now() - 1000).toISOString() }))).toBe(true);
-    expect('error' in (await createPersonalKey(db, 'keycloak:bob', { name: 'lang', expiresAt: new Date(Date.now() + 400 * 86400_000).toISOString() }))).toBe(true);
+    expect(
+      'error' in
+        (await createPersonalKey(db, 'keycloak:bob', {
+          name: 'alt',
+          expiresAt: new Date(Date.now() - 1000).toISOString(),
+        })),
+    ).toBe(true);
+    expect(
+      'error' in
+        (await createPersonalKey(db, 'keycloak:bob', {
+          name: 'lang',
+          expiresAt: new Date(Date.now() + 400 * 86400_000).toISOString(),
+        })),
+    ).toBe(true);
   });
 });
 
@@ -171,7 +223,13 @@ describe('e-mail grants at login', () => {
   it('superadmin from config sees every workspace as admin; an invitation applies at login', async () => {
     const ws = await db.workspaces.create({ name: 'Eingeladen' });
     await db.grants.upsert({ email: 'boss@x.de', tenantRole: 'superadmin', source: 'config', invitedBy: 'config' });
-    await db.grants.upsert({ email: 'gast@x.de', workspaceId: ws.id, role: 'member', source: 'invite', invitedBy: 'Admin' });
+    await db.grants.upsert({
+      email: 'gast@x.de',
+      workspaceId: ws.id,
+      role: 'member',
+      source: 'invite',
+      invitedBy: 'Admin',
+    });
     const login = (id: string, email: string, emailVerified: boolean) =>
       applyLogin(db, { id, name: id, email, emailVerified, groups: [], groupsOverage: false }, null);
 
@@ -183,14 +241,23 @@ describe('e-mail grants at login', () => {
 
     // Same address, not verified by the IdP: nothing.
     await login('keycloak:fake', 'boss@x.de', false);
-    expect((await principalOfSession(db, { uid: 'keycloak:fake', name: 'F', method: 'oidc', exp: 0 }))?.tenantRoles).toEqual([]);
+    expect(
+      (await principalOfSession(db, { uid: 'keycloak:fake', name: 'F', method: 'oidc', exp: 0 }))?.tenantRoles,
+    ).toEqual([]);
 
-    expect((await login('keycloak:gast', 'gast@x.de', true)).workspaces).toEqual([{ id: ws.id, name: 'Eingeladen', role: 'member' }]);
+    expect((await login('keycloak:gast', 'gast@x.de', true)).workspaces).toEqual([
+      { id: ws.id, name: 'Eingeladen', role: 'member' },
+    ]);
   });
 });
 
 describe('logout at the IdP', () => {
-  const kc = testConfig({ AUTH_PROVIDER: 'keycloak', AUTH_ISSUER: 'https://id.example/realms/kb/', AUTH_CLIENT_ID: 'kb-web', AUTH_CLIENT_SECRET: 's' });
+  const kc = testConfig({
+    AUTH_PROVIDER: 'keycloak',
+    AUTH_ISSUER: 'https://id.example/realms/kb/',
+    AUTH_CLIENT_ID: 'kb-web',
+    AUTH_CLIENT_SECRET: 's',
+  });
 
   it('sends the ID token as hint, so Keycloak logs out without asking', () => {
     const url = new URL(createOidcLogin(kc, {} as AppDb)!.logoutUrl('id.tok.en', 'https://kb.example/login'));
