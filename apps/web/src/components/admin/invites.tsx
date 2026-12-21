@@ -3,11 +3,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Send, Trash2 } from 'lucide-react';
 import type { WorkspaceRole } from '@yacrag/shared';
 import { AppSelect } from '@/components/app-select';
-import { ConfirmDialog, Empty, ErrorBox, Loading, useToast } from '@/components/ui';
+import { ConfirmDialog, CopyButton, Empty, ErrorBox, Loading, useToast } from '@/components/ui';
 import { api } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
-import type { AdminWorkspace, Invite, InviteResult } from '@/lib/types';
+import { authConfigQuery } from '@/lib/queries';
+import type { AccountKind, AdminWorkspace, Invite, InviteResult } from '@/lib/types';
 import { TablePager, usePagination } from '@/components/table-pager';
 
 const M = defineMessages({
@@ -16,6 +17,15 @@ const M = defineMessages({
     createdMail: 'Konto angelegt. Einladungs-E-Mail verschickt.',
     createdNoMail: (message: string | null) =>
       `Konto angelegt, aber die Einladungs-E-Mail wurde nicht verschickt${message ? ` (${message})` : ''}. Die Person setzt ihr Passwort über „Passwort vergessen“.`,
+    localMail: 'Einladungs-E-Mail verschickt. Der Link darin gilt 7 Tage.',
+    localLink: (message: string | null) =>
+      `${message ? `Die E-Mail wurde nicht verschickt (${message}).` : 'Es ist kein Mailserver eingerichtet.'} Geben Sie diesen Link selbst weiter, aber nur an die Person mit dieser Adresse. Er gilt 7 Tage und funktioniert einmal:`,
+    localNoMail: (message: string | null) =>
+      `Die Einladung ist gespeichert, aber die E-Mail wurde nicht verschickt${message ? ` (${message})` : ': es ist kein Mailserver eingerichtet'}. Ein Super-Admin kann die Einladung erneut senden und bekommt dabei den Link.`,
+    copyLink: 'Link kopieren',
+    accountKind: 'Konto',
+    local: 'E-Mail und Passwort',
+    localShort: 'Lokales Konto',
     unmanaged:
       'Die Plattform legt keine Konten an. Der Zugang gilt, sobald sich die Person mit dieser E-Mail-Adresse anmeldet.',
     failed: (message: string | null) =>
@@ -51,6 +61,15 @@ const M = defineMessages({
     createdMail: 'Account created. Invitation e-mail sent.',
     createdNoMail: (message: string | null) =>
       `Account created, but the invitation e-mail was not sent${message ? ` (${message})` : ''}. The person sets a password via “Forgot password”.`,
+    localMail: 'Invitation e-mail sent. The link in it is valid for 7 days.',
+    localLink: (message: string | null) =>
+      `${message ? `The e-mail was not sent (${message}).` : 'No mail server is set up.'} Pass this link on yourself, but only to the person with this address. It is valid for 7 days and works once:`,
+    localNoMail: (message: string | null) =>
+      `The invitation is stored, but the e-mail was not sent${message ? ` (${message})` : ': no mail server is set up'}. A super admin can send the invitation again and gets the link.`,
+    copyLink: 'Copy link',
+    accountKind: 'Account',
+    local: 'E-mail and password',
+    localShort: 'Local account',
     unmanaged: 'The platform does not create accounts. Access applies as soon as the person signs in with this e-mail.',
     failed: (message: string | null) =>
       `The account could not be created${message ? ` (${message})` : ''}. The invitation is stored.`,
@@ -85,19 +104,67 @@ const M = defineMessages({
 /** What happened to the account behind an invited e-mail, as a short notice. */
 export function InviteOutcome({ result }: { result: InviteResult }) {
   const t = useT(M);
+  const local = result.invite.account === 'local';
   const [kind, text] =
     result.account === 'existing'
       ? ['ok', t.existing]
-      : result.account === 'created'
+      : local && result.account === 'created'
         ? result.mailSent
-          ? ['ok', t.createdMail]
-          : ['warn', t.createdNoMail(result.message)]
-        : result.account === 'unmanaged'
-          ? ['info', t.unmanaged]
-          : ['err', t.failed(result.message)];
+          ? ['ok', t.localMail]
+          : ['warn', result.link ? t.localLink(result.message) : t.localNoMail(result.message)]
+        : result.account === 'created'
+          ? result.mailSent
+            ? ['ok', t.createdMail]
+            : ['warn', t.createdNoMail(result.message)]
+          : result.account === 'unmanaged'
+            ? ['info', t.unmanaged]
+            : ['err', t.failed(result.message)];
   return (
     <div className={`notice ${kind} small`}>
       <b>{result.invite.email}</b>: {text}
+      {result.link ? <SecretLink link={result.link} /> : null}
+    </div>
+  );
+}
+
+/** A link that lets its owner in, shown once to a super admin. */
+export function SecretLink({ link }: { link: string }) {
+  const t = useT(M);
+  return (
+    <div className="mcp-value">
+      <code className="mono">{link}</code>
+      <CopyButton text={link} iconOnly label={t.copyLink} />
+    </div>
+  );
+}
+
+/**
+ * Which kind of account an invitation creates. Only a question on instances with both; `kind` is undefined
+ * elsewhere, and the API decides.
+ */
+export function useAccountChoice() {
+  const cfg = useQuery(authConfigQuery);
+  const [chosen, setChosen] = useState<AccountKind>('idp');
+  const both = Boolean(cfg.data?.oidc && cfg.data.accounts);
+  return { both, kind: both ? chosen : undefined, setKind: setChosen, provider: cfg.data?.oidc?.provider ?? null };
+}
+
+export function AccountChoice({ id, choice }: { id: string; choice: ReturnType<typeof useAccountChoice> }) {
+  const t = useT(M);
+  if (!choice.both) return null;
+  return (
+    <div className="field" style={{ marginBottom: 0 }}>
+      <label htmlFor={id}>{t.accountKind}</label>
+      <AppSelect
+        id={id}
+        className="select"
+        value={choice.kind ?? 'idp'}
+        onChange={(v) => choice.setKind(v as AccountKind)}
+        options={[
+          { value: 'idp', label: choice.provider === 'entra' ? 'Entra ID' : 'Keycloak' },
+          { value: 'local', label: t.local },
+        ]}
+      />
     </div>
   );
 }
@@ -124,6 +191,7 @@ export function WorkspaceInvites({ workspaces }: { workspaces: AdminWorkspace[] 
     queryFn: () => api<Invite[]>(`/api/admin/workspaces/${ws?.id}/invites`),
     enabled: Boolean(ws),
   });
+  const choice = useAccountChoice();
   const [del, setDel] = useState<Invite | null>(null);
   const [resending, setResending] = useState<string | null>(null);
   const [resent, setResent] = useState<InviteResult | null>(null);
@@ -184,7 +252,10 @@ export function WorkspaceInvites({ workspaces }: { workspaces: AdminWorkspace[] 
             <tbody>
               {pageItems.map((i) => (
                 <tr key={i.id}>
-                  <td>{i.email}</td>
+                  <td>
+                    {i.email}
+                    {choice.both && i.account === 'local' ? <div className="small muted">{t.localShort}</div> : null}
+                  </td>
                   <td>{i.role === 'admin' ? t.admin : t.member}</td>
                   <td>
                     <InviteStatus invite={i} />
@@ -246,6 +317,8 @@ function InviteForm({ workspace, onSaved }: { workspace: AdminWorkspace; onSaved
   const t = useT(M);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<WorkspaceRole>('member');
+  const choice = useAccountChoice();
+  const oidc = Boolean(choice.provider);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [result, setResult] = useState<InviteResult | null>(null);
@@ -257,7 +330,7 @@ function InviteForm({ workspace, onSaved }: { workspace: AdminWorkspace; onSaved
     try {
       const res = await api<InviteResult>(`/api/admin/workspaces/${workspace.id}/invites`, {
         method: 'POST',
-        body: { email: email.trim(), role },
+        body: { email: email.trim(), role, account: choice.kind },
       });
       setResult(res);
       setEmail('');
@@ -298,6 +371,7 @@ function InviteForm({ workspace, onSaved }: { workspace: AdminWorkspace; onSaved
             ]}
           />
         </div>
+        <AccountChoice id="inv-account" choice={choice} />
         <button type="submit" className="btn pri" disabled={busy || !email.trim()}>
           {busy ? <span className="spinner" /> : <Plus className="i" />}
           {t.invite}
@@ -305,9 +379,11 @@ function InviteForm({ workspace, onSaved }: { workspace: AdminWorkspace; onSaved
       </div>
       {result ? <InviteOutcome result={result} /> : null}
       {error ? <ErrorBox error={error} /> : null}
-      <div className="small muted" style={{ marginTop: 8 }}>
-        {t.groupHint}
-      </div>
+      {oidc ? (
+        <div className="small muted" style={{ marginTop: 8 }}>
+          {t.groupHint}
+        </div>
+      ) : null}
     </form>
   );
 }

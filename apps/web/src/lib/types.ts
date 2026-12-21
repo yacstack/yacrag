@@ -10,7 +10,15 @@ import type {
   Prompts,
 } from '@yacrag/shared';
 
-export type { GrantableTenantRole, Invite, InviteResult, TenantRole } from '@yacrag/shared';
+export type {
+  AccountKind,
+  GrantableTenantRole,
+  Invite,
+  InviteResult,
+  MailState,
+  ResetLinkResult,
+  TenantRole,
+} from '@yacrag/shared';
 
 /** `GET /api/build`: the deployed version. */
 export interface BuildInfo {
@@ -25,7 +33,14 @@ export interface AuthConfig {
   /** `server` today; `local` for yacRag Local (one person, no login). */
   edition: 'server';
   oidc: { provider: string } | null;
+  /** Sign-in with a password: the local admin, and local accounts with their address. */
   password: boolean;
+  /** Accounts with e-mail address and password (`LOCAL_ACCOUNTS`). */
+  accounts: boolean;
+  /** People may register themselves. */
+  signup: boolean;
+  /** "Forgot password" can send a mail. */
+  resetByMail: boolean;
 }
 
 export interface MeResponse {

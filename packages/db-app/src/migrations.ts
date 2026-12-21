@@ -293,6 +293,71 @@ const knowledgeBases = (d: Dialect): string[] => {
   ];
 };
 
+/**
+ * Accounts with e-mail address and password. The tables belong to better-auth (`packages/auth/src/local.ts` maps its
+ * names to these); `packages/auth/test/local.test.ts` compares them with what the installed version expects. MySQL
+ * compares them byte by byte, so an address or a token never matches a similar one.
+ */
+const localAccounts = (d: Dialect): string[] => {
+  const t = T[d];
+  const no = d === 'pg' ? 'false' : '0';
+  const tail = d === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin' : '';
+  return [
+    `CREATE TABLE auth_users (
+      id ${t.id} PRIMARY KEY,
+      name varchar(200) NOT NULL,
+      email varchar(320) NOT NULL,
+      email_verified ${t.bool} NOT NULL DEFAULT ${no},
+      image ${t.text} NULL,
+      created_at ${t.ts} NOT NULL,
+      updated_at ${t.ts} NOT NULL,
+      CONSTRAINT auth_users_email_uidx UNIQUE (email)
+    )${tail}`,
+    `CREATE TABLE auth_sessions (
+      id ${t.id} PRIMARY KEY,
+      user_id ${t.id} NOT NULL,
+      token varchar(255) NOT NULL,
+      expires_at ${t.ts} NOT NULL,
+      ip_address ${t.text} NULL,
+      user_agent ${t.text} NULL,
+      created_at ${t.ts} NOT NULL,
+      updated_at ${t.ts} NOT NULL,
+      CONSTRAINT auth_sessions_token_uidx UNIQUE (token),
+      CONSTRAINT auth_sessions_user FOREIGN KEY (user_id) REFERENCES auth_users (id) ON DELETE CASCADE
+    )${tail}`,
+    `CREATE TABLE auth_accounts (
+      id ${t.id} PRIMARY KEY,
+      user_id ${t.id} NOT NULL,
+      account_id varchar(191) NOT NULL,
+      provider_id varchar(191) NOT NULL,
+      password ${t.text} NULL,
+      access_token ${t.text} NULL,
+      refresh_token ${t.text} NULL,
+      id_token ${t.text} NULL,
+      access_token_expires_at ${t.ts} NULL,
+      refresh_token_expires_at ${t.ts} NULL,
+      scope ${t.text} NULL,
+      created_at ${t.ts} NOT NULL,
+      updated_at ${t.ts} NOT NULL,
+      CONSTRAINT auth_accounts_user FOREIGN KEY (user_id) REFERENCES auth_users (id) ON DELETE CASCADE
+    )${tail}`,
+    `CREATE TABLE auth_verifications (
+      id ${t.id} PRIMARY KEY,
+      identifier varchar(255) NOT NULL,
+      value varchar(400) NOT NULL,
+      expires_at ${t.ts} NOT NULL,
+      created_at ${t.ts} NOT NULL,
+      updated_at ${t.ts} NOT NULL
+    )${tail}`,
+    'CREATE INDEX auth_sessions_user_id_idx ON auth_sessions (user_id)',
+    'CREATE INDEX auth_accounts_user_id_idx ON auth_accounts (user_id)',
+    'CREATE INDEX auth_verifications_identifier_idx ON auth_verifications (identifier)',
+    'CREATE INDEX auth_verifications_value_idx ON auth_verifications (value)',
+    // The kind of account an invitation is for: `local` or `idp`; null = from before local accounts.
+    'ALTER TABLE email_grants ADD COLUMN account varchar(10) NULL',
+  ];
+};
+
 export const APP_MIGRATIONS: AppMigration[] = [
   { id: '0001_base', statements: base },
   { id: '0002_connector_ids', statements: connectorIds },
@@ -398,6 +463,7 @@ export const APP_MIGRATIONS: AppMigration[] = [
       "UPDATE chat_messages SET not_found = (content LIKE 'Dazu habe ich in den Quellen, auf die du Zugriff hast, nichts%') WHERE role = 'assistant'",
     ],
   },
+  { id: '0020_local_accounts', statements: localAccounts },
 ];
 
 /** Applies pending migrations; MySQL DDL is not transactional, so each statement is recorded as it succeeds. */

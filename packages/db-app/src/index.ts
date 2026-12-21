@@ -8,6 +8,7 @@ import {
   HandoffRepo,
   KnowledgeBaseRepo,
   KeyValueRepo,
+  LocalAccountRepo,
   MembershipRepo,
   EmailGrantRepo,
   PersonalKeyRepo,
@@ -41,6 +42,8 @@ export interface AppDb {
   audit: AuditRepo;
   handoff: HandoffRepo;
   grants: EmailGrantRepo;
+  /** Accounts with e-mail address and password (`LOCAL_ACCOUNTS`). */
+  localAccounts: LocalAccountRepo;
   migrate(log?: (m: string) => void): Promise<void>;
   close(): Promise<void>;
 }
@@ -54,6 +57,7 @@ export function createAppDb(url: string): AppDb {
     mappings: new GroupMappingRepo(sql),
     memberships: new MembershipRepo(sql),
     grants: new EmailGrantRepo(sql),
+    localAccounts: new LocalAccountRepo(sql),
     connectors: new ConnectorRepo(sql),
     keys: new ServiceKeyRepo(sql),
     personalKeys: new PersonalKeyRepo(sql),

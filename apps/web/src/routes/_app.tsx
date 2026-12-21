@@ -123,6 +123,8 @@ const M = defineMessages({
     workspaceNamed: (name: string) => `Workspace: ${name}`,
     adminArea: 'Admin-Bereich',
     noWorkspace: 'Ihr Konto ist keinem Workspace zugeordnet. Bitte wenden Sie sich an Ihre IT (Gruppe fehlt).',
+    noWorkspaceLocal:
+      'Ihr Konto hat noch keinen Zugang zu einem Workspace. Bitte lassen Sie sich mit dieser E-Mail-Adresse einladen.',
   },
   en: {
     deleteChat: 'Delete chat',
@@ -189,6 +191,8 @@ const M = defineMessages({
     workspaceNamed: (name: string) => `Workspace: ${name}`,
     adminArea: 'Admin area',
     noWorkspace: 'Your account is not assigned to any workspace. Please contact your IT (group missing).',
+    noWorkspaceLocal:
+      'Your account has no access to a workspace yet. Please ask to be invited with this e-mail address.',
   },
 });
 
@@ -804,7 +808,7 @@ function Shell({ me }: { me: MeResponse }) {
             </div>
             {noAccess ? (
               <div className="content">
-                <div className="notice err">{t.noWorkspace}</div>
+                <div className="notice err">{me.method === 'password' ? t.noWorkspaceLocal : t.noWorkspace}</div>
               </div>
             ) : (
               <Outlet />

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -22,6 +22,7 @@ import {
   readCookie,
   safeNext,
   sessionCookie,
+  type LocalSession,
 } from '@yacrag/auth';
 import { log, safeEqual } from '@yacrag/core';
 import {
@@ -35,12 +36,13 @@ import {
 } from '@yacrag/services';
 import { PersonalKeyInput, type PersonalKey } from '@yacrag/shared';
 import { z } from 'zod';
+import { accountRoutes } from './routes-accounts.ts';
 import { adminRoutes } from './routes-admin.ts';
 import { skillRoutes } from './routes-skills.ts';
 import { hookRoutes } from './routes-hooks.ts';
 import { contentRoutes } from './routes-content.ts';
 import { openApiRoutes } from './openapi.ts';
-import { body, errorJson, who, type Env } from './http.ts';
+import { body, errorJson, fromApp, who, type Env } from './http.ts';
 import { readBuildInfo } from './build-info.ts';
 
 export interface Services {
@@ -67,6 +69,8 @@ export function createApi(rt: Runtime) {
   const groupSource = createGroupSource(c);
   const bearer = new BearerVerifier(c, rt.app);
   const throttle = new LoginThrottle();
+  /** Failed sign-ins per address, so many clients cannot guess one password together. */
+  const addressThrottle = new LoginThrottle(30);
   const secure = c.PUBLIC_URL.startsWith('https://');
   const sessionSeconds = c.SESSION_HOURS * 3600;
 
@@ -93,6 +97,7 @@ export function createApi(rt: Runtime) {
         rt.app,
         readCookie(ctx.req.header('cookie'), SESSION_COOKIE),
         c.BETTER_AUTH_SECRET,
+        { localAccounts: c.LOCAL_ACCOUNTS },
       );
       ctx.set('principal', p);
       ctx.set('via', p ? 'cookie' : 'none');
@@ -124,23 +129,47 @@ export function createApi(rt: Runtime) {
       instanceName: await svc.admin.instanceName(),
       edition: c.EDITION,
       oidc: oidc ? { provider: c.AUTH_PROVIDER } : null,
-      password: Boolean(c.admin),
+      password: Boolean(c.admin) || svc.admin.local.enabled,
+      accounts: svc.admin.local.enabled,
+      signup: svc.admin.local.signupEnabled,
+      resetByMail: svc.admin.local.enabled && rt.mailer.available,
     }),
   );
 
-  /** Local admin (FR-IAM-13): constant-time compare, 10 failures block the client for 15 minutes. */
+  /** Session cookie of a local account; `sid` ties it to the session in the app database. */
+  const startLocalSession = async (ctx: Context<Env>, s: LocalSession, details: Record<string, unknown>) => {
+    const session = encodeSession(
+      { uid: s.userId, name: s.name, method: 'password', exp: Date.now() + sessionSeconds * 1000, sid: s.sessionId },
+      c.BETTER_AUTH_SECRET,
+    );
+    await rt.app.audit.add({ actor: s.userId, actorType: 'user', action: 'login', target: null, details });
+    ctx.header('set-cookie', sessionCookie(session, sessionSeconds, secure));
+  };
+
+  /**
+   * Sign-in with a password: first the local admin (FR-IAM-13, constant-time compare), then local accounts, where
+   * `user` is the e-mail address. 10 failures block the client for 15 minutes, 30 the address.
+   */
   app.post('/api/auth/password', async (ctx) => {
-    if (!c.admin) throw new ServiceError(404, 'not_found', 'Lokale Anmeldung ist nicht eingerichtet');
+    fromApp(ctx);
+    if (!c.admin && !svc.admin.local.enabled)
+      throw new ServiceError(404, 'not_found', 'Lokale Anmeldung ist nicht eingerichtet');
     const client = clientOf(ctx.req.header('x-forwarded-for'), c.TRUSTED_PROXY_HOPS);
-    if (throttle.blocked(client))
+    const input = await body(ctx, z.object({ user: z.string().max(320), password: z.string().max(500) }));
+    const address = input.user.trim().toLowerCase();
+    // Not for the local admin: nobody else may be able to block the emergency access.
+    const counted = address.includes('@') && input.user !== c.admin?.user ? address : null;
+    if (throttle.blocked(client) || (counted && addressThrottle.blocked(counted)))
       throw new ServiceError(429, 'throttled', 'Zu viele Fehlversuche, bitte 15 Minuten warten');
-    const input = await body(ctx, z.object({ user: z.string().max(200), password: z.string().max(500) }));
-    const ok = safeEqual(input.user, c.admin.user) && safeEqual(input.password, c.admin.password);
-    if (!ok) {
+    const isAdmin =
+      c.admin !== null && safeEqual(input.user, c.admin.user) && safeEqual(input.password, c.admin.password);
+    const account = !isAdmin && svc.admin.local.enabled ? await svc.admin.local.signIn(address, input.password) : null;
+    if (!isAdmin && !account) {
       throttle.fail(client);
+      if (counted) addressThrottle.fail(counted);
       await rt.app.audit.add({
         actor: input.user.slice(0, 100),
-        actorType: 'local_admin',
+        actorType: counted ? 'user' : 'local_admin',
         action: 'login.failed',
         target: null,
         details: { client },
@@ -148,8 +177,13 @@ export function createApi(rt: Runtime) {
       throw new ServiceError(401, 'invalid_credentials', 'Benutzer oder Passwort falsch');
     }
     throttle.succeed(client);
+    if (counted) addressThrottle.succeed(counted);
+    if (account) {
+      await startLocalSession(ctx, account, { client });
+      return ctx.json({ ok: true });
+    }
     const session = encodeSession(
-      { uid: LOCAL_ADMIN_ID, name: c.admin.user, method: 'password', exp: Date.now() + sessionSeconds * 1000 },
+      { uid: LOCAL_ADMIN_ID, name: c.admin!.user, method: 'password', exp: Date.now() + sessionSeconds * 1000 },
       c.BETTER_AUTH_SECRET,
     );
     await rt.app.audit.add({
@@ -162,6 +196,8 @@ export function createApi(rt: Runtime) {
     ctx.header('set-cookie', sessionCookie(session, sessionSeconds, secure));
     return ctx.json({ ok: true });
   });
+
+  app.route('/', accountRoutes(rt, svc, startLocalSession));
 
   app.get('/api/auth/login', async (ctx) => {
     if (!oidc) return ctx.redirect(`${c.PUBLIC_URL}/login?error=oidc_disabled`);
@@ -183,6 +219,8 @@ export function createApi(rt: Runtime) {
       return ctx.redirect(`${c.PUBLIC_URL}/login?error=${result.reason}`);
     }
     await applyLogin(rt.app, result.identity, groupSource);
+    if ((await rt.app.users.get(result.identity.id))?.disabled)
+      return ctx.redirect(`${c.PUBLIC_URL}/login?error=locked`);
     await rt.app.audit.add({
       actor: result.identity.id,
       actorType: 'user',
@@ -215,6 +253,7 @@ export function createApi(rt: Runtime) {
   app.post('/api/auth/logout', async (ctx) => {
     const s = decodeSession(readCookie(ctx.req.header('cookie'), SESSION_COOKIE), c.BETTER_AUTH_SECRET);
     ctx.header('set-cookie', clearSessionCookie(secure));
+    if (s?.sid) await rt.app.localAccounts.endSession(s.sid);
     if (!oidc || s?.method !== 'oidc') return ctx.json({ ok: true, redirect: null });
     const stored = s.lk ? await rt.app.handoff.take<{ idToken: string }>(`logout:${s.lk}`).catch(() => null) : null;
     return ctx.json({ ok: true, redirect: oidc.logoutUrl(stored?.idToken ?? null, `${c.PUBLIC_URL}/login`) });
@@ -227,7 +266,8 @@ export function createApi(rt: Runtime) {
       id: p.id,
       name: p.name,
       email: user?.email ?? null,
-      method: p.kind === 'local_admin' ? 'password' : 'oidc',
+      // `password` with kind `user` = local account.
+      method: p.kind === 'local_admin' ? 'password' : (user?.method ?? 'oidc'),
       kind: p.kind,
       tenantRoles: p.tenantRoles,
       workspaces: p.workspaces,
@@ -245,7 +285,7 @@ export function createApi(rt: Runtime) {
     return ctx.json(prefs);
   });
 
-  /** Personal MCP keys: only people with an IdP login; the key acts with their rights at the MCP server. */
+  /** Personal MCP keys: only people with an account of their own, not the local admin; the key acts with their rights at the MCP server. */
   const keyOwner = (ctx: Parameters<typeof who>[0]) => {
     const p = who(ctx);
     if (p.kind !== 'user')

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
-import { InviteOutcome, InviteStatus } from '@/components/admin/invites';
+import { Plus, Send, Trash2 } from 'lucide-react';
+import { AccountChoice, InviteOutcome, InviteStatus, useAccountChoice } from '@/components/admin/invites';
 import { AppSelect } from '@/components/app-select';
 import { ConfirmDialog, Empty, ErrorBox, Loading, useToast } from '@/components/ui';
 import { accessOf } from '@/lib/access';
@@ -33,6 +33,7 @@ const M = defineMessages({
     configHint: 'Festgelegt in der Server-Konfiguration; hier nicht änderbar.',
     noGrants: 'Noch keine Rollen per E-Mail vergeben.',
     revoke: 'Entziehen',
+    resend: 'Einladung senden',
     revokeTitle: 'Rolle entziehen',
     revokeText: (role: string, email: string) =>
       `${email} verliert die Rolle „${role}“. Rollen aus Gruppen-Zuordnungen bleiben bestehen.`,
@@ -60,6 +61,7 @@ const M = defineMessages({
     configHint: 'Set in the server configuration; cannot be changed here.',
     noGrants: 'No roles granted by e-mail yet.',
     revoke: 'Revoke',
+    resend: 'Send invitation',
     revokeTitle: 'Revoke role',
     revokeText: (role: string, email: string) =>
       `${email} loses the role “${role}”. Roles from group mappings stay in place.`,
@@ -84,6 +86,19 @@ export function RolesPanel() {
     enabled: access.superadmin,
   });
   const [del, setDel] = useState<Invite | null>(null);
+  const [sending, setSending] = useState<string | null>(null);
+  const [sent, setSent] = useState<InviteResult | null>(null);
+  const send = async (g: Invite) => {
+    setSending(g.id);
+    setSent(null);
+    try {
+      setSent(await api<InviteResult>(`/api/admin/roles/${g.id}/resend`, { method: 'POST' }));
+    } catch (e) {
+      toast.error(e, t.resend);
+    } finally {
+      setSending(null);
+    }
+  };
   const { pageItems, pager } = usePagination(grants.data);
   const roleName = (r: string | null) => (r ? (t.roles[r] ?? r) : '–');
   const refresh = async () => {
@@ -131,7 +146,19 @@ export function RolesPanel() {
                       )}
                     </td>
                     <td className="small muted">{g.source === 'config' ? '–' : fmtDate(g.createdAt)}</td>
-                    <td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {!g.userName ? (
+                        <button
+                          type="button"
+                          className="ib"
+                          title={t.resend}
+                          aria-label={t.resend}
+                          disabled={sending === g.id}
+                          onClick={() => void send(g)}
+                        >
+                          {sending === g.id ? <span className="spinner" /> : <Send className="i" />}
+                        </button>
+                      ) : null}
                       {g.source === 'invite' ? (
                         <button type="button" className="ib" title={t.revoke} onClick={() => setDel(g)}>
                           <Trash2 className="i" />
@@ -144,6 +171,7 @@ export function RolesPanel() {
             </table>
           ) : null}
           <TablePager {...pager} />
+          {sent ? <InviteOutcome result={sent} /> : null}
         </div>
         <GrantForm onSaved={refresh} />
       </div>
@@ -168,6 +196,7 @@ function GrantForm({ onSaved }: { onSaved: () => Promise<void> }) {
   const t = useT(M);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<GrantableTenantRole>('workspace_creator');
+  const choice = useAccountChoice();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [result, setResult] = useState<InviteResult | null>(null);
@@ -177,7 +206,10 @@ function GrantForm({ onSaved }: { onSaved: () => Promise<void> }) {
     setError(null);
     setResult(null);
     try {
-      const res = await api<InviteResult>('/api/admin/roles', { method: 'POST', body: { email: email.trim(), role } });
+      const res = await api<InviteResult>('/api/admin/roles', {
+        method: 'POST',
+        body: { email: email.trim(), role, account: choice.kind },
+      });
       setResult(res);
       setEmail('');
       await onSaved();
@@ -214,6 +246,7 @@ function GrantForm({ onSaved }: { onSaved: () => Promise<void> }) {
             options={GRANTABLE.map((r) => ({ value: r, label: t.roles[r] }))}
           />
         </div>
+        <AccountChoice id="rg-account" choice={choice} />
         <button type="submit" className="btn pri" disabled={busy || !email.trim()}>
           {busy ? <span className="spinner" /> : <Plus className="i" />}
           {t.grant}

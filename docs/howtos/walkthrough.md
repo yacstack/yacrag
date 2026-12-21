@@ -33,7 +33,7 @@ The sign-in page shows the instance name and one button for the company's identi
 
 ![Sign-in page with the Keycloak button and the admin password](walkthrough/01-login.jpg)
 
-After sign-in a person only sees the workspaces of their IdP groups. Without a matching group they get the message that their account is not assigned to a workspace. See [Single sign-on with Keycloak](keycloak-sso.md) and [Entra ID](entra-sso.md).
+After sign-in a person only sees the workspaces of their IdP groups. Without a matching group they get the message that their account is not assigned to a workspace. See [Single sign-on with Keycloak](keycloak-sso.md) and [Entra ID](entra-sso.md). With [local accounts](local-accounts.md) the page asks for e-mail address and password instead of, or below, that button.
 
 ## 2. Chat
 

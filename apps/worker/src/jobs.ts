@@ -316,7 +316,7 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
     return { documents: await rt.docs.setWorkspaces(job.connectorId, job.workspaceIds) };
   }
 
-  /** Chat history after the retention period, expired drafts (FR-CHT-10, FR-DOC-05). */
+  /** Chat history after the retention period, expired drafts, expired sessions and links of local accounts (FR-CHT-10, FR-DOC-05). */
   async function retention() {
     const settings = await new AdminService(rt).settings();
     const days = settings.chatRetentionDays ?? rt.c.CHAT_RETENTION_DAYS;
@@ -326,8 +326,9 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
       for (const k of await rt.app.drafts.delete(d.id, d.userId)) await rt.storage.delete(k).catch(() => undefined);
       drafts++;
     }
-    log('info', 'retention.done', { chats, drafts });
-    return { chats, drafts };
+    const accounts = await rt.app.localAccounts.cleanup();
+    log('info', 'retention.done', { chats, drafts, accounts });
+    return { chats, drafts, accounts };
   }
 
   /**

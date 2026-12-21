@@ -14,6 +14,7 @@ import {
 import {
   createEmbedder,
   createLlm,
+  createMailer,
   createOcr,
   createReranker,
   createStorage,
@@ -23,6 +24,7 @@ import {
   type Config,
   type Embedder,
   type LlmProvider,
+  type Mailer,
   type OcrEngine,
   type Reranker,
   type Storage,
@@ -57,6 +59,8 @@ export interface Runtime {
   /** Speech to text for audio and video (`TRANSCRIPTION_*`); `available: false` = media without text. */
   transcriber: Transcriber;
   jobs: JobQueue;
+  /** Outgoing mail (`SMTP_*`); `available: false` = no server set up. */
+  mailer: Mailer;
   close(): Promise<void>;
 }
 
@@ -126,6 +130,7 @@ export async function createRuntime(c: Config, opts: RuntimeOptions = {}): Promi
     ocr: createOcr(c),
     transcriber: createTranscriber(c),
     jobs,
+    mailer: createMailer(c),
     async close() {
       await jobs.stop().catch(() => undefined);
       await Promise.allSettled([rag.close(), app.close()]);

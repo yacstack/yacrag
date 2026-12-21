@@ -97,6 +97,33 @@ const Env = z.object({
     .transform((v) => v === 'true'),
 
   /**
+   * Accounts with e-mail address and password, kept in the app database; works next to an identity provider.
+   * People get one by invitation, or register themselves with an address in one of `SIGNUP_EMAIL_DOMAINS`.
+   */
+  LOCAL_ACCOUNTS: bool,
+  SIGNUP_EMAIL_DOMAINS: z
+    .string()
+    .default('')
+    .transform((s) => [
+      ...new Set(
+        s
+          .split(/[\s,]+/)
+          .map((d) => d.toLowerCase().replace(/^@/, ''))
+          .filter(Boolean),
+      ),
+    ]),
+
+  /** Outgoing mail (invitations and password reset of local accounts); off without `SMTP_HOST`. */
+  SMTP_HOST: opt,
+  SMTP_PORT: num(587).pipe(z.number().int().min(1).max(65535)),
+  /** `starttls` insists on encryption (no fallback to plain text), `tls` encrypts from the start (port 465). */
+  SMTP_SECURITY: z.enum(['starttls', 'tls', 'none']).default('starttls'),
+  SMTP_USER: opt,
+  SMTP_PASSWORD: opt,
+  /** Sender, e.g. `yacRag <noreply@example.com>`. */
+  MAIL_FROM: opt,
+
+  /**
    * Platform documentation imported into the wiki at every API start (the Docker image ships `docs/kb` and sets
    * the path). Empty turns it off. Target: wiki space `DOCS_WIKI_SPACE` in workspace `DOCS_WIKI_WORKSPACE`
    * (default: `DEFAULT_WORKSPACE`). Links into the code point to `DOCS_WIKI_REPO_URL` (…/blob/<branch>) if set.
@@ -186,6 +213,12 @@ const Env = z.object({
 
 export type Config = z.infer<typeof Env> & { admin: { user: string; password: string } | null };
 
+/** The bare address of `Name <address>` or `address`; null if it is neither. */
+export function mailAddressOf(from: string): string | null {
+  const address = (/^[^<>\r\n]*<([^<>\r\n]+)>$/.exec(from.trim())?.[1] ?? from).trim();
+  return z.email().safeParse(address).success ? address : null;
+}
+
 /** Reads and validates the configuration; collects every problem so the log names all of them at once. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = Env.safeParse(env);
@@ -216,6 +249,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (c.AUTH_PROVIDER === 'none' && !admin)
     problems.push('No login configured: set AUTH_PROVIDER or ADMIN_USER/ADMIN_PASSWORD');
+  if (c.SMTP_HOST && !c.MAIL_FROM) problems.push('SMTP_HOST needs MAIL_FROM');
+  if (c.MAIL_FROM && !mailAddressOf(c.MAIL_FROM))
+    problems.push('MAIL_FROM must be an address like "yacRag <noreply@example.com>"');
+  if (Boolean(c.SMTP_USER) !== Boolean(c.SMTP_PASSWORD))
+    problems.push('SMTP_USER and SMTP_PASSWORD must be set together');
+  if (c.SMTP_SECURITY === 'none' && c.SMTP_PASSWORD && ['staging', 'productive'].includes(c.APP_STAGE))
+    problems.push('SMTP_SECURITY=none would send SMTP_PASSWORD unencrypted');
+  if (c.SIGNUP_EMAIL_DOMAINS.length) {
+    if (!c.LOCAL_ACCOUNTS) problems.push('SIGNUP_EMAIL_DOMAINS needs LOCAL_ACCOUNTS=true');
+    if (!c.SMTP_HOST) problems.push('SIGNUP_EMAIL_DOMAINS needs SMTP_HOST');
+    const wrong = c.SIGNUP_EMAIL_DOMAINS.filter((d) => !/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]{2,}$/.test(d));
+    if (wrong.length) problems.push(`SIGNUP_EMAIL_DOMAINS: not a domain: ${wrong.join(', ')}`);
+  }
   if (c.RERANK_PROVIDER === 'http' && !c.RERANK_MODEL) problems.push('RERANK_PROVIDER=http needs RERANK_MODEL');
   if (c.RERANK_PROVIDER === 'http' && !(c.RERANK_BASE_URL ?? c.LLM_BASE_URL))
     problems.push('RERANK_PROVIDER=http needs RERANK_BASE_URL or LLM_BASE_URL');

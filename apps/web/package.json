@@ -1,6 +1,6 @@
 {
   "name": "@yacrag/web",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "private": true,
   "type": "module",
   "description": "Web-Oberfläche der Wissensplattform (TanStack Start). Spricht nur mit dem eigenen Origin; /api/* wird an die API weitergereicht.",

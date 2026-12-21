@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useGuardedClose } from '@/lib/unsaved';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import type { GroupMapping } from '@yacrag/shared';
-import { InviteOutcome } from '@/components/admin/invites';
+import { AccountChoice, InviteOutcome, useAccountChoice } from '@/components/admin/invites';
 import { ConfirmDialog, Empty, ErrorBox, Loading, Modal, PageHead, useToast } from '@/components/ui';
 import { accessOf } from '@/lib/access';
 import { api } from '@/lib/api';
@@ -271,6 +271,7 @@ function WorkspaceDialog({
   const settings = useSettings();
   const analyticsOn = Boolean(settings.data?.analyticsEnabled);
   const [adminEmail, setAdminEmail] = useState('');
+  const choice = useAccountChoice();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   // After creating with an invitation, the dialog stays open and tells what happened to the account.
@@ -305,7 +306,7 @@ function WorkspaceDialog({
       const email = adminEmail.trim();
       const created = await api<AdminWorkspace & { invite: InviteResult | null }>('/api/admin/workspaces', {
         method: 'POST',
-        body: email ? { ...body, adminEmail: email } : body,
+        body: email ? { ...body, adminEmail: email, adminAccount: choice.kind } : body,
       });
       toast.ok(t.created, body.name);
       guard.release();
@@ -396,6 +397,7 @@ function WorkspaceDialog({
               maxLength={320}
               placeholder="name@example.org"
             />
+            {adminEmail ? <AccountChoice id="ws-admin-account" choice={choice} /> : null}
             {!access.tenantAdmin ? <div className="small muted">{t.adminEmailHint}</div> : null}
           </div>
         ) : null}

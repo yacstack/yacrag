@@ -18,7 +18,7 @@ One instance serves one tenant. Every tenant gets its own stack, databases, S3 p
 - A reverse proxy with TLS in front of the stack (Traefik, Coolify or similar). It must set `X-Forwarded-For` to the browser address.
 - An S3 bucket with read, write, list and delete rights on one prefix. Without external S3, use the `s3` profile (step 3).
 - An OpenAI-compatible endpoint for embeddings and, if wanted, a language model, for example a LiteLLM proxy at `litellm.example.de`. See [Connect a LiteLLM proxy](litellm.md). `staging` and `productive` instances refuse the development embedder `hash`.
-- Optional for the first start: Keycloak or Entra ID. You can start with the local admin and add single sign-on later.
+- Optional for the first start: Keycloak or Entra ID. You can start with the local admin and add single sign-on later, or use [local accounts](local-accounts.md) with e-mail and password instead.
 - A clone of the repository on the host.
 
 ## Steps
@@ -166,8 +166,9 @@ Then set up single sign-on with [Keycloak](keycloak-sso.md) or [Entra ID](entra-
 
 Alternatives:
 
+- No identity provider: switch on [local accounts](local-accounts.md) and invite people by e-mail.
 - Set `DEFAULT_WORKSPACE_GROUP`, `DEFAULT_WORKSPACE_ADMIN_GROUP` and `TENANT_ADMIN_GROUP` before the first start. The seed creates the mappings, but only while the instance has no workspace.
-- Set `SUPERADMIN_EMAILS` to give named people the super admin role. Only addresses the IdP marks as verified count.
+- Set `SUPERADMIN_EMAILS` to give named people the super admin role. Only addresses the IdP marks as verified count; local accounts are verified by their invitation link.
 
 ### 7. Connect a first source
 

@@ -14,3 +14,4 @@ export * from './scan.ts';
 export * from './extract-pool.ts';
 export * from './telemetry.ts';
 export * from './validate.ts';
+export * from './mail.ts';

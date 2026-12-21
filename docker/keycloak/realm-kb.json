@@ -2,6 +2,15 @@
   "realm": "kb",
   "enabled": true,
   "sslRequired": "none",
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "keycloak@example.com",
+    "fromDisplayName": "Keycloak",
+    "auth": "false",
+    "ssl": "false",
+    "starttls": "false"
+  },
   "groups": [
     {
       "name": "kb-allgemein"

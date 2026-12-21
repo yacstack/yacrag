@@ -14,6 +14,14 @@ export function who(c: Context<Env>): Principal {
   return p;
 }
 
+/**
+ * For changes without a session: only the web app sends this header. A foreign site cannot, so it cannot sign a
+ * visitor in to another account or act for them.
+ */
+export function fromApp(c: Context) {
+  if (!c.req.header('x-kb-request')) throw new ServiceError(403, 'csrf', 'Header X-KB-Request fehlt');
+}
+
 /** Parses and validates a JSON body; 422 with readable messages otherwise. */
 export async function body<S extends z.ZodType>(c: Context, schema: S): Promise<z.infer<S>> {
   const raw = await c.req.json().catch(() => undefined);

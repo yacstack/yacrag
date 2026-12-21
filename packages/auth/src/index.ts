@@ -6,3 +6,4 @@ export * from './groups.ts';
 export * from './bearer.ts';
 export * from './sync.ts';
 export * from './accounts.ts';
+export * from './local.ts';

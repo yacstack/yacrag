@@ -186,18 +186,32 @@ const InviteEmail = z
   .max(320)
   .transform((e) => e.trim().toLowerCase());
 
+/** Kind of account: `local` = e-mail address and password in yacRag, `idp` = Keycloak or Entra ID. */
+export const AccountKind = z.enum(['local', 'idp']);
+export type AccountKind = z.infer<typeof AccountKind>;
+
 /** A workspace with an optional first admin, invited by e-mail. */
-export const WorkspaceCreateInput = WorkspaceInput.extend({ adminEmail: InviteEmail.optional() });
+export const WorkspaceCreateInput = WorkspaceInput.extend({
+  adminEmail: InviteEmail.optional(),
+  adminAccount: AccountKind.optional(),
+});
 export type WorkspaceCreateInput = z.infer<typeof WorkspaceCreateInput>;
 
-/** Invitation into a workspace by e-mail (workspace admins: members and admins). */
-export const InviteInput = z.object({ email: InviteEmail, role: WorkspaceRole });
+/**
+ * Invitation into a workspace by e-mail (workspace admins: members and admins). `account` only matters on instances
+ * with an identity provider and local accounts; default there: `idp`.
+ */
+export const InviteInput = z.object({ email: InviteEmail, role: WorkspaceRole, account: AccountKind.optional() });
 export type InviteInput = z.infer<typeof InviteInput>;
 
 /** Instance roles a superadmin may grant by e-mail. */
 export const GrantableTenantRole = TenantRole.exclude(['superadmin']);
 export type GrantableTenantRole = z.infer<typeof GrantableTenantRole>;
-export const RoleGrantInput = z.object({ email: InviteEmail, role: GrantableTenantRole });
+export const RoleGrantInput = z.object({
+  email: InviteEmail,
+  role: GrantableTenantRole,
+  account: AccountKind.optional(),
+});
 export type RoleGrantInput = z.infer<typeof RoleGrantInput>;
 
 /**
@@ -216,7 +230,13 @@ export interface Invite {
   /** Account that logged in with this verified e-mail; null = not yet. */
   userName: string | null;
   source: 'invite' | 'config';
+  /** Kind of account the invitation is for; null = from before local accounts. */
+  account: AccountKind | null;
 }
+
+/** New password of a local account; the rules beyond the length are checked by the API. */
+export const PASSWORD_MIN = 12;
+export const PASSWORD_MAX = 128;
 
 /** Outcome of an invitation: the stored grant and what happened to the IdP account. */
 export interface InviteResult {
@@ -225,6 +245,27 @@ export interface InviteResult {
   account: 'existing' | 'created' | 'unmanaged' | 'failed';
   mailSent: boolean;
   message: string | null;
+  /** Invitation link of a local account when no mail went out; only super admins get it. */
+  link?: string | null;
+}
+
+/** A password reset started by a super admin; `link` only when no mail went out. */
+export interface ResetLinkResult {
+  mailSent: boolean;
+  message: string | null;
+  link: string | null;
+}
+
+/** Outgoing mail as the settings page shows it; never the password. */
+export interface MailState {
+  available: boolean;
+  host: string | null;
+  port: number;
+  security: 'starttls' | 'tls' | 'none';
+  user: string | null;
+  from: string | null;
+  localAccounts: boolean;
+  signupDomains: string[];
 }
 
 export const MembershipRow = z.object({

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  AccountKind,
   AuditEntry,
   ChatMessage,
   ChatSummary,
@@ -78,9 +79,35 @@ export class UserRepo {
     return rows.filter((r) => bool(r.email_verified)).map((r) => r.id);
   }
 
+  /**
+   * Whether a locked account has this address. `verifiedOnly` leaves out accounts that merely claim it; without it,
+   * they count too (Entra ID marks no address as verified by default).
+   */
+  async addressLocked(email: string, opts: { verifiedOnly: boolean }): Promise<boolean> {
+    const rows = await this.db.query<{ email_verified: unknown }>(
+      'SELECT email_verified FROM users WHERE email = ? AND disabled = ?',
+      [email.toLowerCase(), true],
+    );
+    return rows.some((r) => !opts.verifiedOnly || bool(r.email_verified));
+  }
+
   async get(id: string): Promise<UserRow | null> {
     const r = (await this.db.query<Record<string, unknown>>('SELECT * FROM users WHERE id = ?', [id]))[0];
     return r ? toUser(r) : null;
+  }
+
+  /** Locks or unlocks an account; a locked person has no session, no token and no personal key that works. */
+  async setDisabled(id: string, disabled: boolean): Promise<void> {
+    await this.db.exec('UPDATE users SET disabled = ? WHERE id = ?', [disabled, id]);
+  }
+
+  /** Accounts with the role `superadmin` that are not locked. */
+  async activeSuperadmins(): Promise<string[]> {
+    const rows = await this.db.query<{ id: string }>(
+      "SELECT u.id FROM users u JOIN user_tenant_roles r ON r.user_id = u.id WHERE r.role = 'superadmin' AND u.disabled = ?",
+      [false],
+    );
+    return rows.map((r) => r.id);
   }
 
   async list(): Promise<UserRow[]> {
@@ -432,14 +459,13 @@ export class MembershipRepo {
     });
   }
 
-  /** Re-applies mappings and e-mail grants to the stored groups of every IdP user (after either changed). */
+  /** Re-applies mappings and e-mail grants to the stored groups of every account (after either changed). */
   async reapplyAll(mappings: GroupMapping[]): Promise<void> {
     const rows = await this.db.query<{ user_id: string; idp_group: string }>(
       'SELECT user_id, idp_group FROM user_groups',
     );
     const byUser = new Map<string, string[]>();
-    for (const u of await this.db.query<{ id: string }>(`SELECT id FROM users WHERE method = 'oidc'`))
-      byUser.set(u.id, []);
+    for (const u of await this.db.query<{ id: string }>('SELECT id FROM users')) byUser.set(u.id, []);
     for (const r of rows) byUser.set(r.user_id, [...(byUser.get(r.user_id) ?? []), r.idp_group]);
     for (const [user, groups] of byUser) await this.applyGroups(user, groups, mappings);
   }
@@ -502,6 +528,8 @@ export interface EmailGrantRow {
   source: 'invite' | 'config';
   invitedBy: string;
   createdAt: string;
+  /** Kind of account the invitation is for; null = from before local accounts. */
+  account: AccountKind | null;
   /** Name of an account with this verified address, if one logged in. */
   userName: string | null;
 }
@@ -525,6 +553,7 @@ export class EmailGrantRepo {
       source: r.source as EmailGrantRow['source'],
       invitedBy: r.invited_by as string,
       createdAt: isoOf(r.created_at)!,
+      account: (r.account as AccountKind) ?? null,
       userName: (r.user_name as string) ?? null,
     }));
   }
@@ -552,6 +581,7 @@ export class EmailGrantRepo {
     tenantRole?: TenantRole | null;
     source: EmailGrantRow['source'];
     invitedBy: string;
+    account?: AccountKind | null;
   }): Promise<EmailGrantRow> {
     const email = g.email.trim().toLowerCase();
     const found = g.workspaceId
@@ -565,15 +595,13 @@ export class EmailGrantRepo {
         ]);
     const id = found[0]?.id ?? randomUUID();
     if (found[0]) {
-      await this.db.exec('UPDATE email_grants SET workspace_role = ?, source = ?, invited_by = ? WHERE id = ?', [
-        g.role ?? null,
-        g.source,
-        g.invitedBy.slice(0, 191),
-        id,
-      ]);
+      await this.db.exec(
+        'UPDATE email_grants SET workspace_role = ?, source = ?, invited_by = ?, account = ? WHERE id = ?',
+        [g.role ?? null, g.source, g.invitedBy.slice(0, 191), g.account ?? null, id],
+      );
     } else {
       await this.db.exec(
-        'INSERT INTO email_grants (id, email, workspace_id, workspace_role, tenant_role, source, invited_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO email_grants (id, email, workspace_id, workspace_role, tenant_role, source, invited_by, account, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           id,
           email,
@@ -582,6 +610,7 @@ export class EmailGrantRepo {
           g.tenantRole ?? null,
           g.source,
           g.invitedBy.slice(0, 191),
+          g.account ?? null,
           now(),
         ],
       );
@@ -591,6 +620,11 @@ export class EmailGrantRepo {
 
   async delete(id: string): Promise<boolean> {
     return (await this.db.exec('DELETE FROM email_grants WHERE id = ?', [id])) > 0;
+  }
+
+  /** Whether the address still has an invitation or a role. */
+  async anyFor(email: string): Promise<boolean> {
+    return (await this.db.query('SELECT id FROM email_grants WHERE email = ? LIMIT 1', [email])).length > 0;
   }
 
   /** Grants of a deleted workspace. */
@@ -623,6 +657,71 @@ export class EmailGrantRepo {
       changed.push(email);
     }
     return changed;
+  }
+}
+
+/* -------------------------------------------------------- Local accounts ---- */
+
+/** IDs of local accounts in `users`: this prefix and the ID in `auth_users`. */
+export const LOCAL_ACCOUNT_PREFIX = 'account:';
+export const isLocalAccount = (userId: string) => userId.startsWith(LOCAL_ACCOUNT_PREFIX);
+const authId = (userId: string) => userId.slice(LOCAL_ACCOUNT_PREFIX.length);
+
+/** What an open link is stored under in `auth_verifications.value`, so a new one replaces it. */
+export const inviteLinkValue = (email: string) => `invite:${email.trim().toLowerCase()}`;
+
+/**
+ * Reads and tidies the tables of better-auth for local accounts. Accounts, passwords and links are written through
+ * better-auth only (`packages/auth/src/local.ts`). User IDs are those of `users` (`account:…`).
+ */
+export class LocalAccountRepo {
+  constructor(private readonly db: SqlClient) {}
+
+  async idByEmail(email: string): Promise<string | null> {
+    const r = await this.db.query<{ id: string }>('SELECT id FROM auth_users WHERE email = ?', [
+      email.trim().toLowerCase(),
+    ]);
+    return r[0] ? `${LOCAL_ACCOUNT_PREFIX}${r[0].id}` : null;
+  }
+
+  /** Whether this session still exists; a password change, a reset and a lock end it. */
+  async sessionActive(userId: string, sessionId: string): Promise<boolean> {
+    if (!isLocalAccount(userId)) return false;
+    const rows = await this.db.query(
+      'SELECT id FROM auth_sessions WHERE id = ? AND user_id = ? AND expires_at > ? LIMIT 1',
+      [sessionId, authId(userId), now()],
+    );
+    return rows.length > 0;
+  }
+
+  async endSession(sessionId: string): Promise<void> {
+    await this.db.exec('DELETE FROM auth_sessions WHERE id = ?', [sessionId]);
+  }
+
+  /** Ends every session of an account, or every one but `keep`. */
+  async endSessions(userId: string, keep?: string): Promise<void> {
+    if (!isLocalAccount(userId)) return;
+    if (keep) await this.db.exec('DELETE FROM auth_sessions WHERE user_id = ? AND id <> ?', [authId(userId), keep]);
+    else await this.db.exec('DELETE FROM auth_sessions WHERE user_id = ?', [authId(userId)]);
+  }
+
+  /** Deletes the open invitation link of an address. */
+  async dropInviteLinks(email: string): Promise<void> {
+    await this.db.exec('DELETE FROM auth_verifications WHERE value = ?', [inviteLinkValue(email)]);
+  }
+
+  /** Deletes the open reset links of an account. */
+  async dropResetLinks(userId: string): Promise<void> {
+    if (isLocalAccount(userId)) await this.db.exec('DELETE FROM auth_verifications WHERE value = ?', [authId(userId)]);
+  }
+
+  /** Expired sessions and links. */
+  async cleanup(): Promise<number> {
+    const t = now();
+    return (
+      (await this.db.exec('DELETE FROM auth_sessions WHERE expires_at < ?', [t])) +
+      (await this.db.exec('DELETE FROM auth_verifications WHERE expires_at < ?', [t]))
+    );
   }
 }
 

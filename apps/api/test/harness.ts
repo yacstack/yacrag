@@ -4,7 +4,7 @@ import { testConfig } from '@yacrag/core';
 import { PgRagBackend } from '@yacrag/db-rag';
 import { createRuntime, type Runtime } from '@yacrag/services';
 import { createHandlers } from '../../worker/src/jobs.ts';
-import { createApi } from '../src/app.ts';
+import { createApi, type Services } from '../src/app.ts';
 
 /**
  * A whole platform for integration tests: the real runtime against the dev Postgres and S3 (`pnpm dev:db`), in
@@ -13,6 +13,7 @@ import { createApi } from '../src/app.ts';
  */
 export interface Harness {
   rt: Runtime;
+  svc: Services;
   jobs: ReturnType<typeof createHandlers>;
   /** A request against the API; `as` picks the session (cookie) or a bearer key. */
   call(method: string, path: string, opts?: CallOpts): Promise<Response>;
@@ -39,18 +40,29 @@ export interface CallOpts {
 const RAG = process.env.TEST_RAG_DATABASE_URL ?? 'postgres://kb:kb@127.0.0.1:5433/kb';
 const APP = process.env.TEST_APP_DATABASE_URL ?? 'postgres://kb:kb@127.0.0.1:5433/kb';
 
-export async function startHarness(): Promise<Harness> {
+export interface HarnessOptions {
+  /** Environment variables on top of the test configuration. */
+  env?: Record<string, string>;
+  /** Changes the runtime before the API is built, e.g. a mailer that only collects. */
+  setup?: (rt: Runtime) => void;
+  /** App database instead of a schema in the dev Postgres; the caller creates and drops it. */
+  appUrl?: string;
+}
+
+export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> {
   const id = `t${Date.now().toString(36)}${randomUUID().slice(0, 6)}`;
   const c = testConfig({
     RAG_DATABASE_URL: `${RAG}?schema=it_rag_${id}`,
-    APP_DATABASE_URL: `${APP}?schema=it_app_${id}`,
+    APP_DATABASE_URL: opts.appUrl ?? `${APP}?schema=it_app_${id}`,
     S3_PREFIX: `it/${id}`,
     EXTRACT_WORKERS: '0',
     LOG_LEVEL: 'error',
+    ...opts.env,
   });
   const rt = await createRuntime(c, { migrate: true });
+  opts.setup?.(rt);
   const jobs = createHandlers(rt);
-  const { app } = createApi(rt);
+  const { app, svc } = createApi(rt);
 
   const call = async (method: string, path: string, opts: CallOpts = {}) => {
     const headers: Record<string, string> = { ...(opts.headers ?? {}) };
@@ -71,6 +83,7 @@ export async function startHarness(): Promise<Harness> {
 
   const h: Harness = {
     rt,
+    svc,
     jobs,
     call,
     async json(method, path, opts = {}) {

@@ -16,6 +16,7 @@ import {
 } from '@yacrag/shared';
 import { HybridFields, hybridValid } from '@/components/hybrid-search';
 import { ChunkingEditor, cleanChunking } from '@/components/admin/connector-form';
+import { MailCard } from '@/components/admin/mail-card';
 import { AccentField } from '@/components/kb-branding';
 import { AppSelect } from '@/components/app-select';
 import { sameValues, useUnsaved } from '@/lib/unsaved';
@@ -65,6 +66,7 @@ const M = defineMessages({
     signIn: 'Anmeldung',
     noIdp: 'kein Identitätsanbieter',
     localAdmin: ' · lokaler Admin aktiv',
+    localAccounts: ' · lokale Konten (E-Mail und Passwort)',
     envHint:
       'Datenbanken, Objektspeicher, Modelle und Anmeldung kommen aus Umgebungsvariablen und sind hier nur lesbar.',
     history: 'Verlauf',
@@ -165,6 +167,7 @@ const M = defineMessages({
     signIn: 'Sign-in',
     noIdp: 'no identity provider',
     localAdmin: ' · local admin active',
+    localAccounts: ' · local accounts (e-mail and password)',
     envHint: 'Databases, object storage, models and sign-in come from environment variables and are read-only here.',
     history: 'History',
     retention: 'Keep chats at most (days, 1–3650)',
@@ -370,7 +373,8 @@ function SettingsPage() {
   };
   const stored = settings.data ? formOf(settings.data) : null;
   // Tabs share this state, so switching tabs keeps every edit; only leaving the page asks.
-  useUnsaved(Boolean(stored) && !sameValues(current, stored), { samePage: true });
+  const edited = stored && (Object.keys(stored) as (keyof Form)[]).some((k) => !sameValues(current[k], stored[k]));
+  useUnsaved(Boolean(edited), { samePage: true });
 
   const setters: { [K in keyof Form]: (v: Form[K]) => void } = {
     name: setName,
@@ -514,7 +518,7 @@ function SettingsPage() {
                 <div>{t.signIn}</div>
                 <div>
                   {cfg.data?.oidc ? (PROVIDER[cfg.data.oidc.provider] ?? cfg.data.oidc.provider) : t.noIdp}
-                  {cfg.data?.password ? t.localAdmin : ''}
+                  {cfg.data?.accounts ? t.localAccounts : cfg.data?.password ? t.localAdmin : ''}
                 </div>
               </div>
               <div className="small muted" style={{ marginTop: 6 }}>
@@ -522,6 +526,7 @@ function SettingsPage() {
                 {t.envHint}
               </div>
             </div>
+            {canEditDomains ? <MailCard /> : null}
             <div className="card">
               <h5>{t.appearance}</h5>
               <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0 }}>

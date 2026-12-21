@@ -21,7 +21,7 @@ import {
 } from '@yacrag/shared';
 import type { Runtime } from '@yacrag/services';
 import type { Services } from './app.ts';
-import { body, query, uuid, who, type Env } from './http.ts';
+import { body, localeOf, query, uuid, who, type Env } from './http.ts';
 
 /** A domain or IP for the domain lists; scheme, path and `*.` are stripped when saved. */
 const SourceDomain = z
@@ -79,7 +79,7 @@ export function adminRoutes(_rt: Runtime, svc: Services) {
 
   r.get('/api/admin/workspaces', async (c) => c.json(await a.workspaces(who(c))));
   r.post('/api/admin/workspaces', async (c) =>
-    c.json(await a.createWorkspace(who(c), await body(c, WorkspaceCreateInput)), 201),
+    c.json(await a.createWorkspace(who(c), await body(c, WorkspaceCreateInput), localeOf(c)), 201),
   );
   r.put('/api/admin/workspaces/:id', async (c) => {
     await a.updateWorkspace(who(c), uuid(c.req.param('id')), await body(c, WorkspaceInput));
@@ -92,10 +92,10 @@ export function adminRoutes(_rt: Runtime, svc: Services) {
   r.get('/api/admin/workspaces/:id/members', async (c) => c.json(await a.members(who(c), uuid(c.req.param('id')))));
   r.get('/api/admin/workspaces/:id/invites', async (c) => c.json(await a.invites(who(c), uuid(c.req.param('id')))));
   r.post('/api/admin/workspaces/:id/invites', async (c) =>
-    c.json(await a.invite(who(c), uuid(c.req.param('id')), await body(c, InviteInput)), 201),
+    c.json(await a.invite(who(c), uuid(c.req.param('id')), await body(c, InviteInput), localeOf(c)), 201),
   );
   r.post('/api/admin/workspaces/:id/invites/:inviteId/resend', async (c) =>
-    c.json(await a.resendInvite(who(c), uuid(c.req.param('id')), uuid(c.req.param('inviteId')))),
+    c.json(await a.resendInvite(who(c), uuid(c.req.param('id')), uuid(c.req.param('inviteId')), localeOf(c))),
   );
   r.delete('/api/admin/workspaces/:id/invites/:inviteId', async (c) => {
     await a.revokeInvite(who(c), uuid(c.req.param('id')), uuid(c.req.param('inviteId')));
@@ -116,7 +116,12 @@ export function adminRoutes(_rt: Runtime, svc: Services) {
   });
 
   r.get('/api/admin/roles', async (c) => c.json(await a.roleGrants(who(c))));
-  r.post('/api/admin/roles', async (c) => c.json(await a.grantRole(who(c), await body(c, RoleGrantInput)), 201));
+  r.post('/api/admin/roles', async (c) =>
+    c.json(await a.grantRole(who(c), await body(c, RoleGrantInput), localeOf(c)), 201),
+  );
+  r.post('/api/admin/roles/:id/resend', async (c) =>
+    c.json(await a.resendRole(who(c), uuid(c.req.param('id')), localeOf(c))),
+  );
   r.delete('/api/admin/roles/:id', async (c) => {
     await a.revokeRole(who(c), uuid(c.req.param('id')));
     return c.body(null, 204);
@@ -132,6 +137,17 @@ export function adminRoutes(_rt: Runtime, svc: Services) {
   });
   r.post('/api/admin/group-sync', async (c) => c.json(await a.triggerGroupSync(who(c)), 202));
   r.get('/api/admin/users', async (c) => c.json(await a.users(who(c))));
+  r.post('/api/admin/users/:id/lock', async (c) => c.json(await a.setLocked(who(c), c.req.param('id'), true)));
+  r.post('/api/admin/users/:id/unlock', async (c) => c.json(await a.setLocked(who(c), c.req.param('id'), false)));
+  /** Mail for a new password of a local account; without a mail server the super admin gets the link. */
+  r.post('/api/admin/users/:id/password-reset', async (c) =>
+    c.json(await a.resetPassword(who(c), c.req.param('id'), localeOf(c))),
+  );
+
+  r.get('/api/admin/mail', (c) => c.json(a.mailState(who(c))));
+  r.post('/api/admin/mail/test', async (c) =>
+    c.json(await a.sendTestMail(who(c), (await body(c, z.object({ to: z.email().max(320) }))).to, localeOf(c))),
+  );
 
   r.get('/api/admin/connectors', async (c) => c.json(await a.connectors(who(c))));
   r.post('/api/admin/connectors', async (c) => {

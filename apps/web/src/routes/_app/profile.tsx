@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Square } from 'lucide-react';
 import { useState } from 'react';
+import { ChangePassword } from '@/components/change-password';
 import { McpGuide } from '@/components/mcp-guide';
 import { PersonalKeys } from '@/components/personal-keys';
 import { BackButton, CopyButton, Empty, ErrorBox, Loading, useToast } from '@/components/ui';
@@ -34,6 +35,7 @@ const M = defineMessages({
     instanceRoles: 'Instanz-Rollen: ',
     rolesOidc:
       'Rollen kommen aus den Gruppen Ihres Identitätsanbieters (regelmäßig abgeglichen) und aus Einladungen per E-Mail.',
+    rolesInvited: 'Rollen kommen aus Einladungen an Ihre E-Mail-Adresse.',
     rolesLocal: 'Lokaler Notfall-Zugang mit vollen Rechten in allen Workspaces.',
     name: 'Name',
     email: 'E-Mail',
@@ -45,7 +47,7 @@ const M = defineMessages({
     keysHint:
       'Ein Schlüssel verbindet einen KI-Client mit Ihrem Zugang: Er sieht genau das, was Sie sehen, auch wenn sich Ihre Rechte ändern. Pro Client einen eigenen Schlüssel anlegen.',
     guides: 'Anleitungen',
-    keysOnlyUsers: 'MCP-Schlüssel gibt es nur für Personen mit Firmenanmeldung.',
+    keysOnlyUsers: 'MCP-Schlüssel gibt es nur für Personen mit eigenem Konto, nicht für den Notfall-Zugang.',
     connectedClients: 'Verbundene Clients',
     connectedClientsHint:
       'Die Liste verbundener Clients ist noch nicht verfügbar. Zugriffe von KI-Clients stehen im Audit-Log.',
@@ -74,6 +76,7 @@ const M = defineMessages({
     noWorkspace: 'Not assigned to any workspace.',
     instanceRoles: 'Instance roles: ',
     rolesOidc: 'Roles come from the groups of your identity provider (synced regularly) and from e-mail invitations.',
+    rolesInvited: 'Roles come from invitations to your e-mail address.',
     rolesLocal: 'Local emergency access with full rights in all workspaces.',
     name: 'Name',
     email: 'Email',
@@ -85,7 +88,7 @@ const M = defineMessages({
     keysHint:
       'A key connects an AI client to your access: it sees exactly what you see, even when your rights change. Create a separate key for each client.',
     guides: 'Guides',
-    keysOnlyUsers: 'MCP keys are only available to people with a company sign-in.',
+    keysOnlyUsers: 'MCP keys are only available to people with an account of their own, not for the emergency access.',
     connectedClients: 'Connected clients',
     connectedClientsHint:
       'The list of connected clients is not available yet. Access by AI clients is recorded in the audit log.',
@@ -138,49 +141,52 @@ function ProfilePage() {
         <h4 className="title">{pageName}</h4>
       </div>
       <div className="grid2">
-        <div className="card">
-          <h5>{t.myWorkspaces}</h5>
-          {me.workspaces.length ? (
-            <table className="t">
-              <thead>
-                <tr>
-                  <th>{t.workspace}</th>
-                  <th>{t.role}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {me.workspaces.map((w) => (
-                  <tr key={w.id}>
-                    <td>{w.name}</td>
-                    <td>{w.role === 'admin' ? t.workspaceAdmin : t.member}</td>
+        <div>
+          <div className="card">
+            <h5>{t.myWorkspaces}</h5>
+            {me.workspaces.length ? (
+              <table className="t">
+                <thead>
+                  <tr>
+                    <th>{t.workspace}</th>
+                    <th>{t.role}</th>
                   </tr>
+                </thead>
+                <tbody>
+                  {me.workspaces.map((w) => (
+                    <tr key={w.id}>
+                      <td>{w.name}</td>
+                      <td>{w.role === 'admin' ? t.workspaceAdmin : t.member}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <div className="notice warn">{t.noWorkspace}</div>
+            )}
+            {me.tenantRoles.length ? (
+              <div style={{ marginTop: 10 }}>
+                <span className="small muted">{t.instanceRoles}</span>
+                {me.tenantRoles.map((r) => (
+                  <span key={r} className="chip">
+                    {t.tenantRoles[r] ?? r}
+                  </span>
                 ))}
-              </tbody>
-            </table>
-          ) : (
-            <div className="notice warn">{t.noWorkspace}</div>
-          )}
-          {me.tenantRoles.length ? (
-            <div style={{ marginTop: 10 }}>
-              <span className="small muted">{t.instanceRoles}</span>
-              {me.tenantRoles.map((r) => (
-                <span key={r} className="chip">
-                  {t.tenantRoles[r] ?? r}
-                </span>
-              ))}
+              </div>
+            ) : null}
+            <div className="small muted" style={{ marginTop: 6 }}>
+              {me.method === 'oidc' ? t.rolesOidc : me.kind === 'user' ? t.rolesInvited : t.rolesLocal}
             </div>
-          ) : null}
-          <div className="small muted" style={{ marginTop: 6 }}>
-            {me.method === 'oidc' ? t.rolesOidc : t.rolesLocal}
+            <div className="kv" style={{ marginTop: 10 }}>
+              <div>{t.name}</div>
+              <div>{me.name}</div>
+              <div>{t.email}</div>
+              <div>{me.email ?? '–'}</div>
+              <div>{t.id}</div>
+              <div className="mono small">{me.id}</div>
+            </div>
           </div>
-          <div className="kv" style={{ marginTop: 10 }}>
-            <div>{t.name}</div>
-            <div>{me.name}</div>
-            <div>{t.email}</div>
-            <div>{me.email ?? '–'}</div>
-            <div>{t.id}</div>
-            <div className="mono small">{me.id}</div>
-          </div>
+          {me.kind === 'user' && me.method === 'password' ? <ChangePassword /> : null}
         </div>
         <div className="card">
           <h5>{t.connectAi}</h5>

@@ -72,6 +72,7 @@ Everything is configured through environment variables; the full list is in [Con
 | `RAG_DATABASE_URL`, `APP_DATABASE_URL`     | `postgres://kb:<pw>@postgres:5432/kb?schema=tenant_<name>` and `…?schema=tenant_<name>_app`          |
 | `BETTER_AUTH_SECRET`, `SECRETS_KEY`        | each `openssl rand -hex 32`; changing `SECRETS_KEY` makes stored connector secrets unreadable        |
 | `ADMIN_USER`, `ADMIN_PASSWORD`             | break-glass admin, password ≥ 16 characters                                                          |
+| `LOCAL_ACCOUNTS`, `SMTP_*`, `MAIL_FROM`    | only for accounts with e-mail and password, see [Local accounts](../howtos/local-accounts.md)        |
 | `EMBEDDING_PROVIDER`                       | `openai` or `openai-compatible`; `hash` is refused for `staging` and `productive`                    |
 | `EMBEDDING_DIMENSIONS`                     | fixed after the first migration; changing it later needs a re-index                                  |
 | `S3_PREFIX`                                | one prefix per tenant and stage, so dev and prod never share objects                                 |
@@ -88,6 +89,12 @@ Keycloak client for the web app (Authorization Code + PKCE):
 - A public client with device flow for the sync agent
 
 Entra ID: app registration with redirect `<PUBLIC_URL>/api/auth/callback/microsoft-entra-id`, groups claim, Graph application permission `GroupMember.Read.All`. Details: [Auth and permissions](10-auth-and-permissions.md). Template realm: [docker/keycloak/realm-kb.json](../../docker/keycloak/realm-kb.json).
+
+### Local accounts and mail
+
+`LOCAL_ACCOUNTS=true` lets people sign in with e-mail address and password, without an IdP or next to one. The API sends the mails itself, so its container has to reach the SMTP server (587 or 465); many hosters block these ports until you ask for them. `SMTP_PASSWORD` is a secret, the other values are plain configuration. Test it under Administration → Settings with "Send test e-mail". The log entry `mail.failed` carries the answer of the mail server, never the link. Steps: [Local accounts](../howtos/local-accounts.md).
+
+Several API containers each count failed sign-ins and requested mails on their own.
 
 ## First start
 

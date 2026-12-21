@@ -25,6 +25,7 @@ Sources are synced on a schedule, answers cite their sources, a built-in wiki ho
 - **File validation:** fake, encrypted, macro and executable files are blocked.
 - **Separated workspaces:** own sources, wiki and admins per team; members only see their own. [Workspace](#workspace)
 - **Single sign-on:** Entra ID or Keycloak (also Shibboleth), memberships from IdP groups. [Keycloak](docs/howtos/keycloak-sso.md), [Entra ID](docs/howtos/entra-sso.md)
+- **Local accounts:** e-mail and password without an identity provider, by invitation or self-registration. [Local accounts](docs/howtos/local-accounts.md)
 - **Roles:** member, workspace admin, tenant admin, super admin; audit log of every write. [Roles](docs/kb/10-auth-and-permissions.md#roles)
 - **MCP server:** for Claude, ChatGPT, Copilot, VS Code and Open WebUI. [MCP](docs/kb/12-mcp.md)
 - **API:** REST and push API with scoped service keys. [REST API](docs/kb/11-rest-api.md)
@@ -34,7 +35,7 @@ Sources are synced on a schedule, answers cite their sources, a built-in wiki ho
 
 ## Abstract
 
-yacRag gathers an organisation's knowledge in one place and makes it searchable for people and AI assistants. Sources such as SharePoint, BookStack, Moodle, Nextcloud and other WebDAV servers, websites, S3 buckets, folders, Git repositories and Obsidian vaults are synced on a schedule. Their documents are split into chunks, tagged and indexed for hybrid search (BM25 plus vectors) in Postgres. Users search, chat with answers that cite their sources, and write their own pages in a built-in wiki. External AI clients (Claude, ChatGPT, Copilot) use the same knowledge through an MCP server, and other systems can push documents in through an API. Access is controlled by workspaces, whose members come from groups in the company's identity provider (Entra ID or Keycloak). Each customer gets its own instance with its own databases, storage and login, so customer data is never mixed.
+yacRag gathers an organisation's knowledge in one place and makes it searchable for people and AI assistants. Sources such as SharePoint, BookStack, Moodle, Nextcloud and other WebDAV servers, websites, S3 buckets, folders, Git repositories and Obsidian vaults are synced on a schedule. Their documents are split into chunks, tagged and indexed for hybrid search (BM25 plus vectors) in Postgres. Users search, chat with answers that cite their sources, and write their own pages in a built-in wiki. External AI clients (Claude, ChatGPT, Copilot) use the same knowledge through an MCP server, and other systems can push documents in through an API. Access is controlled by workspaces, whose members come from groups in the company's identity provider (Entra ID or Keycloak) or from invitations. Each customer gets its own instance with its own databases, storage and login, so customer data is never mixed.
 
 - Technical documentation (architecture, data model, connectors, search, MCP, operations): [docs/kb/](docs/kb/README.md)
 - How-tos (setup, walkthrough of every screen, SSO, databases, Open WebUI, Claude and Codex, LiteLLM, RAG tuning): [docs/howtos/](docs/howtos/README.md)
@@ -357,7 +358,7 @@ Status as of December 2026.
 - Hybrid search (BM25 plus vectors) in Postgres, chat with citations, preview of the original in the chat, choice of the language model per chat
 - Knowledge bases per workspace (sources, wiki spaces, folders, colour), default knowledge base „All content“, selectable in the chat
 - Analytics of chat questions with categories and CSV export (off by default)
-- Login with Entra ID or Keycloak (Shibboleth through Keycloak), logout at the IdP, workspaces from IdP groups, invitations by e-mail, workspace creators, super admins from config
+- Login with Entra ID or Keycloak (Shibboleth through Keycloak), logout at the IdP, workspaces from IdP groups, local accounts with e-mail and password, invitations by e-mail, workspace creators, super admins from config
 - MCP server on protocol 2026-07-28 with tasks and skills, skills maintained per instance, admin runs (re-index, re-tag, full sync) with confirmation by elicitation, personal MCP keys, service keys with scopes
 - Automatic keywords by AI, standard attributes
 - Platform docs imported into the wiki, workspace in the URL, UI in German and English, API error messages and chat answers in the user's language

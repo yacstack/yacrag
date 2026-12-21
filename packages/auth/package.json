@@ -1,6 +1,6 @@
 {
   "name": "@yacrag/auth",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "private": true,
   "type": "module",
   "exports": {
@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",
+    "mysql2": "^3.27.0",
     "pg": "^8.23.1"
   }
 }

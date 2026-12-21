@@ -1,6 +1,6 @@
 {
   "name": "yacrag",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
@@ -27,6 +27,8 @@
     "db:up": "docker compose -f docker-compose.dev.yml up -d",
     "db:up:mysql": "docker compose -f docker-compose.dev.yml --profile mysql up -d",
     "db:down": "docker compose -f docker-compose.dev.yml down",
+    "mail:up": "docker compose -f docker-compose.mail.yml up -d",
+    "mail:down": "docker compose -f docker-compose.mail.yml down",
     "db:migrate": "pnpm --filter @yacrag/api migrate",
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
     "scan:sensitive": "node scripts/hooks/scan-sensitive.mjs --all"

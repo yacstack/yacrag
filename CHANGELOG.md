@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.2.9] – 2026-12-21
+
+### Added
+
+- **Local accounts with e-mail and password:** People can sign in without an identity provider, or next to one. `LOCAL_ACCOUNTS=true` switches it on (off by default). An invitation under Administration → Members sends a link, valid for 7 days; the person sets name and password behind it and is signed in. "Forgot password?" on the sign-in page and "Change password" under "My access & MCP" work without an admin. On an instance with an identity provider the inviting person chooses the kind of account. Guide: [docs/howtos/local-accounts.md](docs/howtos/local-accounts.md), code in [local.ts](packages/auth/src/local.ts) and [local-accounts.ts](packages/services/src/local-accounts.ts).
+- **Self-registration (optional):** `SIGNUP_EMAIL_DOMAINS=example.com` lets people with an address of these domains create an account themselves. They see no content until someone invites them into a workspace.
+- **Outgoing mail through SMTP:** `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM`, with a test mail under Administration → Settings (super admins). Without a mail server, super admins get the link to copy and pass on. All settings: [03-configuration.md](docs/kb/03-configuration.md#local-accounts-and-outgoing-mail).
+- **Lock accounts:** Tenant admins lock and unlock a person under Administration → Members, also people from the identity provider. A lock ends sessions, access tokens and personal MCP keys at once and cancels running tasks; chats and documents stay. API: `POST /api/admin/users/:id/lock` and `/unlock`.
+- **Mailpit for development:** `pnpm mail:up` starts an inbox at http://localhost:8025 that catches all mails, also those of the dev Keycloak, see [17-development.md](docs/kb/17-development.md#mails).
+
+### Changed
+
+- **Sign-in page:** Rebuilt with the form for local accounts, "Forgot password?" and "Create account". Without `LOCAL_ACCOUNTS` it offers the same as before. A locked person now reads that the account is locked.
+- **Role invitations can be sent again:** Administration → Users → Roles has "Send invitation" for every address, also for those from `SUPERADMIN_EMAILS`. API: `POST /api/admin/roles/:id/resend`.
+
+### Fixed
+
+- **Settings always "unsaved":** The settings page warned about unsaved changes although nothing was changed.
+- **Arrow in selection fields:** In some forms the arrow stood below the value instead of next to it.
+
+### Security
+
+- **Password sign-in only from the web app:** `POST /api/auth/password` now needs the header `X-KB-Request`, so a foreign site cannot sign a visitor in to another account. The web app sends it already; scripts that sign in with the local admin have to add `X-KB-Request: 1`. Code in [app.ts](apps/api/src/app.ts).
+
 ## [0.2.8] – 2026-12-21
 
 ### Added

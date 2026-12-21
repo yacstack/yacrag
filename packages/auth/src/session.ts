@@ -8,6 +8,8 @@ export interface Session {
   exp: number;
   /** OIDC: key of the stored ID token (auth handoff), sent as `id_token_hint` when logging out at the IdP. */
   lk?: string;
+  /** Local account: ID of its session in the app database; the cookie stops working when that row is gone. */
+  sid?: string;
 }
 
 export const SESSION_COOKIE = 'kb_session';
@@ -53,9 +55,13 @@ export function readCookie(header: string | null | undefined, name: string): str
   return undefined;
 }
 
+/** Above this many keys expired entries are dropped, so made-up addresses cannot fill the memory. */
+const THROTTLE_KEYS = 10_000;
+
 /**
  * Login throttle (FR-IAM-13): 10 failed logins block a client for 15 minutes. The client comes from
- * `clientOf`, so a caller cannot dodge it with its own `X-Forwarded-For` header.
+ * `clientOf`, so a caller cannot dodge it with its own `X-Forwarded-For` header. Also counts per e-mail address, and
+ * requested mails.
  */
 export class LoginThrottle {
   private failures = new Map<string, { count: number; since: number }>();
@@ -75,6 +81,8 @@ export class LoginThrottle {
   }
 
   fail(client: string, now = Date.now()) {
+    if (this.failures.size >= THROTTLE_KEYS)
+      for (const [key, x] of this.failures) if (now - x.since > this.windowMs) this.failures.delete(key);
     const f = this.failures.get(client);
     if (!f || now - f.since > this.windowMs) this.failures.set(client, { count: 1, since: now });
     else f.count++;

@@ -15,6 +15,8 @@ export interface SqlRunner {
 }
 
 export interface SqlClient extends SqlRunner {
+  /** The driver's connection pool, for libraries that bring their own queries (better-auth, `packages/auth/src/local.ts`). */
+  readonly pool: pg.Pool | mysql.Pool;
   tx<T>(fn: (tx: SqlRunner) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
@@ -80,6 +82,7 @@ export function createSqlClient(url: string): SqlClient {
     const runner = new MysqlRunner(pool);
     return {
       dialect: 'mysql',
+      pool,
       query: (s, p) => runner.query(s, p),
       exec: (s, p) => runner.exec(s, p),
       async tx(fn) {
@@ -108,6 +111,7 @@ export function createSqlClient(url: string): SqlClient {
     const runner = new PgRunner(pool);
     return {
       dialect: 'pg',
+      pool,
       query: (s, p) => runner.query(s, p),
       exec: (s, p) => runner.exec(s, p),
       async tx(fn) {

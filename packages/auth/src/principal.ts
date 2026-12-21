@@ -1,5 +1,5 @@
 import type { ServiceKeyScope, TenantRole, WorkspaceRole } from '@yacrag/shared';
-import type { AppDb } from '@yacrag/db-app';
+import { isLocalAccount, type AppDb } from '@yacrag/db-app';
 import { verifyPersonalKey, verifyServiceKey } from './keys.ts';
 import { decodeSession, type Session } from './session.ts';
 
@@ -36,8 +36,17 @@ async function allWorkspaces(db: AppDb, role: WorkspaceRole) {
   return (await db.workspaces.list()).map((w) => ({ id: w.id, name: w.name, role }));
 }
 
+export interface PrincipalOptions {
+  /** `LOCAL_ACCOUNTS`: switched off, nobody gets in with a local account, not even with a session or key from before. */
+  localAccounts?: boolean;
+}
+
 /** Principal of a logged-in user or of the local admin. */
-export async function principalOfSession(db: AppDb, s: Session): Promise<Principal | null> {
+export async function principalOfSession(
+  db: AppDb,
+  s: Session,
+  opts: PrincipalOptions = {},
+): Promise<Principal | null> {
   if (s.uid === LOCAL_ADMIN_ID && s.method === 'password') {
     return {
       kind: 'local_admin',
@@ -49,9 +58,17 @@ export async function principalOfSession(db: AppDb, s: Session): Promise<Princip
       actorType: 'local_admin',
     };
   }
-  const user = await db.users.get(s.uid);
+  // Local accounts: the session has to exist still; a new password and a lock delete it.
+  if (isLocalAccount(s.uid) && !(opts.localAccounts && s.sid && (await db.localAccounts.sessionActive(s.uid, s.sid))))
+    return null;
+  return principalOfUser(db, s.uid);
+}
+
+/** A person with their current rights; null if unknown or locked. */
+async function principalOfUser(db: AppDb, uid: string): Promise<Principal | null> {
+  const user = await db.users.get(uid);
   if (!user || user.disabled) return null;
-  const access = await db.memberships.accessOf(s.uid);
+  const access = await db.memberships.accessOf(uid);
   // Superadmins (SUPERADMIN_EMAILS) work like the local admin: every workspace as admin.
   if (access.tenantRoles.includes('superadmin'))
     return {
@@ -97,11 +114,15 @@ export async function principalOfKey(db: AppDb, plain: string): Promise<Principa
  * Principal of a personal MCP key: the person who created it, with their rights at request time (memberships,
  * disabled account). Only the MCP server accepts these keys.
  */
-export async function principalOfPersonalKey(db: AppDb, plain: string): Promise<Principal | null> {
+export async function principalOfPersonalKey(
+  db: AppDb,
+  plain: string,
+  opts: PrincipalOptions = {},
+): Promise<Principal | null> {
   const k = await verifyPersonalKey(db, plain);
-  if (!k) return null;
-  const p = await principalOfSession(db, { uid: k.userId, name: '', method: 'oidc', exp: Date.now() + 60_000 });
-  if (!p || p.kind !== 'user') return null;
+  if (!k || (isLocalAccount(k.userId) && !opts.localAccounts)) return null;
+  const p = await principalOfUser(db, k.userId);
+  if (!p) return null;
   void db.personalKeys.touch(k.id).catch(() => undefined);
   return { ...p, actorType: 'mcp_client' };
 }
@@ -110,7 +131,8 @@ export async function principalOfCookie(
   db: AppDb,
   cookie: string | undefined,
   secret: string,
+  opts: PrincipalOptions = {},
 ): Promise<Principal | null> {
   const s = decodeSession(cookie, secret);
-  return s ? principalOfSession(db, s) : null;
+  return s ? principalOfSession(db, s, opts) : null;
 }

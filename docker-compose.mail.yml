@@ -1,0 +1,21 @@
+# Catches all mails in development. Nothing is delivered. Inbox: http://localhost:8025
+# Start: pnpm mail:up      Stop: pnpm mail:down      (after `pnpm db:up`, whose network it joins)
+#
+# .env: LOCAL_ACCOUNTS=true, SMTP_HOST=localhost, SMTP_PORT=1025, SMTP_SECURITY=none,
+#       MAIL_FROM=yacRag <noreply@example.com>
+name: yacrag-mail
+services:
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    environment:
+      MP_MAX_MESSAGES: 500
+    ports:
+      - '127.0.0.1:1025:1025' # SMTP
+      - '127.0.0.1:8025:8025' # inbox
+    networks: [dev]
+
+# The network of docker-compose.dev.yml, so its Keycloak reaches `mailpit:1025` (docker/keycloak/realm-kb.json).
+networks:
+  dev:
+    name: yacrag-dev_default
+    external: true

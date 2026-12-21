@@ -9,7 +9,7 @@ language: en
 
 yacRag serves one tenant per instance. Inside an instance the **workspace** is the only unit of access: every member of a workspace reads everything in it. Rights are never taken from the source systems and never granted per document.
 
-Who may do what is decided on every request from the app database (FR-IAM-07). Token claims only identify a person. Their workspaces and roles come from the `memberships` and `user_tenant_roles` tables, which the login and the periodic group sync fill from IdP groups.
+Who may do what is decided on every request from the app database (FR-IAM-07). Token claims only identify a person. Their workspaces and roles come from the `memberships` and `user_tenant_roles` tables, which the login and the periodic group sync fill from IdP groups and [invitations](#invitations-and-e-mail-grants).
 
 Code:
 
@@ -17,6 +17,7 @@ Code:
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | [oidc.ts](../../packages/auth/src/oidc.ts)           | OIDC login through better-auth, handoff to the own session                             |
 | [session.ts](../../packages/auth/src/session.ts)     | Signed session cookie, login throttle, `X-Forwarded-For` handling, open-redirect guard |
+| [local.ts](../../packages/auth/src/local.ts)         | Local accounts: second better-auth instance, links, passwords, sessions                |
 | [principal.ts](../../packages/auth/src/principal.ts) | The `Principal` (caller) and the role checks                                           |
 | [groups.ts](../../packages/auth/src/groups.ts)       | Reading a user's groups from Keycloak or Microsoft Graph                               |
 | [sync.ts](../../packages/auth/src/sync.ts)           | Applying groups at login and in the periodic group sync                                |
@@ -28,19 +29,20 @@ Code:
 
 ## Ways to authenticate
 
-| Caller                        | Credential                                       | Accepted by                      | Rights                                      |
-| ----------------------------- | ------------------------------------------------ | -------------------------------- | ------------------------------------------- |
-| Person in the browser         | Session cookie `kb_session` after IdP login      | REST API (through the web proxy) | Own memberships and tenant roles            |
-| Local admin (break-glass)     | Session cookie after `POST /api/auth/password`   | REST API                         | `superadmin`: all workspaces, all functions |
-| Integration                   | Service key `kb_sk_…` as `Authorization: Bearer` | REST API, MCP server             | Bound workspaces, limited by scopes         |
-| Person's AI client            | Personal MCP key `kb_pk_…`                       | MCP server only                  | The person's current rights                 |
-| Script, sync agent, AI client | IdP access token as `Authorization: Bearer`      | REST API, MCP server             | The person's memberships                    |
+| Caller                        | Credential                                                             | Accepted by                      | Rights                                      |
+| ----------------------------- | ---------------------------------------------------------------------- | -------------------------------- | ------------------------------------------- |
+| Person in the browser         | Session cookie `kb_session` after IdP login                            | REST API (through the web proxy) | Own memberships and tenant roles            |
+| Person with a local account   | Session cookie after `POST /api/auth/password` with the e-mail address | REST API (through the web proxy) | Own memberships and tenant roles            |
+| Local admin (break-glass)     | Session cookie after `POST /api/auth/password`                         | REST API                         | `superadmin`: all workspaces, all functions |
+| Integration                   | Service key `kb_sk_…` as `Authorization: Bearer`                       | REST API, MCP server             | Bound workspaces, limited by scopes         |
+| Person's AI client            | Personal MCP key `kb_pk_…`                                             | MCP server only                  | The person's current rights                 |
+| Script, sync agent, AI client | IdP access token as `Authorization: Bearer`                            | REST API, MCP server             | The person's memberships                    |
 
 The API middleware in [app.ts](../../apps/api/src/app.ts) resolves the caller for every `/api/*` request:
 
 1. If there is an `Authorization: Bearer` header, a value starting with `kb_sk_` is checked as a service key. Anything else is checked as an IdP access token. If the check fails, the answer is `401 invalid_token`. A personal key (`kb_pk_…`) is not a valid JWT, so REST refuses it with this error.
 2. Otherwise the `kb_session` cookie is read. Without a valid cookie the caller is anonymous; routes that need a caller answer `401 unauthorized`.
-3. CSRF guard: a request authenticated by cookie with method `POST`, `PUT`, `PATCH` or `DELETE` must carry the header `X-KB-Request`. Without it the API answers `403 csrf`. A foreign site cannot send a custom header without CORS. The web client sets `X-KB-Request: 1` on every changing call.
+3. CSRF guard: a request authenticated by cookie with method `POST`, `PUT`, `PATCH` or `DELETE` must carry the header `X-KB-Request`. Without it the API answers `403 csrf`. The sign-in with a password and the routes for local accounts need it without a cookie as well, so a foreign site cannot sign a visitor in to another account. A foreign site cannot send a custom header without CORS. The web client sets `X-KB-Request: 1` on every changing call.
 
 ## IdP login (OIDC)
 
@@ -111,13 +113,13 @@ The ID never comes from the email address or the display name. If no ID can be r
 
 ### Session cookie
 
-| Property | Value                                                                                               |
-| -------- | --------------------------------------------------------------------------------------------------- |
-| Name     | `kb_session`                                                                                        |
-| Content  | Base64url JSON `{ uid, name, method, exp }` plus an HMAC-SHA256 signature with `BETTER_AUTH_SECRET` |
-| Flags    | `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` when `PUBLIC_URL` starts with `https://`             |
-| Lifetime | `SESSION_HOURS`, default 8, allowed 1–8                                                             |
-| Storage  | None on the server; the signature and `exp` are checked on each request                             |
+| Property | Value                                                                                                                                                                  |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name     | `kb_session`                                                                                                                                                           |
+| Content  | Base64url JSON `{ uid, name, method, exp }` (local accounts also `sid`, see [Local accounts](#local-accounts)) plus an HMAC-SHA256 signature with `BETTER_AUTH_SECRET` |
+| Flags    | `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` when `PUBLIC_URL` starts with `https://`                                                                                |
+| Lifetime | `SESSION_HOURS`, default 8, allowed 1–8                                                                                                                                |
+| Storage  | None on the server; the signature and `exp` are checked on each request                                                                                                |
 
 The cookie is first-party: the browser talks only to the web origin, and the web app forwards `/api/*` to the API (see [13-web-app.md](13-web-app.md)). Keys and tokens never reach browser code.
 
@@ -160,7 +162,7 @@ Note: the architecture document lists Entra login and Graph group sync with a re
 - `AUTH_PROVIDER` is not `none` and `AUTH_CLIENT_ID` or `AUTH_CLIENT_SECRET` is missing;
 - Keycloak is chosen without `AUTH_ISSUER`;
 - Entra is chosen without a single `AUTH_TENANT_ID`;
-- neither an IdP nor a local admin is configured;
+- neither an IdP nor a local admin is configured (`LOCAL_ACCOUNTS` alone is not enough: somebody has to send the first invitation);
 - `BETTER_AUTH_SECRET` is shorter than 32 characters.
 
 ## Local admin (break-glass)
@@ -172,9 +174,9 @@ The local admin exists for the first setup, before any group mapping exists, and
 - Success sets a `kb_session` cookie for the fixed user ID `local:admin` with method `password`, valid `SESSION_HOURS`.
 - The principal has the tenant role `superadmin` and every workspace of the instance with role `admin`. It does not depend on group mappings.
 - Login page: under "Admin password", folded away when OIDC is configured, open when it is the only login.
-- `GET /api/auth/config` tells the login page what is available: `{ instanceName, edition, oidc: { provider } | null, password: boolean }`.
+- `GET /api/auth/config` tells the login page what is available: `{ instanceName, edition, oidc: { provider } | null, password, accounts, signup, resetByMail }`.
 
-**Throttle.** 10 failed attempts block a client for 15 minutes (`429 throttled`). The client is read from `X-Forwarded-For` by `clientOf` in [session.ts](../../packages/auth/src/session.ts): the web app's `/api` proxy appends its direct peer, and every reverse proxy in front of it appended one entry before that. `TRUSTED_PROXY_HOPS` says how many such proxies there are (Traefik/Coolify: 1; `docker-compose.yml` sets 1 for the API). The client is the entry that many places left of the last one. Entries further left came from the caller and are ignored, so a caller cannot dodge the block with its own header. If the header is shorter (the API reached without the web app), its first entry counts. The counter lives in the memory of one API process.
+**Throttle.** 10 failed attempts block a client for 15 minutes (`429 throttled`). For local accounts, 30 failed attempts on one address block that address as well; the local admin is exempt from this second rule, so nobody can block the emergency access from outside. The client is read from `X-Forwarded-For` by `clientOf` in [session.ts](../../packages/auth/src/session.ts): the web app's `/api` proxy appends its direct peer, and every reverse proxy in front of it appended one entry before that. `TRUSTED_PROXY_HOPS` says how many such proxies there are (Traefik/Coolify: 1; `docker-compose.yml` sets 1 for the API). The client is the entry that many places left of the last one. Entries further left came from the caller and are ignored, so a caller cannot dodge the block with its own header. If the header is shorter (the API reached without the web app), its first entry counts. The counter lives in the memory of one API process.
 
 Example with Traefik, `TRUSTED_PROXY_HOPS=1`: browser `9.9.9.9` → Traefik writes `9.9.9.9` → web appends Traefik's address → API sees `9.9.9.9, 172.18.0.2` and counts `9.9.9.9`. With `0` it would count `172.18.0.2`, so all browsers would share one counter. Set `0` only when the web app is reached without a reverse proxy (`WEB_BIND` public).
 
@@ -272,6 +274,22 @@ Because rights are read from the database on every request, a revocation takes e
 
 A user row with `disabled` set gets no principal at all.
 
+## Local accounts
+
+People with e-mail address and password, kept in the app database (`LOCAL_ACCOUNTS=true`, off by default). They work without an identity provider or next to one. Setup: [Local accounts with e-mail and password](../howtos/local-accounts.md).
+
+- **better-auth stores them, yacRag serves them.** [local.ts](../../packages/auth/src/local.ts) creates a second better-auth instance with a database (tables `auth_*`), used on the server only: none of its HTTP routes is reachable and its sign-up is closed. Passwords are hashed with scrypt. The user ID is `account:<id>`, the method `password`.
+- **The link proves the address.** Invitation and registration send the same link `<PUBLIC_URL>/invite#<token>`. Only after it does the person choose name and password, so nobody can prepare a password for a foreign address. The address counts as verified; grants and `SUPERADMIN_EMAILS` apply.
+- **Links** work once, for 7 days (invitation) or 1 hour (new password), and only their hash is stored. A new link replaces the old one. The token is behind `#`, so it reaches no server log and no referrer. Opening the page does not use it up, because mail scanners open links.
+- **Who sees a link.** The mail goes to the address. Without a mail server, or when sending fails, only a super admin gets the link in the answer. A workspace admin never does: they could invite an address from `SUPERADMIN_EMAILS` and accept the link themselves. The audit log never contains links.
+- **Sessions** are rows in `auth_sessions`; the cookie carries the ID as `sid` and every request checks it. A new password ends all sessions, a changed one all others. Signing out deletes the row. With `LOCAL_ACCOUNTS` switched off, sessions and personal keys of local accounts stop working.
+- **Same answer for every address.** Registration and "Forgot password?" answer `202` and do the work afterwards, so neither the text nor the duration tells whether an account exists. At most 3 mails per address and 30 requests per client and hour; the address limit is silent.
+- **Passwords:** 12 to 128 characters, not the own address, not a common one (`checkPassword` in [local-accounts.ts](../../packages/services/src/local-accounts.ts)).
+- **Lock.** Tenant admins lock any account, also one from the IdP: sessions, bearer tokens and personal MCP keys stop, open tasks are cancelled. A lock is for the person: it covers every account with the same verified address, ends open invitation links and keeps the address from getting another account. Signing in at the IdP changes nothing on a locked account, so a new address there does not release the old one. Addresses the IdP does not mark as verified are not matched: lock each account of the person then. Super admins are left to super admins. Nobody locks themselves, and without a local admin the last active super admin cannot be locked.
+- **Both kinds on one instance.** An invitation creates an account at the IdP unless `account: "local"` is chosen. The same address may have both; each gets the rights of its grants.
+
+Mails go out through [mail.ts](../../packages/core/src/mail.ts) directly from the API, not through the job queue: the inviting person sees at once whether it worked, and no link ends up in a job table. The texts are in [mail-texts.ts](../../packages/services/src/mail-texts.ts), in the language of the request.
+
 ## Invitations and e-mail grants
 
 Besides group mappings, access can be granted to an e-mail address ([admin.ts](../../packages/services/src/admin.ts), `EmailGrantRepo` in [repos.ts](../../packages/db-app/src/repos.ts), table `email_grants`).
@@ -284,12 +302,12 @@ Besides group mappings, access can be granted to an e-mail address ([admin.ts](.
 | Workspace admin                                 | Invite members and admins into their workspace, revoke invitations                                                            |
 
 - **Applied with the groups.** `MembershipRepo.applyGroups` adds the grants of the user's address to the group grants at login and group sync (admin wins over member). Changing a grant re-applies the access of matching accounts at once.
-- **Verified addresses only.** A grant applies only if the IdP marks the address as verified: Keycloak `email_verified`, Entra the optional claim `xms_edov`. Stored as `users.email_verified`; the `preferred_username` never counts. Without this anyone could claim an address.
+- **Verified addresses only.** A grant applies only if the IdP marks the address as verified: Keycloak `email_verified`, Entra the optional claim `xms_edov`. Local accounts are verified by the link they were created with. Stored as `users.email_verified`; the `preferred_username` never counts. Without this anyone could claim an address.
 - **IdP no longer knows the user.** The group sync then drops e-mail grants too, so personal MCP keys stop working.
 - **Revoking** an invitation removes only that grant; access through a group mapping stays.
 - **Superadmins from config.** At every API start `syncSuperadmins` ([seed.ts](../../packages/services/src/seed.ts)) makes the `config` grants of `superadmin` exactly `SUPERADMIN_EMAILS`. They cannot be revoked in the app (`409 config`). A superadmin from config gets every workspace with role `admin`, like the local admin.
-- **Accounts.** With Keycloak, `AUTH_SYNC_CLIENT_*` and `INVITE_CREATE_ACCOUNTS=true`, an invitation for an address without a Keycloak account creates it (`KeycloakAccounts` in [accounts.ts](../../packages/auth/src/accounts.ts)) and sends Keycloak's "execute actions" mail (verify address, set password; valid 7 days; link back to `PUBLIC_URL`). The sync client needs the realm-management role `manage-users`, the realm needs SMTP, and `PUBLIC_URL` must be a valid redirect URI of `AUTH_CLIENT_ID`. Existing accounts get no mail. The answer says what happened: `existing`, `created` (with `mailSent`), `unmanaged` (no account creation configured; access applies at the person's first login) or `failed` (with `message`; the grant is stored anyway).
-- **Routes:** `GET/POST /api/admin/workspaces/:id/invites`, `DELETE /api/admin/workspaces/:id/invites/:inviteId`, `GET/POST /api/admin/roles`, `DELETE /api/admin/roles/:id`; `POST /api/admin/workspaces` accepts `adminEmail`.
+- **Accounts.** With Keycloak, `AUTH_SYNC_CLIENT_*` and `INVITE_CREATE_ACCOUNTS=true`, an invitation for an address without a Keycloak account creates it (`KeycloakAccounts` in [accounts.ts](../../packages/auth/src/accounts.ts)) and sends Keycloak's "execute actions" mail (verify address, set password; valid 7 days; link back to `PUBLIC_URL`). The sync client needs the realm-management role `manage-users`, the realm needs SMTP, and `PUBLIC_URL` must be a valid redirect URI of `AUTH_CLIENT_ID`. Existing accounts get no mail. The answer says what happened: `existing`, `created` (with `mailSent`), `unmanaged` (no account creation configured; access applies at the person's first login) or `failed` (with `message`; the grant is stored anyway). For a local account, `created` means the link was made; `link` is filled only for super admins and only when no mail went out.
+- **Routes:** `GET/POST /api/admin/workspaces/:id/invites`, `DELETE /api/admin/workspaces/:id/invites/:inviteId`, `GET/POST /api/admin/roles`, `DELETE /api/admin/roles/:id`, `POST /api/admin/roles/:id/resend`; `POST /api/admin/workspaces` accepts `adminEmail`.
 - **Audit:** `invite.create`, `invite.revoke`, `invite.account`, `role.grant`, `role.revoke`, `superadmin.sync`.
 
 ## First start: default workspace and mappings
@@ -398,6 +416,8 @@ Actions written by the code:
 | Area           | Actions                                                                                                                                                                           |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Login          | `login`, `login.failed`                                                                                                                                                           |
+| Accounts       | `account.create`, `account.signup`, `account.reset_requested`, `account.password_reset`, `account.password_change`, `account.lock`, `account.unlock`                              |
+| Mail           | `mail.test`                                                                                                                                                                       |
 | Personal keys  | `personal_key.create`, `personal_key.revoke`                                                                                                                                      |
 | Service keys   | `key.create`, `key.revoke`                                                                                                                                                        |
 | Workspaces     | `workspace.create`, `workspace.update`, `workspace.delete`, `workspace.seed`                                                                                                      |

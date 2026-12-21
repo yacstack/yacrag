@@ -1,15 +1,16 @@
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { Users } from 'lucide-react';
-import { Empty, ErrorBox, Loading, useToast } from '@/components/ui';
+import { KeyRound, Lock, LockOpen, Users } from 'lucide-react';
+import { SecretLink } from '@/components/admin/invites';
+import { ConfirmDialog, Empty, ErrorBox, Loading, useToast } from '@/components/ui';
 import { accessOf } from '@/lib/access';
 import { api } from '@/lib/api';
 import { useAdminWorkspaces } from '@/lib/admin-connectors';
 import { fmtRelative, intlLocale } from '@/lib/format';
 import { defineMessages, useT } from '@/lib/i18n';
-import { useMe } from '@/lib/queries';
+import { authConfigQuery, useMe } from '@/lib/queries';
 import { useWorkspace } from '@/lib/workspace';
-import type { AdminUser, WorkspaceMember } from '@/lib/types';
+import type { AdminUser, ResetLinkResult, WorkspaceMember } from '@/lib/types';
 import { TablePager, usePagination } from '@/components/table-pager';
 
 interface PersonRow {
@@ -33,7 +34,8 @@ const M = defineMessages({
     syncNow: 'Jetzt abgleichen',
     searchPlaceholder: 'Person, E-Mail oder Workspace suchen …',
     readOnly:
-      'Nur Anzeige: Änderungen erfolgen über Gruppen im Identitätsanbieter (Tab „Gruppen“) oder über Einladungen (Tab „Einladungen“).',
+      'Zugang vergeben Sie über Gruppen im Identitätsanbieter (Tab „Gruppen“) oder über Einladungen (Tab „Einladungen“).',
+    readOnlyLocal: 'Zugang vergeben Sie über Einladungen (Tab „Einladungen“).',
     ownWorkspaces: ' Sie sehen die Mitglieder der Workspaces, die Sie verwalten.',
     shownWorkspace: (name: string) =>
       ` Gezeigt: Workspace ${name}; Personen ohne Workspace erscheinen bei „Workspace: alle“.`,
@@ -48,6 +50,22 @@ const M = defineMessages({
     disabled: 'gesperrt',
     noWorkspace: 'ohne Workspace',
     active: 'aktiv',
+    localAccount: 'Lokales Konto',
+    lock: 'Sperren',
+    unlock: 'Entsperren',
+    lockTitle: 'Konto sperren',
+    lockText: (name: string) =>
+      `${name} wird sofort abgemeldet und kann sich nicht mehr anmelden. Persönliche MCP-Schlüssel funktionieren nicht mehr, laufende Aufgaben werden abgebrochen. Chats und Dokumente bleiben erhalten.`,
+    locked: 'Konto gesperrt',
+    unlocked: 'Konto entsperrt',
+    reset: 'Neues Passwort',
+    resetTitle: 'Neues Passwort anfordern',
+    resetText: (name: string) =>
+      `${name} bekommt einen Link, um ein neues Passwort festzulegen. Bis dahin gilt das alte.`,
+    resetSend: 'Link erzeugen',
+    resetSent: 'E-Mail mit dem Link verschickt',
+    resetLink: (name: string, message: string | null) =>
+      `${message ? `Die E-Mail wurde nicht verschickt (${message}).` : 'Es ist kein Mailserver eingerichtet.'} Geben Sie diesen Link selbst weiter, aber nur an ${name}. Er gilt eine Stunde und funktioniert einmal:`,
   },
   en: {
     syncStarted: 'Group sync started',
@@ -59,7 +77,8 @@ const M = defineMessages({
     syncNow: 'Sync now',
     searchPlaceholder: 'Search person, email or workspace …',
     readOnly:
-      'View only: changes are made through groups in the identity provider (tab “Groups”) or through invitations (tab “Invitations”).',
+      'You grant access through groups in the identity provider (tab “Groups”) or through invitations (tab “Invitations”).',
+    readOnlyLocal: 'You grant access through invitations (tab “Invitations”).',
     ownWorkspaces: ' You see the members of the workspaces you manage.',
     shownWorkspace: (name: string) =>
       ` Shown: workspace ${name}; people without a workspace appear under “Workspace: all”.`,
@@ -74,6 +93,21 @@ const M = defineMessages({
     disabled: 'blocked',
     noWorkspace: 'no workspace',
     active: 'active',
+    localAccount: 'Local account',
+    lock: 'Lock',
+    unlock: 'Unlock',
+    lockTitle: 'Lock account',
+    lockText: (name: string) =>
+      `${name} is signed out at once and cannot sign in any more. Personal MCP keys stop working and running tasks are cancelled. Chats and documents are kept.`,
+    locked: 'Account locked',
+    unlocked: 'Account unlocked',
+    reset: 'New password',
+    resetTitle: 'Request a new password',
+    resetText: (name: string) => `${name} gets a link to set a new password. Until then the old one stays valid.`,
+    resetSend: 'Create link',
+    resetSent: 'E-mail with the link sent',
+    resetLink: (name: string, message: string | null) =>
+      `${message ? `The e-mail was not sent (${message}).` : 'No mail server is set up.'} Pass this link on yourself, but only to ${name}. It is valid for one hour and works once:`,
   },
 });
 
@@ -85,6 +119,25 @@ export function MembersPanel() {
   const toast = useToast();
   const [q, setQ] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const qc = useQueryClient();
+  const cfg = useQuery(authConfigQuery);
+  const oidc = Boolean(cfg.data?.oidc);
+  const [locking, setLocking] = useState<PersonRow | null>(null);
+  const [resetting, setResetting] = useState<PersonRow | null>(null);
+  const [resetLink, setResetLink] = useState<{ name: string; message: string | null; link: string } | null>(null);
+  const setLocked = async (r: PersonRow, locked: boolean) => {
+    await api(`/api/admin/users/${encodeURIComponent(r.id)}/${locked ? 'lock' : 'unlock'}`, { method: 'POST' });
+    toast.ok(locked ? t.locked : t.unlocked, r.name);
+    await qc.invalidateQueries({ queryKey: ['admin-users'] });
+  };
+  const requestReset = async (r: PersonRow) => {
+    setResetLink(null);
+    const res = await api<ResetLinkResult>(`/api/admin/users/${encodeURIComponent(r.id)}/password-reset`, {
+      method: 'POST',
+    });
+    if (res.link) setResetLink({ name: r.name, message: res.message, link: res.link });
+    else toast.ok(t.resetSent, r.email ?? r.name);
+  };
   const workspaces = useAdminWorkspaces();
   const users = useQuery({
     queryKey: ['admin-users'],
@@ -160,19 +213,21 @@ export function MembersPanel() {
 
   return (
     <>
-      <div className="card" style={{ marginBottom: 12 }}>
-        <div className="row">
-          <b>{t.groupSync}</b>
-          <span className="small muted">{t.groupSyncHint}</span>
-          <span style={{ flex: 1 }} />
-          {access.tenantAdmin ? (
-            <button type="button" className="btn" disabled={syncing} onClick={syncNow}>
-              {syncing ? <span className="spinner" /> : <Users className="i" />}
-              {t.syncNow}
-            </button>
-          ) : null}
+      {oidc ? (
+        <div className="card" style={{ marginBottom: 12 }}>
+          <div className="row">
+            <b>{t.groupSync}</b>
+            <span className="small muted">{t.groupSyncHint}</span>
+            <span style={{ flex: 1 }} />
+            {access.tenantAdmin ? (
+              <button type="button" className="btn" disabled={syncing} onClick={syncNow}>
+                {syncing ? <span className="spinner" /> : <Users className="i" />}
+                {t.syncNow}
+              </button>
+            ) : null}
+          </div>
         </div>
-      </div>
+      ) : null}
       <div className="row" style={{ marginBottom: 8 }}>
         <input
           className="input wide"
@@ -182,7 +237,7 @@ export function MembersPanel() {
         />
       </div>
       <div className="small muted" style={{ marginBottom: 8 }}>
-        {t.readOnly}
+        {oidc ? t.readOnly : t.readOnlyLocal}
         {!access.tenantAdmin ? t.ownWorkspaces : ''}
         {workspaceId ? t.shownWorkspace(visible[0]?.name ?? '') : ''}
       </div>
@@ -199,6 +254,7 @@ export function MembersPanel() {
               <th>{t.roles}</th>
               {access.tenantAdmin ? <th>{t.lastLogin}</th> : null}
               <th>{t.status}</th>
+              {access.tenantAdmin ? <th /> : null}
             </tr>
           </thead>
           <tbody>
@@ -209,6 +265,7 @@ export function MembersPanel() {
                   <td>
                     {r.name}
                     {r.email ? <div className="small muted">{r.email}</div> : null}
+                    {oidc && r.method === 'password' ? <div className="small muted">{t.localAccount}</div> : null}
                   </td>
                   <td>{r.memberships.length ? r.memberships.map((m) => m.workspace).join(', ') : '–'}</td>
                   <td className="small">
@@ -228,6 +285,35 @@ export function MembersPanel() {
                       <span className="st ok">{t.active}</span>
                     )}
                   </td>
+                  {access.tenantAdmin ? (
+                    <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                      {access.superadmin && r.method === 'password' && !r.disabled ? (
+                        <button
+                          type="button"
+                          className="ib"
+                          title={t.reset}
+                          aria-label={`${t.reset}: ${r.name}`}
+                          onClick={() => setResetting(r)}
+                        >
+                          <KeyRound className="i" />
+                        </button>
+                      ) : null}
+                      {r.id !== me.id ? (
+                        <button
+                          type="button"
+                          className="ib"
+                          title={r.disabled ? t.unlock : t.lock}
+                          aria-label={`${r.disabled ? t.unlock : t.lock}: ${r.name}`}
+                          onClick={() => {
+                            if (r.disabled) setLocked(r, false).catch((e: unknown) => toast.error(e, t.unlock));
+                            else setLocking(r);
+                          }}
+                        >
+                          {r.disabled ? <LockOpen className="i" /> : <Lock className="i" />}
+                        </button>
+                      ) : null}
+                    </td>
+                  ) : null}
                 </tr>
               );
             })}
@@ -235,6 +321,31 @@ export function MembersPanel() {
         </table>
       ) : null}
       <TablePager {...pager} />
+      {resetLink ? (
+        <div className="notice warn small" style={{ marginTop: 8 }}>
+          {t.resetLink(resetLink.name, resetLink.message)}
+          <SecretLink link={resetLink.link} />
+        </div>
+      ) : null}
+      {locking ? (
+        <ConfirmDialog
+          title={t.lockTitle}
+          text={t.lockText(locking.name)}
+          confirmLabel={t.lock}
+          onClose={() => setLocking(null)}
+          onConfirm={() => setLocked(locking, true)}
+        />
+      ) : null}
+      {resetting ? (
+        <ConfirmDialog
+          title={t.resetTitle}
+          text={t.resetText(resetting.name)}
+          confirmLabel={t.resetSend}
+          danger={false}
+          onClose={() => setResetting(null)}
+          onConfirm={() => requestReset(resetting)}
+        />
+      ) : null}
     </>
   );
 }

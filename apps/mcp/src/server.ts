@@ -437,7 +437,7 @@ export function createMcpApp(rt: Runtime, opts: McpAppOptions = {}) {
     opts.principalOf ??
     ((token: string) =>
       looksLikePersonalKey(token)
-        ? principalOfPersonalKey(rt.app, token)
+        ? principalOfPersonalKey(rt.app, token, { localAccounts: rt.c.LOCAL_ACCOUNTS })
         : looksLikeKey(token)
           ? principalOfKey(rt.app, token)
           : bearer!.principal(token));

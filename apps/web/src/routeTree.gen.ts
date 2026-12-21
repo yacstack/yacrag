@@ -10,7 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as InviteRouteImport } from './routes/invite'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ResetRouteImport } from './routes/reset'
 import { Route as WebConfigDotjsonRouteImport } from './routes/web-config[.]json'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppDocumentsRouteImport } from './routes/_app/documents'
@@ -49,9 +51,19 @@ const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InviteRoute = InviteRouteImport.update({
+  id: '/invite',
+  path: '/invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetRoute = ResetRouteImport.update({
+  id: '/reset',
+  path: '/reset',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WebConfigDotjsonRoute = WebConfigDotjsonRouteImport.update({
@@ -222,7 +234,9 @@ const AppWikiSpaceIdPageIdRoute = AppWikiSpaceIdPageIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
   '/web-config.json': typeof WebConfigDotjsonRoute
   '/documents': typeof AppDocumentsRoute
   '/media': typeof AppMediaRoute
@@ -257,7 +271,9 @@ export interface FileRoutesByFullPath {
   '/admin/sources/': typeof AppAdminSourcesIndexRoute
 }
 export interface FileRoutesByTo {
+  '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
   '/web-config.json': typeof WebConfigDotjsonRoute
   '/documents': typeof AppDocumentsRoute
   '/media': typeof AppMediaRoute
@@ -295,7 +311,9 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
   '/web-config.json': typeof WebConfigDotjsonRoute
   '/_app/documents': typeof AppDocumentsRoute
   '/_app/media': typeof AppMediaRoute
@@ -334,7 +352,9 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/invite'
     | '/login'
+    | '/reset'
     | '/web-config.json'
     | '/documents'
     | '/media'
@@ -369,7 +389,9 @@ export interface FileRouteTypes {
     | '/admin/sources/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/invite'
     | '/login'
+    | '/reset'
     | '/web-config.json'
     | '/documents'
     | '/media'
@@ -406,7 +428,9 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_app'
+    | '/invite'
     | '/login'
+    | '/reset'
     | '/web-config.json'
     | '/_app/documents'
     | '/_app/media'
@@ -444,7 +468,9 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  InviteRoute: typeof InviteRoute
   LoginRoute: typeof LoginRoute
+  ResetRoute: typeof ResetRoute
   WebConfigDotjsonRoute: typeof WebConfigDotjsonRoute
   ApiSplatRoute: typeof ApiSplatRoute
 }
@@ -458,11 +484,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/invite': {
+      id: '/invite'
+      path: '/invite'
+      fullPath: '/invite'
+      preLoaderRoute: typeof InviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset': {
+      id: '/reset'
+      path: '/reset'
+      fullPath: '/reset'
+      preLoaderRoute: typeof ResetRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/web-config.json': {
@@ -771,7 +811,9 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  InviteRoute: InviteRoute,
   LoginRoute: LoginRoute,
+  ResetRoute: ResetRoute,
   WebConfigDotjsonRoute: WebConfigDotjsonRoute,
   ApiSplatRoute: ApiSplatRoute,
 }

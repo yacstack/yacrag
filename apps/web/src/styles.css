@@ -720,6 +720,10 @@ table.t tr.clickable:hover td {
   display: block;
   width: 100%;
 }
+/* The trigger of a shadcn Select: value and arrow side by side. */
+.field .select[data-slot='select-trigger'] {
+  display: flex;
+}
 .steps {
   display: flex;
   gap: 6px;

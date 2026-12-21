@@ -19,7 +19,7 @@ import {
   type S3SourceConfig,
 } from '@yacrag/connectors';
 import { decryptSecret, encryptSecret, listLlmModels, log } from '@yacrag/core';
-import type { EmailGrantRow, StoredConnector } from '@yacrag/db-app';
+import { isLocalAccount, type EmailGrantRow, type StoredConnector } from '@yacrag/db-app';
 import { QUEUES, type CleanupJob, type SyncJob } from '@yacrag/db-rag';
 import {
   BUILTIN_SOURCE_TYPES,
@@ -39,6 +39,9 @@ import {
   SCHEDULE_ONCE,
   WEB_MIN_SCHEDULE_MINUTES,
   cronProblem,
+  DEFAULT_API_LOCALE,
+  type AccountKind,
+  type ApiLocale,
   type Connector,
   type ConnectorCreate,
   type ConnectorInput,
@@ -47,6 +50,8 @@ import {
   type Invite,
   type InviteInput,
   type InviteResult,
+  type MailState,
+  type ResetLinkResult,
   type RoleGrantInput,
   type ServiceKey,
   type ServiceKeyCreated,
@@ -57,6 +62,8 @@ import {
 import { ServiceError, badRequest, forbidden, notFound } from './errors.ts';
 import { newWebhookToken, queuePush, sourceHookUrl } from './hooks.ts';
 import { ensureDefaultKbs } from './knowledge-bases.ts';
+import { LocalAccountService } from './local-accounts.ts';
+import { testMail } from './mail-texts.ts';
 import type { Runtime } from './runtime.ts';
 
 /**
@@ -233,10 +240,24 @@ const domainList = (xs: string[]) =>
 export type Settings = typeof SETTINGS_DEFAULTS;
 
 const inviteView = (g: EmailGrantRow): Invite => ({ ...g });
+/** What the audit log keeps of an invitation: never the link. */
+const provisionAudit = (email: string, { account, mailSent, message }: InviteResult) => ({
+  email,
+  account,
+  mailSent,
+  message,
+});
 
 export class AdminService {
   private accountsCache: AccountProvisioner | null | undefined;
+  private localCache: LocalAccountService | undefined;
   constructor(private readonly rt: Runtime) {}
+
+  /** Accounts with e-mail address and password (`LOCAL_ACCOUNTS`). */
+  get local(): LocalAccountService {
+    this.localCache ??= new LocalAccountService(this.rt, () => this.instanceName());
+    return this.localCache;
+  }
 
   /** Creates IdP accounts for invitations (Keycloak with sync client); null = invitations only grant access. */
   private get accounts(): AccountProvisioner | null {
@@ -261,7 +282,7 @@ export class AdminService {
    * Tenant admins and workspace creators create workspaces. A creator who is no tenant admin becomes admin of the
    * new workspace through an e-mail grant of their own verified address. `adminEmail` invites a first admin.
    */
-  async createWorkspace(p: Principal, input: WorkspaceCreateInput) {
+  async createWorkspace(p: Principal, input: WorkspaceCreateInput, locale: ApiLocale = DEFAULT_API_LOCALE) {
     human(p);
     if (!canCreateWorkspaces(p)) throw forbidden();
     const self = isTenantAdmin(p) ? null : await this.rt.app.users.get(p.id);
@@ -269,13 +290,15 @@ export class AdminService {
       throw badRequest(
         'Ihr Konto hat keine bestätigte E-Mail-Adresse; ohne sie lässt sich der neue Workspace Ihnen nicht zuordnen.',
       );
-    const { adminEmail, ...ws } = input;
+    const { adminEmail, adminAccount, ...ws } = input;
+    const account = this.accountKind(adminAccount);
+    if (adminEmail && account === 'local') await this.local.refuseLocked(adminEmail);
     const w = await this.rt.app.workspaces.create(ws);
     await ensureDefaultKbs(this.rt.app, [w.id]);
     await this.audit(p, 'workspace.create', w.id, { name: w.name });
     if (self?.email) await this.grant(p, { email: self.email, workspaceId: w.id, role: 'admin' });
     const invite = adminEmail
-      ? await this.inviteAndProvision(p, { email: adminEmail, workspaceId: w.id, role: 'admin' })
+      ? await this.inviteAndProvision(p, { email: adminEmail, workspaceId: w.id, role: 'admin', account }, locale)
       : null;
     return { ...w, invite };
   }
@@ -285,7 +308,13 @@ export class AdminService {
   /** Stores a grant and applies it right away to every account with that verified address. */
   private async grant(
     p: Principal,
-    g: { email: string; workspaceId?: string; role?: 'member' | 'admin'; tenantRole?: GrantableRole },
+    g: {
+      email: string;
+      workspaceId?: string;
+      role?: 'member' | 'admin';
+      tenantRole?: GrantableRole;
+      account?: AccountKind | null;
+    },
   ) {
     const row = await this.rt.app.grants.upsert({ ...g, source: 'invite', invitedBy: p.name || p.id });
     await this.reapplyEmail(row.email);
@@ -303,14 +332,50 @@ export class AdminService {
       await this.rt.app.memberships.reapplyUser(id, mappings);
   }
 
-  private async inviteAndProvision(p: Principal, g: Parameters<AdminService['grant']>[1]): Promise<InviteResult> {
+  /**
+   * Kind of account an invitation creates. With both kinds on the instance the inviting person chooses; without a
+   * choice it is the identity provider, as before local accounts.
+   */
+  private accountKind(wanted: AccountKind | undefined | null): AccountKind {
+    if (wanted === 'local' && !this.local.enabled) throw badRequest('Lokale Konten sind nicht eingeschaltet');
+    if (this.rt.c.AUTH_PROVIDER === 'none') return this.local.enabled ? 'local' : 'idp';
+    return wanted ?? 'idp';
+  }
+
+  private async inviteAndProvision(
+    p: Principal,
+    g: Parameters<AdminService['grant']>[1] & { account: AccountKind },
+    locale: ApiLocale,
+  ): Promise<InviteResult> {
+    if (g.account === 'local') await this.local.refuseLocked(g.email);
     const row = await this.grant(p, g);
-    if (row.userName) return { invite: inviteView(row), account: 'existing', mailSent: false, message: null };
-    if (!this.accounts) return { invite: inviteView(row), account: 'unmanaged', mailSent: false, message: null };
-    const out = await this.accounts.invite(row.email);
-    if (out.account !== 'existing') await this.audit(p, 'invite.account', row.id, { email: row.email, ...out });
+    const out = await this.provision(p, row, g.account, locale, 'invite');
+    if (out.account !== 'existing' && out.account !== 'unmanaged')
+      await this.audit(p, 'invite.account', row.id, provisionAudit(row.email, out));
     if (out.account === 'failed') log('warn', 'invite.account_failed', { message: out.message });
-    return { invite: inviteView(row), ...out };
+    return out;
+  }
+
+  /**
+   * Creates the account for an invited address, or sends its mail again. The link of a local account goes back to
+   * super admins only: whoever has it counts as the owner of the address.
+   */
+  private async provision(
+    p: Principal,
+    g: EmailGrantRow,
+    kind: AccountKind,
+    locale: ApiLocale,
+    action: 'invite' | 'resend',
+  ): Promise<InviteResult> {
+    const invite = inviteView(g);
+    if (kind === 'local') {
+      const out = await this.local.invite(g.email, { locale, invitedBy: p.name || null });
+      return { invite, ...out, link: isSuperAdmin(p) ? out.link : null };
+    }
+    if (action === 'invite' && (await this.rt.app.users.idsByVerifiedEmail(g.email)).some((id) => !isLocalAccount(id)))
+      return { invite, account: 'existing', mailSent: false, message: null };
+    if (!this.accounts) return { invite, account: 'unmanaged', mailSent: false, message: null };
+    return { invite, ...(await this.accounts[action](g.email)) };
   }
 
   async invites(p: Principal, workspaceId: string): Promise<Invite[]> {
@@ -320,25 +385,40 @@ export class AdminService {
   }
 
   /** Workspace admins invite members and admins into their workspace. */
-  async invite(p: Principal, workspaceId: string, input: InviteInput): Promise<InviteResult> {
+  async invite(
+    p: Principal,
+    workspaceId: string,
+    input: InviteInput,
+    locale: ApiLocale = DEFAULT_API_LOCALE,
+  ): Promise<InviteResult> {
     human(p);
     if (!isWorkspaceAdmin(p, workspaceId)) throw forbidden();
     if (!(await this.rt.app.workspaces.get(workspaceId))) throw notFound();
-    return this.inviteAndProvision(p, { email: input.email, workspaceId, role: input.role });
+    const account = this.accountKind(input.account);
+    return this.inviteAndProvision(p, { email: input.email, workspaceId, role: input.role, account }, locale);
   }
 
   /** Sends the invitation mail again, for an invitation nobody has signed in with yet. */
-  async resendInvite(p: Principal, workspaceId: string, inviteId: string): Promise<InviteResult> {
+  async resendInvite(
+    p: Principal,
+    workspaceId: string,
+    inviteId: string,
+    locale: ApiLocale = DEFAULT_API_LOCALE,
+  ): Promise<InviteResult> {
     human(p);
     if (!isWorkspaceAdmin(p, workspaceId)) throw forbidden();
     const g = await this.rt.app.grants.get(inviteId);
     if (!g || g.workspaceId !== workspaceId) throw notFound();
+    return this.sendAgain(p, g, locale);
+  }
+
+  private async sendAgain(p: Principal, g: EmailGrantRow, locale: ApiLocale): Promise<InviteResult> {
     if (g.userName) throw badRequest('Die Person hat sich bereits angemeldet; eine Einladungs-E-Mail ist nicht nötig.');
-    if (!this.accounts) return { invite: inviteView(g), account: 'unmanaged', mailSent: false, message: null };
-    const out = await this.accounts.resend(g.email);
-    await this.audit(p, 'invite.resend', g.id, { email: g.email, ...out });
+    const kind = g.account === 'local' && !this.local.enabled ? 'idp' : this.accountKind(g.account);
+    const out = await this.provision(p, g, kind, locale, 'resend');
+    if (out.account !== 'unmanaged') await this.audit(p, 'invite.resend', g.id, provisionAudit(g.email, out));
     if (out.account === 'failed') log('warn', 'invite.resend_failed', { message: out.message });
-    return { invite: inviteView(g), ...out };
+    return out;
   }
 
   /** Removes an invitation; access through group mappings stays. */
@@ -349,6 +429,7 @@ export class AdminService {
     if (!g || g.workspaceId !== workspaceId) throw notFound();
     await this.rt.app.grants.delete(g.id);
     await this.reapplyEmail(g.email);
+    await this.local.withdraw(g.email);
     await this.audit(p, 'invite.revoke', g.id, { email: g.email, workspaceId });
   }
 
@@ -360,9 +441,18 @@ export class AdminService {
   }
 
   /** Superadmins grant instance roles by e-mail, e.g. `workspace_creator`. */
-  async grantRole(p: Principal, input: RoleGrantInput): Promise<InviteResult> {
+  async grantRole(p: Principal, input: RoleGrantInput, locale: ApiLocale = DEFAULT_API_LOCALE): Promise<InviteResult> {
     superadmin(p);
-    return this.inviteAndProvision(p, { email: input.email, tenantRole: input.role });
+    const account = this.accountKind(input.account);
+    return this.inviteAndProvision(p, { email: input.email, tenantRole: input.role, account }, locale);
+  }
+
+  /** Sends the mail of a role grant again; also for the addresses in SUPERADMIN_EMAILS, which get none by themselves. */
+  async resendRole(p: Principal, id: string, locale: ApiLocale = DEFAULT_API_LOCALE): Promise<InviteResult> {
+    superadmin(p);
+    const g = await this.rt.app.grants.get(id);
+    if (!g || !g.tenantRole) throw notFound();
+    return this.sendAgain(p, g, locale);
   }
 
   async revokeRole(p: Principal, id: string) {
@@ -373,6 +463,7 @@ export class AdminService {
       throw new ServiceError(409, 'config', 'Diese Rolle kommt aus SUPERADMIN_EMAILS und wird dort geändert.');
     await this.rt.app.grants.delete(g.id);
     await this.reapplyEmail(g.email);
+    await this.local.withdraw(g.email);
     await this.audit(p, 'role.revoke', g.id, { email: g.email, role: g.tenantRole });
   }
 
@@ -396,7 +487,7 @@ export class AdminService {
     const connectors = (await this.rt.app.connectors.list()).filter((c) => c.workspaceIds.includes(id));
     const spaces = await this.rt.app.wiki.spaces([id]);
     if (!(await this.rt.app.workspaces.delete(id))) throw notFound();
-    await this.rt.app.grants.dropWorkspace(id);
+    for (const email of await this.rt.app.grants.dropWorkspace(id)) await this.local.withdraw(email);
     for (const s of spaces)
       for await (const o of this.rt.storage.list(`wiki/${s.id}/`)) await this.rt.storage.delete(o.key);
     const { revoked } = await this.rt.app.keys.dropWorkspace(id);
@@ -930,6 +1021,88 @@ export class AdminService {
   async users(p: Principal) {
     tenantAdmin(p);
     return this.rt.app.users.list();
+  }
+
+  /** The account a tenant admin may act on; super admins are left to super admins. */
+  private async userFor(p: Principal, id: string) {
+    tenantAdmin(p);
+    const user = await this.rt.app.users.get(id);
+    if (!user) throw notFound('Konto nicht gefunden');
+    const { tenantRoles } = await this.rt.app.memberships.accessOf(id);
+    const isSuper = tenantRoles.includes('superadmin');
+    if (isSuper && !isSuperAdmin(p)) throw forbidden();
+    return { user, isSuper };
+  }
+
+  /**
+   * Locks an account (any kind) or unlocks it. A lock works at once: sessions, access tokens and personal MCP keys
+   * of the person stop, open tasks are cancelled. It covers every account with the same verified address, since the
+   * rights belong to the address. Nobody locks themselves, and one super admin always stays.
+   */
+  async setLocked(p: Principal, id: string, locked: boolean) {
+    const { user: target } = await this.userFor(p, id);
+    const { users, localAccounts } = this.rt.app;
+    const sameAddress = target.email && target.emailVerified ? await users.idsByVerifiedEmail(target.email) : [];
+    const ids = [...new Set([target.id, ...sameAddress])];
+    const accounts = await Promise.all(ids.map((x) => this.userFor(p, x)));
+    if (locked) {
+      if (ids.includes(p.id)) throw badRequest('Das eigene Konto lässt sich nicht sperren');
+      if (accounts.some((a) => a.isSuper) && !this.rt.c.admin)
+        if (!(await users.activeSuperadmins()).some((x) => !ids.includes(x)))
+          throw badRequest('Der letzte aktive Super-Admin lässt sich nicht sperren');
+      if (target.email) await localAccounts.dropInviteLinks(target.email);
+    }
+    for (const { user } of accounts) {
+      if (user.disabled === locked) continue;
+      await users.setDisabled(user.id, locked);
+      if (locked) {
+        await localAccounts.endSessions(user.id);
+        await localAccounts.dropResetLinks(user.id);
+        await this.rt.tasks.cancelAllOf(user.id);
+      }
+      await this.audit(p, locked ? 'account.lock' : 'account.unlock', user.id, { name: user.name });
+    }
+    return (await users.get(target.id))!;
+  }
+
+  /** Starts a password reset for a local account: by mail, or as a link for the super admin without a mail server. */
+  async resetPassword(p: Principal, id: string, locale: ApiLocale): Promise<ResetLinkResult> {
+    superadmin(p);
+    const out = await this.local.resetFor(id, locale);
+    await this.audit(p, 'account.reset_requested', id, { mailSent: out.mailSent, message: out.message });
+    return out;
+  }
+
+  /* --------------------------------------------------------- Outgoing mail ---- */
+
+  mailState(p: Principal): MailState {
+    superadmin(p);
+    const { c } = this.rt;
+    return {
+      available: this.rt.mailer.available,
+      host: c.SMTP_HOST ?? null,
+      port: c.SMTP_PORT,
+      security: c.SMTP_SECURITY,
+      user: c.SMTP_USER ?? null,
+      from: c.MAIL_FROM ?? null,
+      localAccounts: c.LOCAL_ACCOUNTS,
+      signupDomains: c.SIGNUP_EMAIL_DOMAINS,
+    };
+  }
+
+  /** Sends a test mail and reports what the mail server said. */
+  async sendTestMail(p: Principal, to: string, locale: ApiLocale): Promise<{ ok: boolean; message: string | null }> {
+    superadmin(p);
+    if (!this.rt.mailer.available) throw badRequest('Es ist kein Mailserver eingerichtet');
+    const instance = await this.instanceName();
+    let message: string | null = null;
+    try {
+      await this.rt.mailer.send(testMail({ to, locale, instance, link: this.rt.c.PUBLIC_URL }));
+    } catch (e) {
+      message = (e as Error).message.slice(0, 300);
+    }
+    await this.audit(p, 'mail.test', null, { ok: !message });
+    return { ok: !message, message };
   }
 }
 

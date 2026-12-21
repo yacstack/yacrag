@@ -35,6 +35,9 @@ Cross-field rules in `loadConfig()`:
 6. `AUTH_PROVIDER=none` without a local admin is refused ("No login configured"). An instance always needs at least one way to log in.
 7. `EMBEDDING_PROVIDER=hash` is refused when `APP_STAGE` is `staging` or `productive`. The hash embedder is for development only.
 8. `TRANSCRIPTION_PROVIDER=openai-compatible` requires `TRANSCRIPTION_BASE_URL`.
+9. `SMTP_HOST` requires `MAIL_FROM`, and `MAIL_FROM` must contain a valid address.
+10. `SMTP_USER` and `SMTP_PASSWORD` must be set together or not at all. With a password, `SMTP_SECURITY=none` is refused when `APP_STAGE` is `staging` or `productive`.
+11. `SIGNUP_EMAIL_DOMAINS` requires `LOCAL_ACCOUNTS=true` and `SMTP_HOST`, and every entry must be a domain.
 
 [packages/core/src/config.ts](../../packages/core/src/config.ts) also exports `testConfig()`, a valid configuration for tests (Postgres on `127.0.0.1:5433`, `EMBEDDING_DIMENSIONS=64`, `APP_STAGE=test`).
 
@@ -104,12 +107,27 @@ With Postgres as app database both URLs may point at the same database, even the
 
 Keycloak group sync runs only if `AUTH_ISSUER`, `AUTH_SYNC_CLIENT_ID` and `AUTH_SYNC_CLIENT_SECRET` are all set ([packages/auth/src/groups.ts](../../packages/auth/src/groups.ts)). Details: [Auth and permissions](10-auth-and-permissions.md).
 
+### Local accounts and outgoing mail
+
+Accounts with e-mail address and password. Setup: [Local accounts with e-mail and password](../howtos/local-accounts.md).
+
+| Variable               | Purpose                                                                                                                 | Format / values                              | Default    | Required                      | Used by          |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ---------- | ----------------------------- | ---------------- |
+| `LOCAL_ACCOUNTS`       | Accounts with e-mail address and password, next to or instead of an identity provider                                   | `bool`                                       | `false`    | no                            | api, worker, mcp |
+| `SIGNUP_EMAIL_DOMAINS` | Domains whose addresses may register themselves; empty = invitations only. Subdomains count only if listed.             | comma-separated domains                      | empty      | no                            | api              |
+| `SMTP_HOST`            | Mail server for invitations and password resets of local accounts; empty = no mails, super admins get the links to copy | host name                                    | not set    | for self-registration         | api              |
+| `SMTP_PORT`            | Its port                                                                                                                | 1 to 65535                                   | `587`      | no                            | api              |
+| `SMTP_SECURITY`        | `starttls` insists on encryption, `tls` encrypts from the start (port 465), `none` sends in plain text                  | `starttls`, `tls`, `none`                    | `starttls` | no                            | api              |
+| `SMTP_USER`            | User at the mail server                                                                                                 | text                                         | not set    | together with `SMTP_PASSWORD` | api              |
+| `SMTP_PASSWORD`        | Its password                                                                                                            | text                                         | not set    | together with `SMTP_USER`     | api              |
+| `MAIL_FROM`            | Sender of the mails                                                                                                     | `yacRag <noreply@example.com>` or an address | not set    | with `SMTP_HOST`              | api              |
+
 ### Sessions and secrets
 
 | Variable             | Purpose                                                                                                                             | Format / values                                                                                                                                     | Default                                         | Required | Used by               |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | -------- | --------------------- |
 | `BETTER_AUTH_SECRET` | HMAC key of the session cookie `kb_session` and secret of better-auth                                                               | ≥ 32 characters                                                                                                                                     | none                                            | yes      | api (all validate it) |
-| `SESSION_HOURS`      | Session lifetime of the local admin and OIDC sessions                                                                               | number, 1 to 8                                                                                                                                      | `8`                                             | no       | api                   |
+| `SESSION_HOURS`      | Session lifetime of the local admin, local accounts and OIDC sessions                                                               | number, 1 to 8                                                                                                                                      | `8`                                             | no       | api                   |
 | `TRUSTED_PROXY_HOPS` | Reverse proxies in front of the web app that append to `X-Forwarded-For`; the login throttle skips that many entries from the right | integer, 0 to 5                                                                                                                                     | `0` (`docker-compose.yml` sets `1` for the API) | no       | api                   |
 | `SECRETS_KEY`        | AES-256-GCM key for connector secrets in the app database (NFR-06)                                                                  | ≥ 32 characters. 64 hex characters are used as the raw key; base64 that decodes to 32 bytes is used as is; any other string is hashed with SHA-256. | none                                            | yes      | api, worker           |
 
