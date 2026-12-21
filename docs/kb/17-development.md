@@ -117,7 +117,7 @@ These are visible in the code; follow them in new code.
 - TypeScript, strict, ESM. Relative imports carry the `.ts` extension (`import { log } from './log.ts'`). Type-only imports use `import type` (`verbatimModuleSyntax`).
 - Prettier: single quotes, width 120, trailing commas. ESLint: unused names must start with `_`.
 - Code comments and identifiers are in English. Error messages for users and API error messages are German (for example `'Nicht gefunden'`).
-- Comments refer to requirement and decision IDs (`FR-CON-14`, `NFR-12`, `D3`, `F`) from [docs/PRD.md](../PRD.md) and [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
+- Comments refer to requirement and decision IDs (`FR-CON-14`, `NFR-12`, `D3`, `F`) from the internal requirements and design documents.
 
 ### Contracts: Zod in packages/shared
 
@@ -145,7 +145,7 @@ Services get the caller as a `Principal` and check access themselves with the he
 
 ## Rules that must not be broken
 
-From [docs/ARCHITECTURE.md](../ARCHITECTURE.md):
+From the design document:
 
 1. An instance knows exactly one tenant. No code distinguishes tenants or reads another schema.
 2. RAG and jobs belong in the RAG backend (Postgres on the server; SQLite only for the planned single-user yacRag Local, never for `staging` or `productive`). Chunks, embeddings, sync state, the job queue and MCP tasks never go into the app database.
@@ -217,7 +217,7 @@ See [Connectors](06-connectors.md).
 2. If it depends on other variables, add a check in `loadConfig()` that pushes to `problems`.
 3. If it is required, add a value to `testConfig()`.
 4. Read it through `Config` (`rt.c.<NAME>` in services and apps), not through `process.env`. The web app and the sync agent are the exception: they do not load `Config`.
-5. Add it with a comment and a dev value to [.env.example](../../.env.example), to the configuration table in [docs/ARCHITECTURE.md](../ARCHITECTURE.md) ("Betrieb"), and to [Configuration](03-configuration.md).
+5. Add it with a comment and a dev value to [.env.example](../../.env.example) and to [Configuration](03-configuration.md).
 
 ### Add an API route
 

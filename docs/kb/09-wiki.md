@@ -7,7 +7,7 @@ language: en
 
 # Wiki
 
-The built-in wiki holds knowledge that has no other source. People and AI agents can write there. It does not replace BookStack or Confluence; those stay sources (README). All access goes through one service, so the web UI, the REST API and the MCP tools follow the same rules ("one wiki path", [ARCHITECTURE.md](../ARCHITECTURE.md)).
+The built-in wiki holds knowledge that has no other source. People and AI agents can write there. It does not replace BookStack or Confluence; those stay sources (README). All access goes through one service, so the web UI, the REST API and the MCP tools follow the same rules ("one wiki path").
 
 | Part                | Files                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

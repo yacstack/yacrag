@@ -7,7 +7,7 @@ language: en
 
 # Search and retrieval
 
-yacRag has one search path. The REST API, the MCP server, the chat and the research function all call the same service function, which calls the same retriever. There is no second search implementation (rule in [ARCHITECTURE.md](../ARCHITECTURE.md): "one search path, one wiki path, one rights path").
+yacRag has one search path. The REST API, the MCP server, the chat and the research function all call the same service function, which calls the same retriever. There is no second search implementation (rule of the design: "one search path, one wiki path, one rights path").
 
 | Layer     | File                                                    | Role                                                                                             |
 | --------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |

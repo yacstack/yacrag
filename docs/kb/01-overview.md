@@ -11,7 +11,7 @@ yacRag ("Wissensplattform") is a source-available knowledge platform with retrie
 
 yacRag is published by efec AG under the yacRag License: free for use inside your own organization, and for public universities including their projects and operation in university data centres; hosting it for others, reselling it, processing customers' data as a paid service or renaming it needs a commercial license.
 
-Requirements live in [PRD.md](../PRD.md), the technical design in [ARCHITECTURE.md](../ARCHITECTURE.md) (both German). This knowledge base explains the running code in English, one topic per file.
+Requirements and the technical design live in internal documents (German, not published); code comments and this knowledge base refer to their IDs (`FR-…`, `NFR-…`, decision IDs). This knowledge base explains the running code in English, one topic per file.
 
 ## What one instance contains
 
@@ -42,7 +42,7 @@ flowchart LR
 | `apps/api`        | 3011 | REST API, login, chat streaming, wiki, push API, administration; runs the migrations and the first-start seed                         |
 | `apps/worker`     | –    | Background jobs: syncs, ingest, group sync, cleanup, retention, tasks                                                                 |
 | `apps/mcp`        | 3012 | MCP server (Streamable HTTP at `/mcp`)                                                                                                |
-| `apps/sync-agent` | –    | CLI `yacrag-agent` that pushes local folders and Obsidian vaults                                                                          |
+| `apps/sync-agent` | –    | CLI `yacrag-agent` that pushes local folders and Obsidian vaults                                                                      |
 | `packages/*`      | –    | Shared libraries: `services` (business logic used by api, mcp and worker), `core`, `connectors`, `auth`, `db-rag`, `db-app`, `shared` |
 
 Details: [Repository layout](02-repository.md).

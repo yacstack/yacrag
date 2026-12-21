@@ -132,7 +132,7 @@ FR-CHT-10, FR-DOC-05.
 - Deletes chats (and their messages) whose `updated_at` is older than the retention period. The period is `chatRetentionDays` from the instance settings (Administration → Settings, 1-3650 days, default 30).
 - Deletes drafts whose expiry has passed, with their S3 files. A draft expires 30 days after its last change (`DRAFT_DAYS`).
 
-Note: The code reads `settings.chatRetentionDays ?? CHAT_RETENTION_DAYS`. The settings defaults (`SETTINGS_DEFAULTS` in [admin.ts](../../packages/services/src/admin.ts)) always contain 30, so the environment variable `CHAT_RETENTION_DAYS` has no effect. [ARCHITECTURE.md](../ARCHITECTURE.md) lists it as the retention setting.
+Note: The code reads `settings.chatRetentionDays ?? CHAT_RETENTION_DAYS`. The settings defaults (`SETTINGS_DEFAULTS` in [admin.ts](../../packages/services/src/admin.ts)) always contain 30, so the environment variable `CHAT_RETENTION_DAYS` has no effect. The design document lists it as the retention setting.
 
 Note: The queue comment in [jobs.ts](../../packages/db-rag/src/jobs.ts) says "expired drafts and chat uploads"; the handler deletes old chats and expired drafts.
 

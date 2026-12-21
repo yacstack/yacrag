@@ -81,7 +81,7 @@ Each connector declares a mode:
 
 A run is "full" when the job says `full: true` (manual full resync) or the connector is `snapshot`. A full run starts with cursor `null`; a delta run reads the cursor from `sync_state.cursor`. Connectors emit `cursor` events (Git: commit SHA, SharePoint: JSON of one deltaLink per drive). The worker stores the last cursor at the end of a successful run (FR-CON-11).
 
-Note: [ARCHITECTURE.md](../ARCHITECTURE.md) says documents, chunks and cursor are written in one transaction. In the code each document has its own transaction, and the cursor is written once at the end of the run on the lock connection (`setCursor(lock, …)` in [jobs.ts](../../apps/worker/src/jobs.ts)). A run that breaks off keeps the documents it already stored and restarts from the old cursor.
+Note: the design document says documents, chunks and cursor are written in one transaction. In the code each document has its own transaction, and the cursor is written once at the end of the run on the lock connection (`setCursor(lock, …)` in [jobs.ts](../../apps/worker/src/jobs.ts)). A run that breaks off keeps the documents it already stored and restarts from the old cursor.
 
 ### 3. Version check ("unchanged")
 

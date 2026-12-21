@@ -38,8 +38,7 @@ The Docker image ships this folder, and the API imports it into the wiki space â
 
 - [README.md](../../README.md): quick start
 - [docs/howtos/README.md](../howtos/README.md): step-by-step guides for setting up and running an instance
-- [docs/PRD.md](../PRD.md): requirements with IDs (German)
-- [docs/ARCHITECTURE.md](../ARCHITECTURE.md): design and rules (German)
+- Requirements and design: internal documents (German, not published); their IDs are explained in the [glossary](glossary.md)
 - [CHANGELOG.md](../../CHANGELOG.md): changes
 
 ## Keeping it current

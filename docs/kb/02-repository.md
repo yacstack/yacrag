@@ -17,7 +17,7 @@ yacRag is a TypeScript monorepo managed with pnpm workspaces (decision A2). It r
 | `packages/`              | Shared libraries: `shared`, `core`, `db-rag`, `db-app`, `auth`, `connectors`, `services`                                                                                                     |
 | `docker/`                | `app.Dockerfile` (api, worker, mcp), `web.Dockerfile`, `postgres/` (Postgres 18 with pgvector and pg_textsearch), `keycloak/realm-kb.json` (dev realm), `s3/s3.json` (SeaweedFS credentials) |
 | `scripts/`               | `build-app.mjs` (esbuild bundle per Node app), `smoke.sh` (end-to-end check)                                                                                                                 |
-| `docs/`                  | `PRD.md` (requirements), `ARCHITECTURE.md` (architecture and rules, German), `prototype/` (HTML UI prototype), `kb/` (this documentation)                                          |
+| `docs/`                  | `PRD.md` (requirements), `ARCHITECTURE.md` (architecture and rules, German), `prototype/` (HTML UI prototype), `kb/` (this documentation)                                                    |
 | `docker-compose.dev.yml` | Local services for development, see [Development](17-development.md)                                                                                                                         |
 | `docker-compose.yml`     | One tenant stack for operation, see [Operations](16-operations.md)                                                                                                                           |
 | `.env.example`           | All configuration variables with dev values, see [Configuration](03-configuration.md)                                                                                                        |
@@ -26,13 +26,13 @@ The workspace members are declared in [pnpm-workspace.yaml](../../pnpm-workspace
 
 ## Apps
 
-| App                                      | Package          | Port              | Purpose                                                                                                                                                         |
-| ---------------------------------------- | ---------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App                                      | Package              | Port              | Purpose                                                                                                                                                         |
+| ---------------------------------------- | -------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [apps/api](../../apps/api)               | `@yacrag/api`        | 3011 (`API_PORT`) | Hono REST API: login, search, documents, wiki, push API, chat streaming (SSE), drafts, administration, OpenAPI under `/api/docs`. Runs the migrations at start. |
 | [apps/web](../../apps/web)               | `@yacrag/web`        | 3010              | TanStack Start UI (React 19, Vite, Tailwind CSS 4, shadcn/ui). Never touches a database; forwards `/api/*` to the API.                                          |
 | [apps/mcp](../../apps/mcp)               | `@yacrag/mcp`        | 3012 (`MCP_PORT`) | MCP server (Streamable HTTP under `/mcp`): tools, skills, tasks.                                                                                                |
 | [apps/worker](../../apps/worker)         | `@yacrag/worker`     | none              | pg-boss consumer: connector syncs, ingest, group sync, clean-up, retention, tasks. Runs text extraction in worker threads.                                      |
-| [apps/sync-agent](../../apps/sync-agent) | `@yacrag/sync-agent` | none              | CLI `yacrag-agent` that pushes a local folder or Obsidian vault into a source of type `agent`.                                                                      |
+| [apps/sync-agent](../../apps/sync-agent) | `@yacrag/sync-agent` | none              | CLI `yacrag-agent` that pushes a local folder or Obsidian vault into a source of type `agent`.                                                                  |
 
 Entry points: each Node app starts from `src/main.ts`. The API has a second entry, [apps/api/src/migrate.ts](../../apps/api/src/migrate.ts), which only runs the migrations (`pnpm db:migrate`).
 
@@ -73,11 +73,11 @@ flowchart TD
   dbapp --> shared
 ```
 
-Note: [docs/ARCHITECTURE.md](../ARCHITECTURE.md) shows the apps depending only on `services`. In the code the apps also import lower packages directly: `apps/api` imports `auth`, `connectors`, `core`, `db-app`, `db-rag` and `shared`; `apps/mcp` imports `auth`, `core`, `db-rag` and `shared`; `apps/worker` imports `auth`, `connectors`, `core`, `db-rag` and `shared`. No package imports an app, and no lower package imports `services`.
+Note: the design document shows the apps depending only on `services`. In the code the apps also import lower packages directly: `apps/api` imports `auth`, `connectors`, `core`, `db-app`, `db-rag` and `shared`; `apps/mcp` imports `auth`, `core`, `db-rag` and `shared`; `apps/worker` imports `auth`, `connectors`, `core`, `db-rag` and `shared`. No package imports an app, and no lower package imports `services`.
 
 ### Rules behind the graph
 
-These rules come from [docs/ARCHITECTURE.md](../ARCHITECTURE.md), section "Repository".
+These rules come from the design document, section "Repository".
 
 | Rule                                                                                                                | Why                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -99,8 +99,8 @@ Note: two places in the apps run SQL directly: the health check in [apps/api/src
 | Script                                        | Command                                          | Purpose                                       |
 | --------------------------------------------- | ------------------------------------------------ | --------------------------------------------- |
 | `dev`                                         | `pnpm --parallel --filter "./apps/*" dev`        | All apps in watch mode                        |
-| `dev:api`, `dev:worker`, `dev:mcp`, `dev:web` | `pnpm --filter @yacrag/<app> dev`                    | One app in watch mode                         |
-| `start:web`                                   | `pnpm --filter @yacrag/web start`                    | Built web app                                 |
+| `dev:api`, `dev:worker`, `dev:mcp`, `dev:web` | `pnpm --filter @yacrag/<app> dev`                | One app in watch mode                         |
+| `start:web`                                   | `pnpm --filter @yacrag/web start`                | Built web app                                 |
 | `build`                                       | `pnpm -r build`                                  | Build every package that has a `build` script |
 | `typecheck`                                   | `pnpm -r typecheck`                              | `tsc` in every package                        |
 | `test`                                        | `pnpm -r test`                                   | Vitest in every package                       |
@@ -110,7 +110,7 @@ Note: two places in the apps run SQL directly: the health check in [apps/api/src
 | `db:up`                                       | `docker compose -f docker-compose.dev.yml up -d` | Dev services                                  |
 | `db:up:mysql`                                 | same with `--profile mysql`                      | Dev services plus MySQL                       |
 | `db:down`                                     | `docker compose -f docker-compose.dev.yml down`  | Stop dev services                             |
-| `db:migrate`                                  | `pnpm --filter @yacrag/api migrate`                  | Run migrations without starting the API       |
+| `db:migrate`                                  | `pnpm --filter @yacrag/api migrate`              | Run migrations without starting the API       |
 
 Per app, `dev` runs `tsx watch --env-file-if-exists=../../.env src/main.ts` (the web app runs Vite on port 3010 with the same `.env`). So the root `.env` is loaded in development.
 
