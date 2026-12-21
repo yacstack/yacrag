@@ -146,7 +146,7 @@ async function imageText(raw: RawDocument, filetype: Filetype, ctx: PipelineCont
     const { data, body } = parseFrontmatter(ctx.existingSidecar);
     // A sidecar is current when it belongs to this image version, or a person corrected it (edited: true).
     if (data.derivedFromVersion === raw.version || data.edited === true) {
-      return { ...emptyExtract(`sidecar:${String(data.ocrEngine ?? 'manual')}`), text: body, sections: [{ text: body, kind: 'paragraph' }] };
+      return withOcrLanguage({ ...emptyExtract(`sidecar:${String(data.ocrEngine ?? 'manual')}`), text: body, sections: [{ text: body, kind: 'paragraph' }] }, sidecarText(body));
     }
   }
   const mime = mimeOf(filetype);
@@ -154,7 +154,23 @@ async function imageText(raw: RawDocument, filetype: Filetype, ctx: PipelineCont
   const md = sidecarMarkdown({ imageKey: raw.externalId, etag: raw.version, engine: ctx.ocr.name, text, description });
   if (ctx.writeSidecar) await ctx.writeSidecar(raw.externalId, md);
   const body = parseFrontmatter(md).body;
-  return { ...emptyExtract(`ocr:${ctx.ocr.name}`), text: body, sections: [{ text: body, kind: 'paragraph' }] };
+  return withOcrLanguage({ ...emptyExtract(`ocr:${ctx.ocr.name}`), text: body, sections: [{ text: body, kind: 'paragraph' }] }, text);
+}
+
+/** The recognised text of a sidecar body: the section `## Text` without the German headings and the description. */
+export function sidecarText(body: string): string {
+  const m = /^## Text\n+([\s\S]*?)(?=\n## |$)/m.exec(body);
+  const text = (m?.[1] ?? '').trim();
+  return text === '_Kein Text erkannt._' ? '' : text;
+}
+
+/**
+ * The language of an image is the language of the text in it. Detected on the whole sidecar, its German headings and
+ * description would make an English slide German, and keywords and summary would follow.
+ */
+function withOcrLanguage(extracted: Extracted, ocrText: string): Extracted {
+  const language = detectLanguage(ocrText);
+  return language === 'und' ? extracted : { ...extracted, frontmatter: { ...extracted.frontmatter, language } };
 }
 
 /** `75` → `01:15`, `3725` → `1:02:05`. */
@@ -247,7 +263,7 @@ export async function processDocument(raw: RawDocument, ctx: PipelineContext): P
 
   // Tags: from the source (frontmatter, SharePoint, BookStack, inline #tags) plus keywords of the language model.
   const sourceTags = [...new Set([...asList(mapped.tags), ...(raw.sourceTags ?? []), ...asList(fm.inlineTags)])];
-  const { tags, unmapped } = await ctx.tagger.tag({ title, text, sourceTags, workspaceIds: ctx.connector.workspaceIds, instructions: ctx.prompts?.keywords });
+  const { tags, unmapped } = await ctx.tagger.tag({ title, text, sourceTags, workspaceIds: ctx.connector.workspaceIds, instructions: ctx.prompts?.keywords, language });
 
   const keywords = [...new Set([...asList(mapped.keywords), ...extracted.keywords])].slice(0, 50);
   const documentType =
@@ -273,7 +289,7 @@ export async function processDocument(raw: RawDocument, ctx: PipelineContext): P
   const pieces = text.trim() ? await chunkDocument(extracted, strategy, choice.params, embed) : [];
   const vectors = await embedReusing(pieces.map((p) => p.content), ctx.embedder, ctx.reuseEmbeddings);
 
-  const summary = typeof mapped.summary === 'string' ? mapped.summary.slice(0, 2000) : await summarize(ctx.llm, title, text, ctx.prompts?.summary);
+  const summary = typeof mapped.summary === 'string' ? mapped.summary.slice(0, 2000) : await summarize(ctx.llm, title, text, ctx.prompts?.summary, language);
   const now = new Date().toISOString();
   const tagList: Tag[] = tags;
 

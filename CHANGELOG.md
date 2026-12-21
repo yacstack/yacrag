@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.8] – 2026-12-21
+
+### Added
+
+- **Walkthrough of every screen:** [docs/howtos/walkthrough.md](docs/howtos/walkthrough.md) tours the web app with a screenshot of every page, from sign-in, chat, search, documents, media and wiki to every administration page and the instance settings, on a demo instance of the fictional company Acme. Linked from the README's link bar and the [how-to index](docs/howtos/README.md).
+- **Claude and Codex guide:** [docs/howtos/claude-codex.md](docs/howtos/claude-codex.md) connects claude.ai, Claude Desktop, Claude Code and OpenAI Codex (CLI, IDE extension, app) through the MCP server with a personal MCP key: the key in the URL for claude.ai, `claude mcp add` or a shared `.mcp.json` with `${YACRAG_MCP_KEY}` for Claude Code, `codex mcp add --bearer-token-env-var` or `~/.codex/config.toml` for Codex, plus timeouts for `research` and a troubleshooting table. Linked from [12-mcp.md](docs/kb/12-mcp.md#connecting-clients).
+
+### Changed
+
+- **Keywords and summaries in the document's language:** The prompts for keywords and summaries now end with an explicit answer language from the detected document language ("Antworte auf Englisch."), so English documents get English keywords and summaries although the prompt frame is German; with language `und` the line is left out. The image description from OCR follows the language of the text in the image. Documents indexed before keep their keywords and summary until they are re-tagged or indexed again. Code in [ai.ts](packages/core/src/ai.ts), docs in [05-ingest-pipeline.md](docs/kb/05-ingest-pipeline.md).
+- **README overview:** A tl;dr list of all features with links, a link to the walkthrough, an updated architecture diagram (validation, transcription, knowledge bases, reranker) and a link to licenses and offers for commercial use.
+
+### Fixed
+
+- **Language of images:** An image's language now comes from the text OCR found in it, not from the whole sidecar, whose German headings and description made every image German. Code in [pipeline.ts](packages/core/src/pipeline.ts).
+
 ## [0.2.7] – 2026-12-18
 
 ### Changed

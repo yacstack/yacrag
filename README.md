@@ -6,7 +6,7 @@
 
 Your organisation's knowledge, searchable for people and AI assistants
 
-**[Setup](docs/howtos/setup.md)** · [Docs](docs/kb/README.md) · [Concepts](#concepts) · [Operations](#operations) · [Roadmap](#roadmap)
+**[Setup](docs/howtos/setup.md)** · [Features](#tldr) · [Walkthrough](docs/howtos/walkthrough.md) · [Docs](docs/kb/README.md) · [Concepts](#concepts) · [Operations](#operations) · [Roadmap](#roadmap) · [Commercial use](https://efec.de/products/yacrag)
 
 <img src="yacrag-hero.png" alt="yacRag: a chat answer with numbered sources" width="100%">
 
@@ -14,12 +14,30 @@ Your organisation's knowledge, searchable for people and AI assistants
 
 Sources are synced on a schedule, answers cite their sources, a built-in wiki holds what has no other home, and AI clients connect through MCP. One instance per customer.
 
+## tl;dr
+
+- **Search:** hybrid BM25 + vector search in Postgres, optional reranker. [Search](docs/kb/07-search.md)
+- **Knowledge bases:** chat and search within a chosen set of sources.
+- **Wiki:** Markdown pages with links and versions, for people and AI agents. [Wiki](docs/kb/09-wiki.md)
+- **Sources:** SharePoint, BookStack, Moodle, Nextcloud/WebDAV, websites, S3, Git, folders, Obsidian, uploads, push API. [Connectors](docs/kb/06-connectors.md)
+- **Ingest:** OCR, audio and video transcription, smart chunking, AI keywords. [Pipeline](docs/kb/05-ingest-pipeline.md)
+- **Chat:** answers with cited sources, deep research. [Chat](docs/kb/08-chat-research-drafts.md)
+- **File validation:** fake, encrypted, macro and executable files are blocked.
+- **Separated workspaces:** own sources, wiki and admins per team; members only see their own. [Workspace](#workspace)
+- **Single sign-on:** Entra ID or Keycloak (also Shibboleth), memberships from IdP groups. [Keycloak](docs/howtos/keycloak-sso.md), [Entra ID](docs/howtos/entra-sso.md)
+- **Roles:** member, workspace admin, tenant admin, super admin; audit log of every write. [Roles](docs/kb/10-auth-and-permissions.md#roles)
+- **MCP server:** for Claude, ChatGPT, Copilot, VS Code and Open WebUI. [MCP](docs/kb/12-mcp.md)
+- **API:** REST and push API with scoped service keys. [REST API](docs/kb/11-rest-api.md)
+- **Models:** OpenAI or any compatible endpoint, e.g. LiteLLM. [LiteLLM](docs/howtos/litellm.md)
+- **Interface:** German and English, light and dark, own name and colours.
+- **Operations:** one instance per customer, Docker Compose. [Operations](docs/kb/16-operations.md)
+
 ## Abstract
 
 yacRag gathers an organisation's knowledge in one place and makes it searchable for people and AI assistants. Sources such as SharePoint, BookStack, Moodle, Nextcloud and other WebDAV servers, websites, S3 buckets, folders, Git repositories and Obsidian vaults are synced on a schedule. Their documents are split into chunks, tagged and indexed for hybrid search (BM25 plus vectors) in Postgres. Users search, chat with answers that cite their sources, and write their own pages in a built-in wiki. External AI clients (Claude, ChatGPT, Copilot) use the same knowledge through an MCP server, and other systems can push documents in through an API. Access is controlled by workspaces, whose members come from groups in the company's identity provider (Entra ID or Keycloak). Each customer gets its own instance with its own databases, storage and login, so customer data is never mixed.
 
 - Technical documentation (architecture, data model, connectors, search, MCP, operations): [docs/kb/](docs/kb/README.md)
-- How-tos (setup, SSO, databases, LiteLLM, RAG tuning): [docs/howtos/](docs/howtos/README.md)
+- How-tos (setup, walkthrough of every screen, SSO, databases, Open WebUI, Claude and Codex, LiteLLM, RAG tuning): [docs/howtos/](docs/howtos/README.md)
 - API reference of the running instance: `/api/docs` (OpenAPI at `/api/openapi.json`)
 
 ## Development
@@ -53,11 +71,14 @@ ADMIN_PASSWORD=dev-local-admin-password scripts/smoke.sh   # end-to-end against 
 
 ```mermaid
 flowchart LR
-  Src[Sources<br/>SharePoint, BookStack, Moodle, WebDAV,<br/>web, S3, folder, Git, sync agent] -->|sync| Ingest
-  Push[Push API] --> Ingest
+  Src[Sources<br/>SharePoint, BookStack, Moodle,<br/>Nextcloud/WebDAV, websites, S3,<br/>Git, folders, Obsidian, sync agent] -->|sync| Ingest
+  Up[Uploads<br/>Push API] --> Ingest
   Wiki[Wiki] -->|on save| Ingest
-  Ingest[Ingest<br/>extract, OCR, chunk,<br/>embed, tag] --> Index[(Index<br/>per workspace)]
-  Index --> Search & Chat & MCP[MCP server]
+  Ingest[Ingest<br/>validate, extract, OCR,<br/>transcribe, chunk,<br/>embed, AI keywords] --> Index[(Index<br/>per workspace<br/>BM25 + vectors)]
+  Index --> KB[Knowledge bases<br/>optional filter]
+  KB --> Search[Search<br/>hybrid, reranker]
+  KB --> Chat[Chat<br/>cited sources,<br/>deep research]
+  KB --> MCP[MCP server<br/>REST API]
 ```
 
 ### Instance (tenant)
@@ -70,12 +91,12 @@ A workspace is a team area inside an instance and the only unit of access. Every
 
 Membership is not maintained in yacRag. A **group mapping** (Administration → Users → Groups) links an IdP group to a workspace and a role. The **group sync** compares memberships with Entra ID or Keycloak every 15 minutes, so removing someone from a group takes effect without a new login. Users without a matching group get no workspace (deny by default).
 
-| Role | Can |
-|---|---|
-| Member | Search, chat, use MCP, read and write wiki pages |
+| Role            | Can                                                                                                                                                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Member          | Search, chat, use MCP, read and write wiki pages                                                                                                                                                                                                |
 | Workspace admin | Plus connect external sources (public addresses only, see [Sources of workspace admins](#sources-of-workspace-admins)), assign sources, manage wiki spaces, correct tags, start syncs and re-indexing, create service keys for their workspaces |
-| Tenant admin | Plus server folders, sources in the internal network, the platform's S3 keys, workspaces, group mappings, skills, all service keys, view the audit log |
-| Super admin | Everything in every workspace; only the local admin (`ADMIN_USER`), for first setup and IdP outages |
+| Tenant admin    | Plus server folders, sources in the internal network, the platform's S3 keys, workspaces, group mappings, skills, all service keys, view the audit log                                                                                          |
+| Super admin     | Everything in every workspace; only the local admin (`ADMIN_USER`), for first setup and IdP outages                                                                                                                                             |
 
 ### Source (connector)
 
@@ -137,6 +158,7 @@ Every write action (UI, API, MCP, service key) is recorded in the audit log with
 ### Hybrid search
 
 Every search builds two ranked lists of chunks:
+
 - **Meaning (vectors):** chunks whose embedding is close to the question's. This finds "holiday request" for "Urlaub beantragen" and other paraphrases.
 - **Wording (BM25):** chunks that contain the words of the question. This finds rare terms, product names, error codes and IDs that embeddings blur.
 
@@ -150,14 +172,14 @@ A chunk found high up in both lists wins. A chunk found in only one list can sti
 
 Tenant admins set these values under **Administration → Settings → Hybrid search**. They apply to search, chat, research and MCP.
 
-| Value | Default | What it does | Raise it when … |
-|---|---|---|---|
-| Weight of meaning | 1 | How much the vector list counts; 0 switches it off | questions are phrased differently from the documents |
-| Weight of wording | 1 | How much the BM25 list counts; 0 switches it off | people search for exact terms, names or numbers |
-| RRF constant k | 60 | Small k: rank 1 counts far more than rank 10. Large k: ranks count more evenly | results jump around too much for small differences |
-| Candidates per list | 40 | How many hits each list fetches before merging (at least as many as shown) | good documents are missing further down |
-| Guaranteed top ranks | 2 | The first ranks of each list always make the result, even if they are absent from the other list | a clear exact match gets lost |
-| Minimum similarity | 0 | Vector hits less similar than this are dropped (the chat always uses at least 0.30) | weak, unrelated hits show up |
+| Value                | Default | What it does                                                                                     | Raise it when …                                      |
+| -------------------- | ------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| Weight of meaning    | 1       | How much the vector list counts; 0 switches it off                                               | questions are phrased differently from the documents |
+| Weight of wording    | 1       | How much the BM25 list counts; 0 switches it off                                                 | people search for exact terms, names or numbers      |
+| RRF constant k       | 60      | Small k: rank 1 counts far more than rank 10. Large k: ranks count more evenly                   | results jump around too much for small differences   |
+| Candidates per list  | 40      | How many hits each list fetches before merging (at least as many as shown)                       | good documents are missing further down              |
+| Guaranteed top ranks | 2       | The first ranks of each list always make the result, even if they are absent from the other list | a clear exact match gets lost                        |
+| Minimum similarity   | 0       | Vector hits less similar than this are dropped (the chat always uses at least 0.30)              | weak, unrelated hits show up                         |
 
 **Try values before saving them.** On the search page, admins open **Fine-tuning** next to the search button. Moving a slider runs the search again with the new values, for that person only. Each hit then shows how its rank moved against the current default: ▲ moved up, ▼ moved down, "new" was not in the default result. The hit count line shows how many default hits dropped out. Clicking a hit shows its points from each list. When the results look better, tenant admins click **Save as default**.
 
@@ -165,9 +187,10 @@ Integrations can pass the same values for a single request: `POST /api/search` w
 
 ### Reranker
 
-The hybrid search scores the question and each chunk separately and then merges ranks. A **reranker** (cross-encoder) reads the question and a chunk **together** and gives the pair a relevance from 0 to 1. It can tell a chunk that is *about* a topic from one that mentions it in passing.
+The hybrid search scores the question and each chunk separately and then merges ranks. A **reranker** (cross-encoder) reads the question and a chunk **together** and gives the pair a relevance from 0 to 1. It can tell a chunk that is _about_ a topic from one that mentions it in passing.
 
 It is optional and off by default. With a reranker configured, each search:
+
 1. fetches 3 × the needed hits from the hybrid search (at least 30, at most 100),
 2. sends them with the question to `POST {RERANK_BASE_URL}/rerank` (Cohere format, as LiteLLM, Infinity, vLLM and Jina offer it),
 3. keeps the best hits in the reranker's order and drops those below `RERANK_MIN_SCORE`,
@@ -201,13 +224,13 @@ RERANK_MIN_SCORE=0                      # raise later, e.g. 0.1, once you have s
 
 ## Structure
 
-| App | Port | Purpose |
-|---|---|---|
-| `apps/web` | 3010 | UI (TanStack Start); proxies `/api/*` to the API |
-| `apps/api` | 3011 | REST, login, chat streaming, wiki, push API, administration; runs the migrations |
-| `apps/worker` | – | pg-boss: syncs, ingest, group sync, cleanup, retention, tasks |
-| `apps/mcp` | 3012 | MCP server (spec 2026-07-28, Streamable HTTP, `/mcp`) |
-| `apps/sync-agent` | – | CLI `yacrag-agent` for local folders and Obsidian |
+| App               | Port | Purpose                                                                          |
+| ----------------- | ---- | -------------------------------------------------------------------------------- |
+| `apps/web`        | 3010 | UI (TanStack Start); proxies `/api/*` to the API                                 |
+| `apps/api`        | 3011 | REST, login, chat streaming, wiki, push API, administration; runs the migrations |
+| `apps/worker`     | –    | pg-boss: syncs, ingest, group sync, cleanup, retention, tasks                    |
+| `apps/mcp`        | 3012 | MCP server (spec 2026-07-28, Streamable HTTP, `/mcp`)                            |
+| `apps/sync-agent` | –    | CLI `yacrag-agent` for local folders and Obsidian                                |
 
 Databases: RAG and jobs always in Postgres 18 with pgvector and pg_textsearch; app data in Postgres 18 or MySQL ≥ 9, selected via `APP_DATABASE_URL`. Files (wiki, drafts, push and agent uploads, source copies) in S3, see [S3 storage](#s3-storage).
 
@@ -270,28 +293,28 @@ Then in yacRag: Administration → Sources → Add source → Moodle, enter the 
 
 Every instance needs one S3 bucket (AWS, Hetzner Object Storage, MinIO, SeaweedFS …). Several instances may share a bucket as long as each has its own `S3_PREFIX`.
 
-| Variable | Meaning |
-|---|---|
-| `S3_ENDPOINT` | Empty for AWS, else the endpoint URL (e.g. `https://fsn1.your-objectstorage.com`) |
-| `S3_REGION` | Default `us-east-1` |
-| `S3_BUCKET` | Bucket name |
-| `S3_PREFIX` | Folder of this instance; one per tenant and stage, so dev and prod never share objects |
-| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Credentials with read, write, list and delete on the prefix |
-| `S3_FORCE_PATH_STYLE` | `true` for MinIO and SeaweedFS |
-| `S3_CREATE_BUCKET` | Create the bucket at start if it is missing (always on in `dev` and `test`) |
+| Variable                         | Meaning                                                                                |
+| -------------------------------- | -------------------------------------------------------------------------------------- |
+| `S3_ENDPOINT`                    | Empty for AWS, else the endpoint URL (e.g. `https://fsn1.your-objectstorage.com`)      |
+| `S3_REGION`                      | Default `us-east-1`                                                                    |
+| `S3_BUCKET`                      | Bucket name                                                                            |
+| `S3_PREFIX`                      | Folder of this instance; one per tenant and stage, so dev and prod never share objects |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Credentials with read, write, list and delete on the prefix                            |
+| `S3_FORCE_PATH_STYLE`            | `true` for MinIO and SeaweedFS                                                         |
+| `S3_CREATE_BUCKET`               | Create the bucket at start if it is missing (always on in `dev` and `test`)            |
 
 What the platform stores under the prefix:
 
-| Prefix | Content |
-|---|---|
-| `wiki/` | Wiki pages (one Markdown file per version) and uploaded files |
-| `drafts/` | AI drafts from the chat, deleted after `DRAFT_DAYS` |
-| `api/<workspace>/` | Files from the push API |
-| `uploads/<workspace>/` | Files uploaded on the media page |
-| `agent/<source>/` | Uploads from the sync agent |
-| `copies/<source>/` | Originals of sources with „Kopie im System speichern“ (`keepCopy`); they follow the source and are deleted when the option is switched off |
+| Prefix                 | Content                                                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `wiki/`                | Wiki pages (one Markdown file per version) and uploaded files                                                                              |
+| `drafts/`              | AI drafts from the chat, deleted after `DRAFT_DAYS`                                                                                        |
+| `api/<workspace>/`     | Files from the push API                                                                                                                    |
+| `uploads/<workspace>/` | Files uploaded on the media page                                                                                                           |
+| `agent/<source>/`      | Uploads from the sync agent                                                                                                                |
+| `copies/<source>/`     | Originals of sources with „Kopie im System speichern“ (`keepCopy`); they follow the source and are deleted when the option is switched off |
 
-Image sidecars of an S3 *source* are written next to the image in that source's bucket, not under the prefix. An S3 source can use the platform's credentials instead of its own (`platformCredentials`); the platform bucket itself cannot be a source.
+Image sidecars of an S3 _source_ are written next to the image in that source's bucket, not under the prefix. An S3 source can use the platform's credentials instead of its own (`platformCredentials`); the platform bucket itself cannot be a source.
 
 The index can be rebuilt from the sources; wiki, drafts and uploads cannot. Back up the prefix together with the databases.
 
@@ -344,8 +367,8 @@ Status as of December 2026.
 
 All new connectors start as **experimental** until they have been proven in production. Only super admins see and set up experimental connectors.
 
-| Connector | Covers |
-|---|---|
+| Connector    | Covers                                                            |
+| ------------ | ----------------------------------------------------------------- |
 | Google Drive | Shared drives of Google Workspace, Google Docs, Sheets and Slides |
 
 ### Planned: LLM keys per workspace and user
@@ -446,12 +469,12 @@ erDiagram
 
 ## Logos and colours
 
-| | File | Use |
-|---|---|---|
-| <img src="apps/web/public/yacrag-logo.svg" alt="yacRag" height="40"> | [apps/web/public/yacrag-logo.svg](apps/web/public/yacrag-logo.svg) | yacRag with the yak, for light backgrounds: teal 500 (`#009394`), ink (`#1f2a2e`) |
-| <img src="apps/web/public/yacrag-logo-dark.svg" alt="yacRag (dark)" height="40"> | [apps/web/public/yacrag-logo-dark.svg](apps/web/public/yacrag-logo-dark.svg) | yacRag with the yak, for dark backgrounds (horns and face in white) |
-| <img src="apps/web/public/favicon.svg" alt="yak" height="40"> | [apps/web/public/favicon.svg](apps/web/public/favicon.svg) | The yak alone (favicon; switches to the dark variant with the system theme) |
-| <img src="apps/web/public/yacstack-logo.svg" alt="yacStack" height="40"> | [apps/web/public/yacstack-logo.svg](apps/web/public/yacstack-logo.svg) | yacStack, teal 500 (`#009394`) |
+|                                                                                  | File                                                                         | Use                                                                               |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| <img src="apps/web/public/yacrag-logo.svg" alt="yacRag" height="40">             | [apps/web/public/yacrag-logo.svg](apps/web/public/yacrag-logo.svg)           | yacRag with the yak, for light backgrounds: teal 500 (`#009394`), ink (`#1f2a2e`) |
+| <img src="apps/web/public/yacrag-logo-dark.svg" alt="yacRag (dark)" height="40"> | [apps/web/public/yacrag-logo-dark.svg](apps/web/public/yacrag-logo-dark.svg) | yacRag with the yak, for dark backgrounds (horns and face in white)               |
+| <img src="apps/web/public/favicon.svg" alt="yak" height="40">                    | [apps/web/public/favicon.svg](apps/web/public/favicon.svg)                   | The yak alone (favicon; switches to the dark variant with the system theme)       |
+| <img src="apps/web/public/yacstack-logo.svg" alt="yacStack" height="40">         | [apps/web/public/yacstack-logo.svg](apps/web/public/yacstack-logo.svg)       | yacStack, teal 500 (`#009394`)                                                    |
 
 All files are served by the web app (`/yacrag-logo.svg`, `/yacrag-logo-dark.svg`, `/yacstack-logo.svg`, `/favicon.svg`). In the app the yak is drawn by `apps/web/src/components/logo.tsx`: its fur takes the accent colour, so instance and knowledge-base branding recolour it. The colour palette (golden ratio from the logo teal, with coral and amber accents) is in [apps/web/src/palette.css](apps/web/src/palette.css) as CSS variables `--yr-<colour>-<step>`. The wordmark font is LINE Seed JP, self-hosted through `@fontsource/line-seed-jp`.
 
@@ -461,23 +484,23 @@ Source-available under the [yacRag License](LICENSE) by efec AG. It is modelled 
 
 - **Free:** use inside your own organization (companies, public bodies, universities, nonprofits), personal use, study and research. An instance may carry its own name as long as "yacRag" and the attribution notices stay visible.
 - **Public universities:** free for all of their tasks, including their projects (research, teaching, transfer, third-party funded) and operation in university data centres for one or more public universities (section 4e).
-- **Commercial license required:** hosting or SaaS for others, resale, embedding in a paid product, processing customers' data as a paid service, white label. See [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md), including an FAQ.
+- **Commercial license required:** hosting or SaaS for others, resale, embedding in a paid product, processing customers' data as a paid service, white label. Licenses and offers: [efec.de/products/yacrag](https://efec.de/products/yacrag). Details in [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md), including an FAQ.
 
 ### License FAQ
 
-| Question | Answer |
-| --- | --- |
-| We run yacRag for our own staff, also in production. Do we need a license? | No. Internal use is free for companies, public bodies, universities and nonprofits. |
-| We index our own documents, and they mention our customers (tickets, contracts, emails). | No license. These are your own business records. |
-| We are a public university. Do we need a license? | No. Teaching, study, research, administration and all projects (research, teaching, transfer, third-party funded, also with partners or against payment) are free, for staff, students, guests and project partners (section 4e). |
-| Our university data centre runs yacRag for several public universities. | No license, as long as the data centre belongs to a public university or is a shared data centre owned by public universities. |
-| We are a private university. | Internal use, teaching and research are free. Hosting for others or paid services need a license; section 4e covers public universities only. |
-| We are a consultancy and install yacRag on our customer's servers. | No license. You may charge for installation, configuration and support (section 4d). |
-| We host yacRag on our infrastructure for a customer. | License needed, also when yacRag itself is not on the invoice. This also applies to commercial hosting providers working for a university. |
-| We charge customers for indexing their documents or connecting their systems (for example their SharePoint). | License needed, also when yacRag runs only internally (section 4c). |
-| May our instance have its own name, such as "Company Knowledge"? | Yes, in the settings, as long as "yacRag" and the attribution notices stay visible. Replacing or hiding them needs a license. |
-| A university spin-off wants to use yacRag in its product. | License needed. Spin-offs are separate companies, not public universities. |
-| Not sure? | Ask before you start: [efec.de](https://efec.de). |
+| Question                                                                                                     | Answer                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| We run yacRag for our own staff, also in production. Do we need a license?                                   | No. Internal use is free for companies, public bodies, universities and nonprofits.                                                                                                                                               |
+| We index our own documents, and they mention our customers (tickets, contracts, emails).                     | No license. These are your own business records.                                                                                                                                                                                  |
+| We are a public university. Do we need a license?                                                            | No. Teaching, study, research, administration and all projects (research, teaching, transfer, third-party funded, also with partners or against payment) are free, for staff, students, guests and project partners (section 4e). |
+| Our university data centre runs yacRag for several public universities.                                      | No license, as long as the data centre belongs to a public university or is a shared data centre owned by public universities.                                                                                                    |
+| We are a private university.                                                                                 | Internal use, teaching and research are free. Hosting for others or paid services need a license; section 4e covers public universities only.                                                                                     |
+| We are a consultancy and install yacRag on our customer's servers.                                           | No license. You may charge for installation, configuration and support (section 4d).                                                                                                                                              |
+| We host yacRag on our infrastructure for a customer.                                                         | License needed, also when yacRag itself is not on the invoice. This also applies to commercial hosting providers working for a university.                                                                                        |
+| We charge customers for indexing their documents or connecting their systems (for example their SharePoint). | License needed, also when yacRag runs only internally (section 4c).                                                                                                                                                               |
+| May our instance have its own name, such as "Company Knowledge"?                                             | Yes, in the settings, as long as "yacRag" and the attribution notices stay visible. Replacing or hiding them needs a license.                                                                                                     |
+| A university spin-off wants to use yacRag in its product.                                                    | License needed. Spin-offs are separate companies, not public universities.                                                                                                                                                        |
+| Not sure?                                                                                                    | Ask before you start: [efec.de/products/yacrag](https://efec.de/products/yacrag).                                                                                                                                                 |
 
 ## Contributing
 

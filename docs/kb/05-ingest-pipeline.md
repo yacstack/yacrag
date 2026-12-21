@@ -113,23 +113,25 @@ Every file passes `validateFile` ([validate.ts](../../packages/core/src/validate
 
 The real type comes from the content, never from the name: [`file-type`](https://github.com/sindresorhus/file-type) reads the magic bytes and, for Office files, the content types inside the ZIP (A05). Content that reads as text (no NUL byte, under 1 % other control characters in the first 64 KB) is text, even if it starts with a short magic number like `BM` or `MZ` (a CSV with „BMW" in the first cell). Text becomes `md`, `txt`, `html` or `csv` by extension, then by the declared type, then `html` if it starts with `<!doctype html` or `<html`, else `txt`. Known types: `pdf docx xlsx pptx md html txt csv png jpg gif webp mp3 mp4 other`; `m4a` and `mov` count as `mp4`.
 
-| Finding                                  | Blocked when                                                                                                         |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `type.mismatch`                          | The extension names another type than the content (`.pdf` that is a PNG, `.txt` that is a GIF); text types agree with each other |
-| `type.mismatch_mime`                     | The declared MIME type names another type than the content. Generic types (`application/octet-stream` …) and unknown ones are no claim |
-| `type.svg`                               | `.svg` / `.svgz`, or text that starts like an SVG document                                                           |
-| `type.executable`, `type.archive`        | Executables (`exe`, `elf`, `msi`, `apk`, `jar` …), archives (`zip`, `rar`, `7z`, `gz` …)                             |
-| `type.unsupported`, `type.unknown_binary`| Any other binary type, or binary content without a known signature                                                   |
-| `text.encoding`                          | UTF-16 text (BOM `FF FE` / `FE FF`)                                                                                  |
-| `office.macros`                          | Macro-enabled Office files (`docm`, `xlsm`, `pptm` …), also when renamed to `.docx`                                   |
-| `office.encrypted`, `office.legacy`      | Password-protected OOXML (a CFB container with `EncryptedPackage`), legacy `doc`/`xls`/`ppt`/`msg`                   |
-| `zip.unsafe`                             | A ZIP over the [limits](#limits) or broken; checked before `file-type` opens it                                      |
-| `pdf.encrypted`                          | A `/Encrypt` entry (also written with `#xx` escapes), i.e. any password or permission protection                     |
-| `pdf.trailing_data`, `pdf.malformed`     | More than 32 bytes after the last `%%EOF` (e.g. a ZIP appended to the PDF), or no `%%EOF` at all                     |
+| Finding                                   | Blocked when                                                                                                                           |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `type.mismatch`                           | The extension names another type than the content (`.pdf` that is a PNG, `.txt` that is a GIF); text types agree with each other       |
+| `type.mismatch_mime`                      | The declared MIME type names another type than the content. Generic types (`application/octet-stream` …) and unknown ones are no claim |
+| `type.svg`                                | `.svg` / `.svgz`, or text that starts like an SVG document                                                                             |
+| `type.executable`, `type.archive`         | Executables (`exe`, `elf`, `msi`, `apk`, `jar` …), archives (`zip`, `rar`, `7z`, `gz` …)                                               |
+| `type.unsupported`, `type.unknown_binary` | Any other binary type, or binary content without a known signature                                                                     |
+| `text.encoding`                           | UTF-16 text (BOM `FF FE` / `FE FF`)                                                                                                    |
+| `office.macros`                           | Macro-enabled Office files (`docm`, `xlsm`, `pptm` …), also when renamed to `.docx`                                                    |
+| `office.encrypted`, `office.legacy`       | Password-protected OOXML (a CFB container with `EncryptedPackage`), legacy `doc`/`xls`/`ppt`/`msg`                                     |
+| `zip.unsafe`                              | A ZIP over the [limits](#limits) or broken; checked before `file-type` opens it                                                        |
+| `pdf.encrypted`                           | A `/Encrypt` entry (also written with `#xx` escapes), i.e. any password or permission protection                                       |
+| `pdf.trailing_data`, `pdf.malformed`      | More than 32 bytes after the last `%%EOF` (e.g. a ZIP appended to the PDF), or no `%%EOF` at all                                       |
 
 The stored `mimeType` (A15) is the type found in the content; the original is served with it (`GET /api/documents/:id/file`). A blocked document has `hasFile: false`, and its file is never served (`404 blocked_file`), even where the platform still holds the upload. With `keepCopy`, only clean files are copied; a file that turns blocked loses its older copy. A blocked file stays blocked until its version changes, because the sync skips unchanged versions.
 
-`detectLanguage` runs `franc` on the first 5000 characters and maps ISO 639-3 to ISO 639-1 (about 40 languages). Under 20 non-blank characters or an unknown code gives `und` (FR-ING-04, A14).
+`detectLanguage` runs `franc` on the first 5000 characters and maps ISO 639-3 to ISO 639-1 (about 40 languages). Under 20 non-blank characters or an unknown code gives `und` (FR-ING-04, A14). For an image the language comes from the text OCR found in it, not from the whole sidecar, whose German headings and image description would otherwise make every image German.
+
+The detected language goes into the prompts for keywords and the summary as an explicit line ("Antworte auf Englisch.", `answerLanguage` in [ai.ts](../../packages/core/src/ai.ts)), so an English document gets English keywords and an English summary even though the prompt frame is German. With `und` the line is left out. The OCR prompt asks for the image description in the language of the text in the image.
 
 ## Extraction
 

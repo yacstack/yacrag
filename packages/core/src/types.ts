@@ -167,6 +167,8 @@ export interface TaggerInput {
   workspaceIds?: string[];
   /** Instructions to the model (setting); default `PROMPT_DEFAULTS.keywords`. */
   instructions?: string;
+  /** Detected document language (ISO 639-1); the keywords are written in it. */
+  language?: string;
 }
 
 export interface Tagger {

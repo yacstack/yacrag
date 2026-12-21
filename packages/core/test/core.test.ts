@@ -3,7 +3,7 @@ import {
   classifyQuestions, parseCategories,
   chooseChunking, chunkDocument, DEFAULT_PARAMS, detectFiletype, detectLanguage, encryptSecret, decryptSecret,
   globMatch, HashEmbedder, markdownExtractor, csvExtractor, markdownSections, processDocument, resolveAuto,
-  htmlExtractor, imageAltText, KeywordTagger, parseKeywords, classifyDocumentType, ExtractiveLlm, NoOcr, validateParams, wikilinks, parseFrontmatter, sidecarMarkdown,
+  htmlExtractor, imageAltText, KeywordTagger, parseKeywords, classifyDocumentType, summarize, answerLanguage, sidecarText, ExtractiveLlm, NoOcr, validateParams, wikilinks, parseFrontmatter, sidecarMarkdown,
 } from '../src/index.ts';
 
 const md = `---
@@ -142,6 +142,21 @@ describe('pipeline', () => {
     expect(res.chunks[0]!.content).toContain('Rechnung 4711');
     expect(sidecarMarkdown({ imageKey: 'k', etag: 'e', engine: 'x', text: '' })).toContain('Kein Text erkannt');
   });
+
+  it('takes the language of an image from its recognised text, not from the German sidecar headings', async () => {
+    const english = 'Q1 roadmap: shared folders for external partners, audit export in the admin console, single sign-on for the team plan';
+    const ctx = {
+      connector: { id: 's3', type: 's3' as const, workspaceIds: ['00000000-0000-4000-8000-000000000001'] },
+      documentTypes: ['Sonstiges'], embedder: new HashEmbedder(8),
+      tagger: new KeywordTagger(), llm: new ExtractiveLlm(),
+      ocr: { name: 'fake', recognize: async () => ({ text: english, description: 'Die Folie zeigt eine Roadmap mit vier geplanten Funktionen für das erste Quartal.' }) },
+    };
+    const res = await processDocument({ externalId: 'r.png', uri: 's3://b/r.png', name: 'r.png', body: PNG, version: 'e1' }, ctx);
+    expect(res.attributes.language).toBe('en');
+    const body = parseFrontmatter(sidecarMarkdown({ imageKey: 'k', etag: 'e', engine: 'x', text: english, description: 'Eine Folie.' })).body;
+    expect(sidecarText(body)).toBe(english);
+    expect(sidecarText(parseFrontmatter(sidecarMarkdown({ imageKey: 'k', etag: 'e', engine: 'x', text: '' })).body)).toBe('');
+  });
 });
 
 describe('fixes from the web review', () => {
@@ -217,6 +232,27 @@ describe('keywords and document types', () => {
     expect(systems[0]).toBe('Eigene Anweisung.\nAntworte nur mit einem Wort aus: Rechnung, Sonstiges.');
     await new KeywordTagger(llm as never, async () => [], 3).tag({ title: 'x', text: 'y', sourceTags: [], instructions: 'Nur Fachbegriffe.' });
     expect(systems[1]).toBe('Nur Fachbegriffe.\nAntworte nur mit höchstens 3 Schlagwörtern, eines pro Zeile. Keine anderen Wörter.');
+  });
+
+  it('asks for keywords and summaries in the detected document language', async () => {
+    const systems: string[] = [];
+    const llm = {
+      available: true,
+      generate: async ({ system }: { system: string }) => {
+        systems.push(system);
+        return 'Travel';
+      },
+    };
+    await new KeywordTagger(llm as never, async () => [], 3).tag({ title: 'x', text: 'y', sourceTags: [], language: 'en' });
+    expect(systems[0]).toMatch(/\nAntworte auf Englisch\.$/);
+    await summarize(llm as never, 'Travel policy', 'Book trains first.', 'Summarise.', 'en');
+    expect(systems[1]).toBe('Summarise.\nAntworte auf Englisch.');
+    await summarize(llm as never, 'Reise', 'Erst Bahn buchen.', 'Fasse zusammen.', 'und');
+    expect(systems[2]).toBe('Fasse zusammen.');
+    expect(answerLanguage('de')).toBe('Antworte auf Deutsch.');
+    expect(answerLanguage('und')).toBe('');
+    expect(answerLanguage(undefined)).toBe('');
+    expect(answerLanguage('xx')).toBe('');
   });
 });
 

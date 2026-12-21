@@ -223,7 +223,7 @@ export class VisionOcr implements OcrEngine {
             {
               type: 'text',
               // The answer format is fixed: `recognize` parses it.
-              text: `${instructions}\nAntworte genau so:\nTEXT:\n<der erkannte Text oder leer>\nBESCHREIBUNG:\n<was das Bild zeigt>`,
+              text: `${instructions}\nAntworte genau so:\nTEXT:\n<der erkannte Text oder leer>\nBESCHREIBUNG:\n<was das Bild zeigt>\nWrite the description in the language of the text in the image (English text: English description).`,
             },
             { type: 'image', image, mediaType: mimeType },
           ],
@@ -346,6 +346,23 @@ export function parseKeywords(answer: string, known: string[], max: number): str
   return [...out.values()];
 }
 
+const LANGUAGE_NAMES = new Intl.DisplayNames(['de'], { type: 'language' });
+
+/**
+ * The answer language as an explicit line for keyword and summary prompts, from the detected document language
+ * (ISO 639-1, e.g. `en`): "Antworte auf Englisch." The prompt frame is German, so without this line models tend to
+ * answer in German even when the instructions say "in the language of the document". Empty for `und` or unknown codes.
+ */
+export function answerLanguage(language?: string): string {
+  if (!language || !/^[a-z]{2}$/.test(language)) return '';
+  try {
+    const name = LANGUAGE_NAMES.of(language);
+    return name && name !== language ? `Antworte auf ${name}.` : '';
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Tags without a fixed vocabulary: the tags of the source (frontmatter, SharePoint, BookStack, inline #tags) as they
  * are, plus up to `max` keywords the language model picks from the content at import. Tags already used in the
@@ -370,7 +387,8 @@ export class KeywordTagger implements Tagger {
         const answer = await this.llm.generate({
           system:
             `${input.instructions ?? PROMPT_DEFAULTS.keywords}\n` +
-            `Antworte nur mit höchstens ${this.max} Schlagwörtern, eines pro Zeile. Keine anderen Wörter.`,
+            `Antworte nur mit höchstens ${this.max} Schlagwörtern, eines pro Zeile. Keine anderen Wörter.` +
+            (answerLanguage(input.language) ? `\n${answerLanguage(input.language)}` : ''),
           prompt: `${known.length ? `Vorhandene Schlagwörter:\n${known.join('\n')}\n\n` : ''}Titel: ${input.title}\n\nText:\n${input.text.slice(0, 6000)}`,
           maxTokens: 100,
           task: 'keywords',
@@ -434,14 +452,21 @@ export function createReranker(c: Config): Reranker {
 /* -------------------------------------------------------------- Summary ---- */
 
 /** A 2–3 sentence summary (A13) when a model is there; else the first sentences. */
-export async function summarize(llm: LlmProvider, title: string, text: string, instructions = PROMPT_DEFAULTS.summary): Promise<string | null> {
+export async function summarize(
+  llm: LlmProvider,
+  title: string,
+  text: string,
+  instructions = PROMPT_DEFAULTS.summary,
+  /** Detected document language (ISO 639-1); the summary is written in it. */
+  language?: string,
+): Promise<string | null> {
   const clean = text.replace(/\s+/g, ' ').trim();
   if (!clean) return null;
   if (!llm.available) return clean.slice(0, 300) + (clean.length > 300 ? '…' : '');
   try {
     return (
       await llm.generate({
-        system: instructions,
+        system: answerLanguage(language) ? `${instructions}\n${answerLanguage(language)}` : instructions,
         prompt: `Titel: ${title}\n\n${clean.slice(0, 8000)}`,
         maxTokens: 200,
         task: 'summary',

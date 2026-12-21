@@ -31,7 +31,7 @@ External AI clients (Claude, ChatGPT, Copilot, Open WebUI and others) use the kn
 | Older clients | 2025-11-25 and older are served by the SDK's stateless legacy path (`createMcpHandler`, `legacy: 'stateless'`, answers as JSON) |
 | Transport     | Streamable HTTP at `/mcp`, and `/mcp/<personal key>`                                                                            |
 | Sessions      | None. Every request builds a new server bound to the caller, so instances can run behind a load balancer                        |
-| Server info   | Name = setting `instanceName` (super admin), else `INSTANCE_NAME` (default `Rag`), version `0.2.0`                                                            |
+| Server info   | Name = setting `instanceName` (super admin), else `INSTANCE_NAME` (default `Rag`), version `0.2.0`                              |
 | Capabilities  | `tools`, extension `io.modelcontextprotocol/tasks`, skills extension                                                            |
 | Body limit    | 4 MB (`413 too_large`)                                                                                                          |
 | Health        | `GET /health` → `{ "ok": true }`                                                                                                |
@@ -112,9 +112,9 @@ Every tool returns its result as one text content item with JSON (`JSON.stringif
 | `start_research`       | `query` (1–2000)                                                                          | `{ taskId, status }`                                                                                                                                                                                                                                                                                                                                                                                        | –                                              |
 | `get_task`             | `taskId` (UUID)                                                                           | `{ taskId, status, statusMessage, result, error }`                                                                                                                                                                                                                                                                                                                                                          | read-only                                      |
 | `cancel_task`          | `taskId` (UUID)                                                                           | `{ taskId, status: "cancelled" }`                                                                                                                                                                                                                                                                                                                                                                           | –                                              |
-| `reindex`              | `connectorId?` (UUID), `confirm?`                                                         | `{ started, taskId, status }`, the question (see Elicitation) or a task. Admins only, see below                                                                                                                                                                                          | not read-only, not destructive, not idempotent |
-| `retag`                | `confirm?`                                                                                | Same as `reindex`. Tenant admins only                                                                                                                                                                                                                                                    | not read-only, not destructive, not idempotent |
-| `sync_source`          | `connectorId` (UUID), `confirm?`                                                          | Same as `reindex`. Admins of the source only                                                                                                                                                                                                                                             | not read-only, not destructive, not idempotent |
+| `reindex`              | `connectorId?` (UUID), `confirm?`                                                         | `{ started, taskId, status }`, the question (see Elicitation) or a task. Admins only, see below                                                                                                                                                                                                                                                                                                             | not read-only, not destructive, not idempotent |
+| `retag`                | `confirm?`                                                                                | Same as `reindex`. Tenant admins only                                                                                                                                                                                                                                                                                                                                                                       | not read-only, not destructive, not idempotent |
+| `sync_source`          | `connectorId` (UUID), `confirm?`                                                          | Same as `reindex`. Admins of the source only                                                                                                                                                                                                                                                                                                                                                                | not read-only, not destructive, not idempotent |
 
 Details:
 
@@ -165,11 +165,11 @@ Without the declaration, `research` runs synchronously. Invalid arguments fall t
 
 ### Task methods
 
-| Method         | Params                     | Answer                                                                                                                                                |
-| -------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tasks/get`    | `taskId`                   | `resultType: "complete"` plus the task. When `completed`, `result` is the finished `CallToolResult` inline; when `failed`, `error` with code `-32603` |
+| Method         | Params                     | Answer                                                                                                                                                                                                             |
+| -------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tasks/get`    | `taskId`                   | `resultType: "complete"` plus the task. When `completed`, `result` is the finished `CallToolResult` inline; when `failed`, `error` with code `-32603`                                                              |
 | `tasks/update` | `taskId`, `inputResponses` | `resultType: "complete"`. Answers the confirmation of an admin run in `input_required`: `accept` with `confirm: true` queues the job, anything else cancels the task. Other keys and tasks not waiting are ignored |
-| `tasks/cancel` | `taskId`                   | `resultType: "complete"`. Sets the task to `cancelled` if it is still `working` or `input_required`                                                   |
+| `tasks/cancel` | `taskId`                   | `resultType: "complete"`. Sets the task to `cancelled` if it is still `working` or `input_required`                                                                                                                |
 
 - A task belongs to its caller. A foreign or unknown `taskId` gives JSON-RPC error `-32602`.
 - Statuses: `working`, `input_required`, `completed`, `failed`, `cancelled`. A finished task does not change again. A cancel during the last step wins: the worker drops its result.
@@ -218,10 +218,10 @@ Form-mode elicitation (FR-MCP-10) in the 2026-07-28 style, in [elicit.ts](../../
 }
 ```
 
-| Client                                                           | Admin runs                                                                                              | `wiki_save_page`   |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------ |
-| 2026-07-28 with `elicitation` in `_meta` client capabilities     | Asks; the accepted retry starts the task (`{ started, taskId }`), a decline starts nothing              | Asks before saving |
-| 2026-07-28 without `elicitation`, and every 2025-11-25 client    | Without `confirm: true`: text with the question, document count and estimate; with it: the task starts | Saves at once      |
+| Client                                                        | Admin runs                                                                                             | `wiki_save_page`   |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------ |
+| 2026-07-28 with `elicitation` in `_meta` client capabilities  | Asks; the accepted retry starts the task (`{ started, taskId }`), a decline starts nothing             | Asks before saving |
+| 2026-07-28 without `elicitation`, and every 2025-11-25 client | Without `confirm: true`: text with the question, document count and estimate; with it: the task starts | Saves at once      |
 
 - A client that can elicit always asks its user: `confirm: true` from the model does not skip the dialog there.
 - The server checks the capability itself (`elicitation: {}` or `elicitation.form`), because the SDK refuses an embedded request the client did not declare (`-32021`). On the stateless 2025 path the SDK cannot send server-to-client requests, so those clients use `confirm`.
@@ -269,6 +269,8 @@ Tools resolve the principal once per request and pass it to the service function
 The web app shows the server URL (`<MCP_PUBLIC_URL>/mcp`), the person's keys and step-by-step guides under "My access" ("Mein Zugang", route `/profile`). A freshly created key is filled into the URLs and examples. If `MCP_PUBLIC_URL` is not set, the page says so.
 
 In the examples, `https://kb.example.de/mcp` stands for the server URL and `kb_pk_…` for a personal key.
+
+Step-by-step for Claude and Codex, with team setup and troubleshooting: [Use yacRag in Claude and Codex](../howtos/claude-codex.md).
 
 ### Claude (claude.ai, Claude Desktop)
 
