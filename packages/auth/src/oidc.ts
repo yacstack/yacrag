@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { betterAuth } from 'better-auth';
-import { genericOAuth, keycloak, microsoftEntraId } from 'better-auth/plugins/generic-oauth';
+import { genericOAuth } from 'better-auth/plugins/generic-oauth';
 import type { AppDb } from '@yacrag/db-app';
 import type { Config } from '@yacrag/core';
 import { log } from '@yacrag/core';
+import type { IdpProvider } from './idp.ts';
 import { safeNext } from './session.ts';
 
 /**
  * OIDC login through better-auth, without a database (stateless), as in the elUid checker: better-auth only does the
- * round trip to Keycloak or Entra; at `/api/auth/done` the platform starts its own signed session. What the token
+ * round trip to the identity provider; at `/api/auth/done` the platform starts its own signed session. What the token
  * says (stable ID, name, groups) travels through a short handoff row in the app database, so the callback and
  * `/done` may hit different instances.
  */
@@ -17,18 +18,17 @@ export const AUTH_DONE_PATH = `${AUTH_BASE_PATH}/done`;
 const HANDOFF_SECONDS = 5 * 60;
 
 export interface OidcIdentity {
-  /** Stable ID (FR-IAM-10): Keycloak `sub` (or brokered `subject-id`/`pairwise-id`), Entra `oid`. Never the address. */
+  /** Stable ID (FR-IAM-10), e.g. Keycloak `sub` (or brokered `subject-id`/`pairwise-id`). Never the address. */
   id: string;
   name: string;
   email: string | null;
   /**
    * The IdP vouches for the address, so e-mail grants (invitations, SUPERADMIN_EMAILS) may use it. Keycloak:
-   * `email_verified`. Entra: the optional claim `xms_edov` (domain owner verified); without it Entra addresses
-   * receive no e-mail grants.
+   * `email_verified`.
    */
   emailVerified: boolean;
   groups: string[];
-  /** Entra: more groups than fit into the token; the group sync resolves them through Graph. */
+  /** More groups than fit into the token; the group source resolves them. */
   groupsOverage: boolean;
 }
 
@@ -52,54 +52,29 @@ const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : unde
 /** Reads the identity from the token/userinfo profile. */
 export function identityOf(
   profile: Record<string, unknown>,
-  provider: 'keycloak' | 'entra',
+  idp: Pick<IdpProvider, 'id' | 'identify'>,
   groupsClaim: string,
 ): OidcIdentity | null {
-  const id =
-    provider === 'entra'
-      ? str(profile.oid)
-      : (str(profile['subject-id']) ??
-        str(profile['pairwise-id']) ??
-        str(profile.sub) ??
-        str(profile.eduPersonPrincipalName));
+  const own = idp.identify(profile);
+  const id = str(own.id);
   if (!id) return null;
   const raw = profile[groupsClaim];
   const groups = Array.isArray(raw)
     ? raw.filter((g): g is string => typeof g === 'string').map((g) => g.replace(/^\//, ''))
     : [];
-  const claimNames = profile._claim_names as Record<string, unknown> | undefined;
   return {
-    id: `${provider}:${id}`,
+    id: `${idp.id}:${id}`,
     name: str(profile.name) ?? str(profile.preferred_username) ?? 'Unbekannt',
     email: (str(profile.email) ?? str(profile.preferred_username) ?? null)?.toLowerCase() ?? null,
-    emailVerified:
-      Boolean(str(profile.email)) &&
-      (provider === 'entra' ? profile.xms_edov === true : profile.email_verified === true),
+    emailVerified: Boolean(str(profile.email)) && own.emailVerified,
     groups,
-    groupsOverage: Boolean(claimNames && 'groups' in claimNames),
+    groupsOverage: own.groupsOverage,
   };
 }
 
-export function createOidcLogin(c: Config, db: AppDb): OidcLogin | null {
-  if (c.AUTH_PROVIDER === 'none') return null;
-  const provider = c.AUTH_PROVIDER;
-  const scopes = ['openid', 'profile', 'email'];
-  const base =
-    provider === 'keycloak'
-      ? keycloak({
-          clientId: c.AUTH_CLIENT_ID!,
-          clientSecret: c.AUTH_CLIENT_SECRET!,
-          issuer: c.AUTH_ISSUER!,
-          scopes,
-          pkce: true,
-        })
-      : microsoftEntraId({
-          clientId: c.AUTH_CLIENT_ID!,
-          clientSecret: c.AUTH_CLIENT_SECRET!,
-          tenantId: c.AUTH_TENANT_ID!,
-          scopes,
-          pkce: true,
-        });
+export function createOidcLogin(c: Config, db: AppDb, idp: IdpProvider | null): OidcLogin | null {
+  if (!idp) return null;
+  const base = idp.oauth(c, ['openid', 'profile', 'email']);
   const providerId = base.providerId;
 
   const auth = betterAuth({
@@ -117,9 +92,9 @@ export function createOidcLogin(c: Config, db: AppDb): OidcLogin | null {
             // The handoff key in `name` is new on every login; without this a repeated login keeps the old, already
             // consumed key and ends in no_identity.
             overrideUserInfo: true,
-            // Keycloak: the groups mapper puts them into userinfo; Entra: into the ID token.
+            // Groups come with userinfo (Keycloak: groups mapper) or the ID token.
             mapProfileToUser: async (profile) => {
-              const identity = identityOf(profile as Record<string, unknown>, provider, c.AUTH_GROUPS_CLAIM);
+              const identity = identityOf(profile as Record<string, unknown>, idp, c.AUTH_GROUPS_CLAIM);
               const key = randomUUID();
               if (identity) await db.handoff.put(key, identity, HANDOFF_SECONDS);
               log('info', 'auth.oidc_profile', {
@@ -187,13 +162,9 @@ export function createOidcLogin(c: Config, db: AppDb): OidcLogin | null {
       return { result: { ok: true, identity, idToken }, clear };
     },
     logoutUrl(idToken, redirect) {
-      const endpoint =
-        provider === 'keycloak'
-          ? `${c.AUTH_ISSUER!.replace(/\/$/, '')}/protocol/openid-connect/logout`
-          : `https://login.microsoftonline.com/${encodeURIComponent(c.AUTH_TENANT_ID!)}/oauth2/v2.0/logout`;
       const q = new URLSearchParams({ client_id: c.AUTH_CLIENT_ID!, post_logout_redirect_uri: redirect });
       if (idToken) q.set('id_token_hint', idToken);
-      return `${endpoint}?${q}`;
+      return `${idp.logoutEndpoint(c)}?${q}`;
     },
   };
 }

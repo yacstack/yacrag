@@ -1,3 +1,4 @@
+import { resolveIdp, type IdpProvider } from '@yacrag/auth';
 import { createAppDb, type AppDb } from '@yacrag/db-app';
 import { configureNetGuard } from '@yacrag/connectors';
 import {
@@ -30,6 +31,7 @@ import {
   type Storage,
   type Transcriber,
 } from '@yacrag/core';
+import { NO_EXTENSIONS, type Extensions } from './extensions.ts';
 import { ensureDefaultKbs } from './knowledge-bases.ts';
 import { seedDefaults, syncSuperadmins } from './seed.ts';
 
@@ -61,6 +63,10 @@ export interface Runtime {
   jobs: JobQueue;
   /** Outgoing mail (`SMTP_*`); `available: false` = no server set up. */
   mailer: Mailer;
+  /** Source types and identity providers from outside the core. */
+  ext: Extensions;
+  /** The identity provider of `AUTH_PROVIDER`; null = none. */
+  idp: IdpProvider | null;
   close(): Promise<void>;
 }
 
@@ -71,10 +77,14 @@ export interface RuntimeOptions {
   supervise?: boolean;
   schedule?: boolean;
   poolSize?: number;
+  /** Source types and identity providers from outside the core (`loadExtensions`). */
+  ext?: Extensions;
 }
 
 export async function createRuntime(c: Config, opts: RuntimeOptions = {}): Promise<Runtime> {
   setLogLevel(c.LOG_LEVEL);
+  const ext = opts.ext ?? NO_EXTENSIONS;
+  const idp = resolveIdp(c, ext.idps);
   configureNetGuard({
     hosts: [c.PUBLIC_URL, c.API_PUBLIC_URL, c.MCP_PUBLIC_URL].map((u) => new URL(u).hostname.replace(/^\[|\]$/g, '')),
     addresses: (c.SOURCE_OWN_ADDRESSES ?? '').split(/[\s,]+/).filter(Boolean),
@@ -131,6 +141,8 @@ export async function createRuntime(c: Config, opts: RuntimeOptions = {}): Promi
     transcriber: createTranscriber(c),
     jobs,
     mailer: createMailer(c),
+    ext,
+    idp,
     async close() {
       await jobs.stop().catch(() => undefined);
       await Promise.allSettled([rag.close(), app.close()]);

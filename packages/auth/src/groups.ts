@@ -1,10 +1,11 @@
 import type { Config } from '@yacrag/core';
 import { log } from '@yacrag/core';
+import type { IdpProvider } from './idp.ts';
 
 /**
  * Reads a user's current IdP groups for the periodic group sync (FR-IAM-06), so a removal works without a new
- * login. Keycloak: Admin REST API with a service account. Entra: Graph `transitiveMemberOf` (covers nested groups
- * and the token overage). Shibboleth has no query API: removal applies from the next login (FR-IAM-11).
+ * login. Keycloak: Admin REST API with a service account. Shibboleth has no query API: removal applies from the
+ * next login (FR-IAM-11).
  */
 export interface GroupSource {
   /** Groups of one user (ID without provider prefix), or null if the user no longer exists in the IdP. */
@@ -68,62 +69,12 @@ export class KeycloakGroups implements GroupSource {
   }
 }
 
-export class EntraGroups implements GroupSource {
-  private token: { v: string; until: number } | null = null;
-  constructor(
-    private readonly tenantId: string,
-    private readonly clientId: string,
-    private readonly clientSecret: string,
-  ) {}
-
-  private async bearer() {
-    if (this.token && this.token.until > Date.now()) return this.token.v;
-    const v = await clientCredentials(
-      `https://login.microsoftonline.com/${this.tenantId}/oauth2/v2.0/token`,
-      this.clientId,
-      this.clientSecret,
-      'https://graph.microsoft.com/.default',
-    );
-    this.token = { v, until: Date.now() + 50 * 60_000 };
-    return v;
-  }
-
-  async groupsOf(userId: string): Promise<string[] | null> {
-    const out: string[] = [];
-    let url: string | undefined =
-      `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(userId)}/transitiveMemberOf/microsoft.graph.group?$select=id,displayName&$top=999`;
-    while (url) {
-      const res = await fetch(url, {
-        headers: { Authorization: `Bearer ${await this.bearer()}` },
-        signal: AbortSignal.timeout(30_000),
-      });
-      if (res.status === 404) return null;
-      if (res.status === 429) {
-        await new Promise((r) => setTimeout(r, Number(res.headers.get('retry-after') ?? 5) * 1000));
-        continue;
-      }
-      if (!res.ok) throw new Error(`Graph: HTTP ${res.status}`);
-      const page = (await res.json()) as { value: { id: string; displayName: string }[]; '@odata.nextLink'?: string };
-      // Mapping may name a group by object ID (stable) or display name.
-      for (const g of page.value) out.push(g.id, g.displayName);
-      url = page['@odata.nextLink'];
-    }
-    return out;
-  }
-}
-
-export function createGroupSource(c: Config): GroupSource | null {
+/** Where the periodic group sync reads groups; null if the identity provider offers none or is not set up for it. */
+export function createGroupSource(c: Config, idp: IdpProvider | null): GroupSource | null {
   try {
-    if (c.AUTH_PROVIDER === 'keycloak' && c.AUTH_ISSUER && c.AUTH_SYNC_CLIENT_ID && c.AUTH_SYNC_CLIENT_SECRET)
-      return new KeycloakGroups(c.AUTH_ISSUER, c.AUTH_SYNC_CLIENT_ID, c.AUTH_SYNC_CLIENT_SECRET);
-    if (c.AUTH_PROVIDER === 'entra' && c.AUTH_TENANT_ID)
-      return new EntraGroups(
-        c.AUTH_TENANT_ID,
-        c.AUTH_SYNC_CLIENT_ID ?? c.AUTH_CLIENT_ID!,
-        c.AUTH_SYNC_CLIENT_SECRET ?? c.AUTH_CLIENT_SECRET!,
-      );
+    return idp?.groups(c) ?? null;
   } catch (e) {
     log('error', 'groups.source_failed', { error: e as Error });
+    return null;
   }
-  return null;
 }

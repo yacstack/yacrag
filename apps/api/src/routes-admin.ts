@@ -19,7 +19,7 @@ import {
   PROMPT_DEFAULTS,
   type PromptKey,
 } from '@yacrag/shared';
-import type { Runtime } from '@yacrag/services';
+import { missingSourceTypes, type Runtime } from '@yacrag/services';
 import type { Services } from './app.ts';
 import { body, localeOf, query, uuid, who, type Env } from './http.ts';
 
@@ -73,9 +73,14 @@ const SettingsPatch = z
 const ConnectorPatch = ConnectorInput.partial().extend({ confirmReadableByAll: z.literal(true).optional() });
 
 /** Administration; every handler checks the role itself through the services (service keys: 403 user_required). */
-export function adminRoutes(_rt: Runtime, svc: Services) {
+export function adminRoutes(rt: Runtime, svc: Services) {
   const r = new Hono<Env>();
   const a = svc.admin;
+  /** The settings plus what this build lacks, so the web app offers no source type that cannot work. */
+  const withBuild = <T extends object>(settings: T) => ({
+    ...settings,
+    sourceTypesMissing: missingSourceTypes(rt.ext),
+  });
 
   r.get('/api/admin/workspaces', async (c) => c.json(await a.workspaces(who(c))));
   r.post('/api/admin/workspaces', async (c) =>
@@ -216,9 +221,11 @@ export function adminRoutes(_rt: Runtime, svc: Services) {
 
   r.get('/api/admin/settings', async (c) => {
     who(c);
-    return c.json(await a.settings());
+    return c.json(withBuild(await a.settings()));
   });
-  r.put('/api/admin/settings', async (c) => c.json(await a.updateSettings(who(c), await body(c, SettingsPatch))));
+  r.put('/api/admin/settings', async (c) =>
+    c.json(withBuild(await a.updateSettings(who(c), await body(c, SettingsPatch)))),
+  );
   /** Every model the LLM provider offers (to choose the chat models from). */
   r.get('/api/admin/llm-models', async (c) => c.json(await a.llmModels(who(c))));
 

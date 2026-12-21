@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Plug } from 'lucide-react';
 import type { ChunkingConfig, Connector, ConnectorCreate } from '@yacrag/shared';
 import { ExperimentalBadge } from '@/components/admin/experimental-badge';
@@ -163,7 +163,8 @@ function NewSourcePage() {
         (t) =>
           (access.tenantAdmin || t.type !== 'folder') &&
           (access.superadmin || !isExperimental(t.type)) &&
-          !(settings.data?.sourceTypesDisabled ?? []).includes(t.type),
+          !(settings.data?.sourceTypesDisabled ?? []).includes(t.type) &&
+          !(settings.data?.sourceTypesMissing ?? []).includes(t.type),
       ),
     [access.tenantAdmin, access.superadmin, settings.data],
   );
@@ -205,6 +206,10 @@ function NewSourcePage() {
     setSchedule(defaultSchedule(t));
     setTest(null);
   };
+  // The settings arrive after the first render and may take the preselected type away.
+  useEffect(() => {
+    if (types.length && !types.some((t) => t.type === type)) chooseType(types[0]!.type);
+  }, [types, type]);
 
   /** What blocks moving past a step, as text. */
   const problems = (i: number): string[] => {

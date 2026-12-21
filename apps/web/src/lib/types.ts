@@ -151,6 +151,8 @@ export interface InstanceSettings {
   sourceDomainDeny?: string[];
   /** Source types switched off for the whole instance (super admin). */
   sourceTypesDisabled?: string[];
+  /** Source types this build has no connector for (read only). */
+  sourceTypesMissing?: string[];
   /** Time zone of the cron schedules of sources (IANA name). */
   scheduleTimezone?: string;
   /** Look of the interface (tenant admin). */

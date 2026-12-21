@@ -3,7 +3,7 @@ import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { describe, expect, it } from 'vitest';
 import type { Principal } from '@yacrag/auth';
 import type { TaskRow, TaskStatus } from '@yacrag/db-rag';
-import type { Runtime } from '@yacrag/services';
+import { NO_EXTENSIONS, type Runtime } from '@yacrag/services';
 import { STANDARD_SKILL_NAMES, type TenantSkill } from '@yacrag/shared';
 import { SEARCH_APP_URI } from '../src/search-app.ts';
 import { createMcpApp } from '../src/server.ts';
@@ -118,6 +118,7 @@ function fakeRuntime() {
   ];
   const rt = {
     c: { INSTANCE_NAME: 'Testplattform', PUBLIC_URL: 'https://kb.example' },
+    ext: NO_EXTENSIONS,
     app: {
       settings: { get: async (k: string, d: unknown) => settings[k] ?? d },
       connectors: {

@@ -22,8 +22,22 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
+  // The core never depends on `ee/`: only the loader file of each server app knows the folder.
+  {
+    files: ['apps/**/*.{ts,tsx}', 'packages/**/*.ts'],
+    ignores: ['apps/*/src/ee.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...['ImportDeclaration', 'ImportExpression', 'ExportNamedDeclaration', 'ExportAllDeclaration'].map((node) => ({
+          selector: `${node}[source.value=/^@yacrag.ee|[.][.].ee.src/]`,
+          message: 'Core code must not import from ee/; the apps load it in src/ee.ts.',
+        })),
+      ],
+    },
+  },
   {
     files: ['scripts/**/*.mjs', 'apps/*/scripts/**/*.mjs', '.claude/hooks/**/*.mjs'],
-    languageOptions: { globals: { console: 'readonly', process: 'readonly' } },
+    languageOptions: { globals: { console: 'readonly', process: 'readonly', URL: 'readonly' } },
   },
 );

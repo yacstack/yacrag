@@ -6,7 +6,6 @@ import { FolderConnector, type FolderConfig } from './folder.ts';
 import { GitConnector, type GitConfig } from './git.ts';
 import { MoodleConnector, type MoodleConfig } from './moodle.ts';
 import { S3Connector, type S3SourceConfig } from './s3.ts';
-import { SharepointConnector, type SharepointConfig, type SharepointSecrets } from './sharepoint.ts';
 import { StoragePrefixConnector, encodeId } from './storage-prefix.ts';
 import { WebConnector, type WebConfig } from './web.ts';
 import { WebdavConnector, type WebdavConfig } from './webdav.ts';
@@ -19,10 +18,11 @@ export * from './bookstack.ts';
 export * from './moodle.ts';
 export * from './web.ts';
 export * from './webdav.ts';
-export * from './sharepoint.ts';
+export * from './push.ts';
 export * from './http.ts';
 export * from './limits.ts';
 export * from './net-guard.ts';
+import type { ConnectorLimits } from './limits.ts';
 import type { DomainRules } from './net-guard.ts';
 
 /** Fixed connector IDs of the built-in sources per workspace. */
@@ -54,7 +54,7 @@ export interface ConnectorDeps {
   storage: Storage;
   workDir: string;
   publicUrl: string;
-  /** Stores rotated secrets (SharePoint delegated refresh token). */
+  /** Stores rotated secrets (e.g. a refresh token). */
   saveSecrets: (connectorId: string, secrets: Record<string, string>) => Promise<void>;
   /** Largest document a source may deliver; default 25 MB (`DEFAULT_MAX_DOCUMENT_BYTES`). */
   maxDocumentBytes?: number;
@@ -62,7 +62,17 @@ export interface ConnectorDeps {
   platformS3?: PlatformS3;
   /** Domain lists of the super admin for sources of workspace admins (`publicOnly`). */
   domains?: () => Promise<DomainRules>;
+  /** Source types that come from outside the core, by type (`Extensions` of the runtime). */
+  factories?: Record<string, ConnectorFactory>;
 }
+
+/** Builds the connector of a source type that is not part of the core. */
+export type ConnectorFactory = (
+  def: ConnectorDef,
+  secrets: Record<string, string>,
+  deps: ConnectorDeps,
+  limits: ConnectorLimits,
+) => Connector;
 
 export interface PlatformS3 {
   endpoint?: string;
@@ -144,14 +154,6 @@ export function buildConnector(def: ConnectorDef, secrets: Record<string, string
         { username: secrets.username, password: secrets.password },
         limits,
       );
-    case 'sharepoint':
-      return new SharepointConnector(
-        def.id,
-        c as unknown as SharepointConfig,
-        secrets as unknown as SharepointSecrets,
-        (s) => deps.saveSecrets(def.id, s as unknown as Record<string, string>),
-        limits,
-      );
     case 'agent':
       return new StoragePrefixConnector(
         def.id,
@@ -160,7 +162,10 @@ export function buildConnector(def: ConnectorDef, secrets: Record<string, string
         agentPrefix(def.id),
         (id) => `agent://${def.id}/${id}`,
       );
-    default:
-      throw new Error(`No connector for type ${def.type}`);
+    default: {
+      const factory = deps.factories && Object.hasOwn(deps.factories, def.type) ? deps.factories[def.type] : undefined;
+      if (!factory) throw new Error(`Der Quelltyp „${def.type}“ ist in diesem Build nicht enthalten`);
+      return factory(def, secrets, deps, limits);
+    }
   }
 }

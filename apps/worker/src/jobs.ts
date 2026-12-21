@@ -1,13 +1,12 @@
 import { createGroupSource, syncAllGroups } from '@yacrag/auth';
 import {
-  GRAPH_SUBSCRIPTION_DAYS,
-  GraphError,
+  SubscriptionGoneError,
   agentPrefix,
   copyKeys,
   copyPrefix,
+  isPushCapable,
   pushPrefix,
   uploadPrefix,
-  type SharepointConnector,
 } from '@yacrag/connectors';
 import { SourceUnreachableError, log } from '@yacrag/core';
 import type { StoredConnector } from '@yacrag/db-app';
@@ -21,7 +20,14 @@ import {
   type TaskJob,
 } from '@yacrag/db-rag';
 import { BUILTIN_SOURCE_TYPES, cronDue, type SyncStatus } from '@yacrag/shared';
-import { AdminService, graphHookUrl, newClientState, research, type Runtime } from '@yacrag/services';
+import {
+  AdminService,
+  graphHookUrl,
+  missingSourceTypes,
+  newClientState,
+  research,
+  type Runtime,
+} from '@yacrag/services';
 import { Indexer, type IndexerOptions } from './indexer.ts';
 
 /**
@@ -37,6 +43,7 @@ class SyncCancelled extends Error {
 
 export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
   const indexer = new Indexer(rt, opts);
+  const missing = missingSourceTypes(rt.ext);
 
   async function deletePrefix(prefix: string) {
     let n = 0;
@@ -53,7 +60,8 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
     if (stale.length) log('warn', 'sync.stale_recovered', { connectorIds: stale });
     const last = await rt.state.lastStarts();
     const now = Date.now();
-    const { sourceTypesDisabled: off, scheduleTimezone } = await new AdminService(rt).settings();
+    const { sourceTypesDisabled, scheduleTimezone } = await new AdminService(rt).settings();
+    const off = [...sourceTypesDisabled, ...missing];
     for (const c of await rt.app.connectors.list()) {
       if (c.paused || (BUILTIN_SOURCE_TYPES as readonly string[]).includes(c.type)) continue;
       if (!c.scheduleCron && c.scheduleMinutes <= 0) continue;
@@ -75,6 +83,8 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
   async function sync(job: SyncJob, signal?: AbortSignal) {
     const def = await rt.app.connectors.get(job.connectorId);
     if (!def) return { skipped: 'connector gone' };
+    // Not in this build: nothing is read and nothing deleted, the documents stay searchable.
+    if (missing.includes(def.type)) return { skipped: 'type not available' };
     // Switched off by the super admin: no run at all (also for webhooks and runs queued before).
     if ((await new AdminService(rt).settings()).sourceTypesDisabled.includes(def.type))
       return { skipped: 'type disabled' };
@@ -229,6 +239,7 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
    * stays the fallback, so a failure here only costs speed; it is shown on the source.
    */
   async function push(job: PushJob) {
+    if (missing.includes('sharepoint')) return { sources: 0 };
     const defs = (await rt.app.connectors.list()).filter(
       (c) => c.type === 'sharepoint' && (!job.connectorId || c.id === job.connectorId),
     );
@@ -244,7 +255,8 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
       if (state) await rt.state.setPushState(def.id, null);
       return;
     }
-    const conn = indexer.connectorFor(def) as unknown as SharepointConnector;
+    const conn = indexer.connectorFor(def);
+    if (!isPushCapable(conn)) return;
     const alive = (s: PushSubscription) => Date.parse(s.expiresAt) > Date.now();
     const message = (e: unknown) => (e as Error).message.slice(0, 500);
     let kept: PushSubscription[] = [];
@@ -260,7 +272,7 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
         throw new Error('Push braucht eine öffentliche https-Adresse (PUBLIC_URL)');
       const resources = await conn.pushResources();
       for (const s of subs.filter((x) => !resources.includes(x.resource))) await conn.unsubscribe(s.id);
-      const until = new Date(Date.now() + GRAPH_SUBSCRIPTION_DAYS * 86400_000);
+      const until = new Date(Date.now() + conn.subscriptionDays * 86400_000);
       for (const resource of resources) {
         const s = subs.find((x) => x.resource === resource);
         try {
@@ -273,7 +285,7 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
               kept.push({ ...s, ...(await conn.renewSubscription(s.id, until)) });
               continue;
             } catch (e) {
-              if (!(e instanceof GraphError && e.status === 404)) throw e; // gone on Graph's side: subscribe again
+              if (!(e instanceof SubscriptionGoneError)) throw e; // subscribe again
             }
           }
           const clientState = newClientState();
@@ -294,7 +306,7 @@ export function createHandlers(rt: Runtime, opts: IndexerOptions = {}) {
 
   /** IdP groups → memberships for everyone (FR-IAM-06); lost access cancels open tasks (FR-IAM-08). */
   async function groupSync() {
-    const source = createGroupSource(rt.c);
+    const source = createGroupSource(rt.c, rt.idp);
     if (!source) return { skipped: 'no group source' };
     const res = await syncAllGroups(rt.app, source);
     for (const uid of res.lostAll) await rt.tasks.cancelAllOf(uid);

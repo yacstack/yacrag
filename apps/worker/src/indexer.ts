@@ -85,6 +85,7 @@ export class Indexer {
       storage: rt.storage,
       workDir: join(tmpdir(), 'yacrag-work', def.id),
       publicUrl: rt.c.PUBLIC_URL,
+      factories: rt.ext.connectors,
       platformS3: platformS3(rt.c),
       domains: () => this.admin.domainRules(),
       maxDocumentBytes: this.opts.maxDocumentBytes,

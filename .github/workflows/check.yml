@@ -1,0 +1,46 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # The whole repository: format, lint, types, tests.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Start Postgres, MySQL and S3
+        run: |
+          docker compose -f docker-compose.dev.yml --profile mysql up -d --wait postgres mysql
+          docker compose -f docker-compose.dev.yml up -d s3
+          timeout 90 bash -c 'until curl -s -o /dev/null http://127.0.0.1:8333; do sleep 2; done'
+      - run: pnpm check
+
+  # The core must install, compile and build when the ee/ folder is gone.
+  core-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: rm -rf ee
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - name: Build the server apps
+        run: for app in api worker mcp; do (cd "apps/$app" && node ../../scripts/build-app.mjs); done
+      - name: No code from ee/ in the bundles
+        run: "! grep -l 'SharepointConnector\\|transitiveMemberOf' apps/*/dist/main.js"

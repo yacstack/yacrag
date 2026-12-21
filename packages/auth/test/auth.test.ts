@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { testConfig } from '@yacrag/core';
+import { testConfig, type Config } from '@yacrag/core';
 import { createAppDb, type AppDb } from '@yacrag/db-app';
 import {
   LOCAL_ADMIN_ID,
@@ -13,6 +13,8 @@ import {
   decodeSession,
   encodeSession,
   identityOf,
+  keycloakIdp,
+  resolveIdp,
   principalOfKey,
   principalOfPersonalKey,
   principalOfSession,
@@ -71,28 +73,30 @@ describe('session', () => {
 
 describe('identity', () => {
   it('uses stable IDs, never the address', () => {
-    expect(identityOf({ sub: 'abc', email: 'A@x.de', groups: ['/kb-vertrieb'] }, 'keycloak', 'groups')).toMatchObject({
+    expect(identityOf({ sub: 'abc', email: 'A@x.de', groups: ['/kb-vertrieb'] }, keycloakIdp, 'groups')).toMatchObject({
       id: 'keycloak:abc',
       email: 'a@x.de',
       groups: ['kb-vertrieb'],
     });
-    expect(
-      identityOf({ sub: 'pairwise', oid: 'o-1', _claim_names: { groups: 'src1' } }, 'entra', 'groups'),
-    ).toMatchObject({
-      id: 'entra:o-1',
-      groupsOverage: true,
-    });
-    expect(identityOf({ email: 'a@x.de' }, 'entra', 'groups')).toBeNull();
+    expect(identityOf({ email: 'a@x.de' }, keycloakIdp, 'groups')).toBeNull();
     // Only an address the IdP verified may receive e-mail grants; a username is never one.
-    expect(identityOf({ sub: 's', email: 'a@x.de', email_verified: true }, 'keycloak', 'groups')?.emailVerified).toBe(
+    expect(identityOf({ sub: 's', email: 'a@x.de', email_verified: true }, keycloakIdp, 'groups')?.emailVerified).toBe(
       true,
     );
-    expect(identityOf({ sub: 's', email: 'a@x.de' }, 'keycloak', 'groups')?.emailVerified).toBe(false);
+    expect(identityOf({ sub: 's', email: 'a@x.de' }, keycloakIdp, 'groups')?.emailVerified).toBe(false);
     expect(
-      identityOf({ sub: 's', preferred_username: 'a@x.de', email_verified: true }, 'keycloak', 'groups')?.emailVerified,
+      identityOf({ sub: 's', preferred_username: 'a@x.de', email_verified: true }, keycloakIdp, 'groups')
+        ?.emailVerified,
     ).toBe(false);
-    expect(identityOf({ oid: 'o', email: 'a@x.de' }, 'entra', 'groups')?.emailVerified).toBe(false);
-    expect(identityOf({ oid: 'o', email: 'a@x.de', xms_edov: true }, 'entra', 'groups')?.emailVerified).toBe(true);
+  });
+
+  it('refuses a provider this build does not have', () => {
+    const c = (AUTH_PROVIDER: string) => ({ AUTH_PROVIDER }) as Config;
+    expect(resolveIdp(c('none'))).toBeNull();
+    expect(resolveIdp(c('keycloak'))).toBe(keycloakIdp);
+    expect(() => resolveIdp(c('entra'))).toThrow('AUTH_PROVIDER=entra is not available in this build');
+    const entra = { ...keycloakIdp, id: 'entra' };
+    expect(resolveIdp(c('entra'), [entra])).toBe(entra);
   });
 });
 
@@ -260,7 +264,9 @@ describe('logout at the IdP', () => {
   });
 
   it('sends the ID token as hint, so Keycloak logs out without asking', () => {
-    const url = new URL(createOidcLogin(kc, {} as AppDb)!.logoutUrl('id.tok.en', 'https://kb.example/login'));
+    const url = new URL(
+      createOidcLogin(kc, {} as AppDb, keycloakIdp)!.logoutUrl('id.tok.en', 'https://kb.example/login'),
+    );
     expect(url.origin + url.pathname).toBe('https://id.example/realms/kb/protocol/openid-connect/logout');
     expect(url.searchParams.get('id_token_hint')).toBe('id.tok.en');
     expect(url.searchParams.get('client_id')).toBe('kb-web');
@@ -268,7 +274,7 @@ describe('logout at the IdP', () => {
   });
 
   it('falls back to the client ID without a token', () => {
-    const url = new URL(createOidcLogin(kc, {} as AppDb)!.logoutUrl(null, 'https://kb.example/login'));
+    const url = new URL(createOidcLogin(kc, {} as AppDb, keycloakIdp)!.logoutUrl(null, 'https://kb.example/login'));
     expect(url.searchParams.has('id_token_hint')).toBe(false);
     expect(url.searchParams.get('client_id')).toBe('kb-web');
   });

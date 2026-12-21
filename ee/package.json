@@ -1,0 +1,21 @@
+{
+  "name": "@yacrag/ee",
+  "version": "0.2.10",
+  "private": true,
+  "license": "SEE LICENSE IN ../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@yacrag/auth": "workspace:*",
+    "@yacrag/connectors": "workspace:*",
+    "@yacrag/core": "workspace:*",
+    "@yacrag/shared": "workspace:*",
+    "better-auth": "^1.7.30"
+  }
+}

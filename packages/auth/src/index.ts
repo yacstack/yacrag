@@ -1,6 +1,7 @@
 export * from './session.ts';
 export * from './keys.ts';
 export * from './principal.ts';
+export * from './idp.ts';
 export * from './oidc.ts';
 export * from './groups.ts';
 export * from './bearer.ts';

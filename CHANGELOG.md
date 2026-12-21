@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.10] – 2026-12-21
+
+### Added
+
+- **Build without `ee/`:** The SharePoint connector and the direct sign-in with Entra ID now live in their own folder [ee/](ee/src), and the core installs, builds and runs without it. Delete the folder or build with `YACRAG_WITHOUT_EE=1` (`docker compose build`, or a build argument of [app.Dockerfile](docker/app.Dockerfile)). Such a build offers no SharePoint sources (`422 ee_required`) and does not start with `AUTH_PROVIDER=entra`; existing SharePoint sources stop syncing, their documents stay searchable. The standard build contains everything as before, nothing has to be changed. Docs: [The ee/ folder](docs/kb/02-repository.md#the-ee-folder).
+
+### Fixed
+
+- **Source wizard with a switched-off type:** If the first source type was switched off under Administration → Settings, the wizard could still start with it although the list did not show it. It now starts with the first type on offer.
+
 ## [0.2.9] – 2026-12-21
 
 ### Added

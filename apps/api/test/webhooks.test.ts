@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AdminService } from '@yacrag/services';
+import { extensions } from '../src/ee.ts';
 import { startHarness, type Harness } from './harness.ts';
 
 /**
@@ -148,7 +149,7 @@ describe('deleting a source and its documents', () => {
   });
 });
 
-describe('deleting a SharePoint source with push', () => {
+describe.skipIf(!extensions.connectors.sharepoint)('deleting a SharePoint source with push', () => {
   it('cancels its Graph subscriptions first and forgets them', async () => {
     const id = (
       await h.json('POST', '/api/admin/connectors', {

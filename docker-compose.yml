@@ -32,7 +32,12 @@ services:
 
   api:
     <<: *app
-    build: { context: ., dockerfile: docker/app.Dockerfile, args: { APP: api, SOURCE_COMMIT: '${SOURCE_COMMIT:-}' } }
+    build:
+      {
+        context: .,
+        dockerfile: docker/app.Dockerfile,
+        args: { APP: api, SOURCE_COMMIT: '${SOURCE_COMMIT:-}', YACRAG_WITHOUT_EE: '${YACRAG_WITHOUT_EE:-}' },
+      }
     image: yacrag-api
     mem_limit: ${API_MEM_LIMIT:-1g}
     environment:
@@ -58,7 +63,12 @@ services:
 
   worker:
     <<: *app
-    build: { context: ., dockerfile: docker/app.Dockerfile, args: { APP: worker, SOURCE_COMMIT: '${SOURCE_COMMIT:-}' } }
+    build:
+      {
+        context: .,
+        dockerfile: docker/app.Dockerfile,
+        args: { APP: worker, SOURCE_COMMIT: '${SOURCE_COMMIT:-}', YACRAG_WITHOUT_EE: '${YACRAG_WITHOUT_EE:-}' },
+      }
     image: yacrag-worker
     mem_limit: ${WORKER_MEM_LIMIT:-3g}
     depends_on:
@@ -79,7 +89,12 @@ services:
 
   mcp:
     <<: *app
-    build: { context: ., dockerfile: docker/app.Dockerfile, args: { APP: mcp, SOURCE_COMMIT: '${SOURCE_COMMIT:-}' } }
+    build:
+      {
+        context: .,
+        dockerfile: docker/app.Dockerfile,
+        args: { APP: mcp, SOURCE_COMMIT: '${SOURCE_COMMIT:-}', YACRAG_WITHOUT_EE: '${YACRAG_WITHOUT_EE:-}' },
+      }
     image: yacrag-mcp
     mem_limit: ${MCP_MEM_LIMIT:-512m}
     depends_on:

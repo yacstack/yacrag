@@ -13,6 +13,7 @@ The architecture document lists Entra login and the Graph group sync as not yet 
 
 ## Before you start
 
+- A build with the `ee/` folder. The images from the repository's `docker-compose.yml` contain it unless they were built with `YACRAG_WITHOUT_EE=1` ([The ee/ folder](../kb/02-repository.md#the-ee-folder)).
 - Rights in Entra to create an app registration and to grant admin consent for a Microsoft Graph application permission.
 - The Directory (tenant) ID of your tenant. The platform accepts exactly one tenant; `common`, `organizations` and `consumers` are refused at start.
 - A running instance with the local admin ([Set up an instance](setup.md)).

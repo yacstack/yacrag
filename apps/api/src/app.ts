@@ -65,9 +65,9 @@ export function createApi(rt: Runtime) {
     admin: new AdminService(rt),
     kbs: new KnowledgeBaseService(rt),
   };
-  const oidc = createOidcLogin(c, rt.app);
-  const groupSource = createGroupSource(c);
-  const bearer = new BearerVerifier(c, rt.app);
+  const oidc = createOidcLogin(c, rt.app, rt.idp);
+  const groupSource = createGroupSource(c, rt.idp);
+  const bearer = new BearerVerifier(c, rt.app, rt.idp);
   const throttle = new LoginThrottle();
   /** Failed sign-ins per address, so many clients cannot guess one password together. */
   const addressThrottle = new LoginThrottle(30);

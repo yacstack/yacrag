@@ -43,6 +43,8 @@ export const SWITCHABLE_SOURCE_TYPES = [
   'moodle',
   'webdav',
 ] as const;
+/** Source types whose connector lives in the `ee/` folder; a build without it cannot create or sync them. */
+export const EE_SOURCE_TYPES: readonly string[] = ['sharepoint'];
 export const EXPERIMENTAL_SOURCE_TYPES: readonly string[] = ['moodle', 'webdav'];
 export const isExperimentalSourceType = (type: string) => EXPERIMENTAL_SOURCE_TYPES.includes(type);
 export type SourceType = z.infer<typeof SourceType>;

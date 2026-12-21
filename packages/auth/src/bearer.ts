@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import type { Config } from '@yacrag/core';
 import type { AppDb } from '@yacrag/db-app';
+import type { IdpProvider } from './idp.ts';
 import { identityOf } from './oidc.ts';
 import type { Principal } from './principal.ts';
 import { principalOfSession } from './principal.ts';
@@ -17,33 +18,25 @@ export class BearerVerifier {
   constructor(
     private readonly c: Config,
     private readonly db: AppDb,
+    private readonly idp: IdpProvider | null,
   ) {
-    this.issuer =
-      c.AUTH_PROVIDER === 'entra'
-        ? `https://login.microsoftonline.com/${c.AUTH_TENANT_ID}/v2.0`
-        : (c.AUTH_ISSUER ?? '').replace(/\/$/, '');
-    // Only tokens meant for this platform: the client ID (Keycloak audience mapper), the Entra app URI, or our URLs.
+    this.issuer = idp?.issuer(c) ?? '';
+    // Only tokens meant for this platform: the client ID (Keycloak audience mapper), the app URI, or our URLs.
     // Not `account`: every Keycloak client in the realm gets that one.
     this.audience = [c.AUTH_CLIENT_ID ?? '', `api://${c.AUTH_CLIENT_ID}`, c.MCP_PUBLIC_URL, c.API_PUBLIC_URL].filter(
       Boolean,
     );
   }
 
-  private keys() {
-    if (!this.jwks) {
-      const url =
-        this.c.AUTH_PROVIDER === 'entra'
-          ? `https://login.microsoftonline.com/${this.c.AUTH_TENANT_ID}/discovery/v2.0/keys`
-          : `${this.issuer}/protocol/openid-connect/certs`;
-      this.jwks = createRemoteJWKSet(new URL(url));
-    }
+  private keys(idp: IdpProvider) {
+    this.jwks ??= createRemoteJWKSet(new URL(idp.jwksUrl(this.c)));
     return this.jwks;
   }
 
   async verify(token: string): Promise<JWTPayload | null> {
-    if (this.c.AUTH_PROVIDER === 'none') return null;
+    if (!this.idp) return null;
     try {
-      const { payload } = await jwtVerify(token, this.keys(), {
+      const { payload } = await jwtVerify(token, this.keys(this.idp), {
         issuer: this.issuer,
         audience: this.audience,
         clockTolerance: 30,
@@ -56,9 +49,8 @@ export class BearerVerifier {
 
   async principal(token: string): Promise<Principal | null> {
     const payload = await this.verify(token);
-    if (!payload) return null;
-    const provider = this.c.AUTH_PROVIDER === 'entra' ? 'entra' : 'keycloak';
-    const identity = identityOf(payload as Record<string, unknown>, provider, this.c.AUTH_GROUPS_CLAIM);
+    if (!payload || !this.idp) return null;
+    const identity = identityOf(payload as Record<string, unknown>, this.idp, this.c.AUTH_GROUPS_CLAIM);
     if (!identity) return null;
     const p = await principalOfSession(this.db, {
       uid: identity.id,

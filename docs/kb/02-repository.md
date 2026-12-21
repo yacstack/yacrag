@@ -15,6 +15,7 @@ yacRag is a TypeScript monorepo managed with pnpm workspaces (decision A2). It r
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/`                  | Runnable programs: `api`, `web`, `mcp`, `worker`, `sync-agent`                                                                                                                               |
 | `packages/`              | Shared libraries: `shared`, `core`, `db-rag`, `db-app`, `auth`, `connectors`, `services`                                                                                                     |
+| `ee/`                    | Package `@yacrag/ee`: the SharePoint connector and the direct sign-in with Entra ID, see [The ee/ folder](#the-ee-folder)                                                                    |
 | `docker/`                | `app.Dockerfile` (api, worker, mcp), `web.Dockerfile`, `postgres/` (Postgres 18 with pgvector and pg_textsearch), `keycloak/realm-kb.json` (dev realm), `s3/s3.json` (SeaweedFS credentials) |
 | `scripts/`               | `build-app.mjs` (esbuild bundle per Node app), `smoke.sh` (end-to-end check)                                                                                                                 |
 | `docs/`                  | `PRD.md` (requirements), `ARCHITECTURE.md` (architecture and rules, German), `prototype/` (HTML UI prototype), `kb/` (this documentation)                                                    |
@@ -22,7 +23,7 @@ yacRag is a TypeScript monorepo managed with pnpm workspaces (decision A2). It r
 | `docker-compose.yml`     | One tenant stack for operation, see [Operations](16-operations.md)                                                                                                                           |
 | `.env.example`           | All configuration variables with dev values, see [Configuration](03-configuration.md)                                                                                                        |
 
-The workspace members are declared in [pnpm-workspace.yaml](../../pnpm-workspace.yaml): `apps/*` and `packages/*`. Every package is named `@yacrag/<folder>` and is private.
+The workspace members are declared in [pnpm-workspace.yaml](../../pnpm-workspace.yaml): `apps/*`, `packages/*` and `ee`. Every package is named `@yacrag/<folder>` and is private.
 
 ## Apps
 
@@ -42,17 +43,31 @@ Details: [Web app](13-web-app.md), [MCP](12-mcp.md), [Worker and jobs](14-worker
 
 ## Packages
 
-| Package                                              | Purpose                                                                                                                                                                                                                                 | Main files                                                                                                                                                  |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [packages/shared](../../packages/shared/src)         | The contract between all apps: Zod schemas, enums and derived types. Only Zod, no Node-only code, no Hono. Used by the web app and the sync agent too.                                                                                  | `api.ts` (request/response schemas), `document.ts` (standard attributes), `enums.ts`, `languages.ts`, `connector-config.ts` (config schema per source type) |
-| [packages/core](../../packages/core/src)             | Core interfaces and the ingest pipeline: `Connector`, `Extractor`, `OcrEngine`, `Chunker`, `Embedder`, `Tagger`, `LlmProvider`. Also configuration, S3 access, logging, crypto, limits.                                                 | `config.ts`, `types.ts`, `pipeline.ts`, `extract.ts`, `extract-pool.ts`, `chunk.ts`, `ai.ts`, `storage.ts`, `log.ts`, `crypto.ts`                           |
-| [packages/db-rag](../../packages/db-rag/src)         | RAG backend: documents, chunks, sync state, push status, MCP tasks, hybrid retriever, job queue. Interfaces (`RagBackend`, store types, `JobQueue`) with the Postgres implementation behind them (hand-written SQL with `pg`, pg-boss). | `backend.ts`, `types.ts`, `client.ts`, `migrations.ts`, `documents.ts`, `state.ts`, `retriever.ts`, `fusion.ts`, `jobs.ts`                                  |
-| [packages/db-app](../../packages/db-app/src)         | App database (Postgres or MySQL): repositories in portable SQL, dialect adapter, migrations per dialect.                                                                                                                                | `sql.ts`, `repos.ts`, `migrations.ts`, `index.ts` (`createAppDb`)                                                                                           |
-| [packages/auth](../../packages/auth/src)             | Session cookie, local admin, login throttle, OIDC through better-auth (stateless), group sync (Keycloak Admin API, Microsoft Graph), bearer token check (JWKS), service keys, personal keys, `Principal`.                               | `session.ts`, `oidc.ts`, `bearer.ts`, `groups.ts`, `keys.ts`, `principal.ts`, `sync.ts`                                                                     |
-| [packages/connectors](../../packages/connectors/src) | One file per source type: `folder`, `git`, `s3`, `bookstack`, `web`, `sharepoint`; plus `storage-prefix.ts` for the platform's own S3 sources (push API, sync agent, wiki). `buildConnector()` in `index.ts` picks the class by type.   | `index.ts`, one file per type, `http.ts`, `limits.ts`                                                                                                       |
-| [packages/services](../../packages/services/src)     | Application logic shared by API, MCP and worker: runtime wiring, search, wiki, push, chat and drafts, research, administration, first-start seed, service errors.                                                                       | `runtime.ts`, `search.ts`, `wiki.ts`, `push.ts`, `chat.ts`, `research.ts`, `admin.ts`, `seed.ts`, `errors.ts`                                               |
+| Package                                              | Purpose                                                                                                                                                                                                                                     | Main files                                                                                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [packages/shared](../../packages/shared/src)         | The contract between all apps: Zod schemas, enums and derived types. Only Zod, no Node-only code, no Hono. Used by the web app and the sync agent too.                                                                                      | `api.ts` (request/response schemas), `document.ts` (standard attributes), `enums.ts`, `languages.ts`, `connector-config.ts` (config schema per source type) |
+| [packages/core](../../packages/core/src)             | Core interfaces and the ingest pipeline: `Connector`, `Extractor`, `OcrEngine`, `Chunker`, `Embedder`, `Tagger`, `LlmProvider`. Also configuration, S3 access, logging, crypto, limits.                                                     | `config.ts`, `types.ts`, `pipeline.ts`, `extract.ts`, `extract-pool.ts`, `chunk.ts`, `ai.ts`, `storage.ts`, `log.ts`, `crypto.ts`                           |
+| [packages/db-rag](../../packages/db-rag/src)         | RAG backend: documents, chunks, sync state, push status, MCP tasks, hybrid retriever, job queue. Interfaces (`RagBackend`, store types, `JobQueue`) with the Postgres implementation behind them (hand-written SQL with `pg`, pg-boss).     | `backend.ts`, `types.ts`, `client.ts`, `migrations.ts`, `documents.ts`, `state.ts`, `retriever.ts`, `fusion.ts`, `jobs.ts`                                  |
+| [packages/db-app](../../packages/db-app/src)         | App database (Postgres or MySQL): repositories in portable SQL, dialect adapter, migrations per dialect.                                                                                                                                    | `sql.ts`, `repos.ts`, `migrations.ts`, `index.ts` (`createAppDb`)                                                                                           |
+| [packages/auth](../../packages/auth/src)             | Session cookie, local admin, login throttle, OIDC through better-auth (stateless), group sync (Keycloak Admin API), the `IdpProvider` interface, bearer token check (JWKS), service keys, personal keys, `Principal`.                       | `session.ts`, `oidc.ts`, `bearer.ts`, `groups.ts`, `keys.ts`, `principal.ts`, `sync.ts`                                                                     |
+| [packages/connectors](../../packages/connectors/src) | One file per source type: `folder`, `git`, `s3`, `bookstack`, `web`, `moodle`, `webdav`; plus `storage-prefix.ts` for the platform's own S3 sources (push API, sync agent, wiki). `buildConnector()` in `index.ts` picks the class by type. | `index.ts`, one file per type, `http.ts`, `limits.ts`                                                                                                       |
+| [packages/services](../../packages/services/src)     | Application logic shared by API, MCP and worker: runtime wiring, search, wiki, push, chat and drafts, research, administration, first-start seed, service errors.                                                                           | `runtime.ts`, `search.ts`, `wiki.ts`, `push.ts`, `chat.ts`, `research.ts`, `admin.ts`, `seed.ts`, `errors.ts`                                               |
 
 Library packages have no build step. Their `package.json` exports `./src/index.ts` directly; the apps bundle them (see [Build](#build)).
+
+## The ee/ folder
+
+[ee/](../../ee/src) holds the two functions that sit outside the core: the SharePoint connector ([sharepoint.ts](../../ee/src/sharepoint.ts)) and the direct sign-in with Microsoft Entra ID ([entra.ts](../../ee/src/entra.ts)). Everything else, including the sign-in with Keycloak, is in `apps/` and `packages/`.
+
+- Dependencies point one way: `ee/` imports the core packages, no core package imports `ee/`. ESLint enforces it.
+- The core knows only interfaces: `ConnectorFactory` and `PushCapable` in [packages/connectors](../../packages/connectors/src), `IdpProvider` in [idp.ts](../../packages/auth/src/idp.ts).
+- `api`, `worker` and `mcp` each load the folder in one file, `src/ee.ts`, and pass it to `createRuntime()`. Services read it as `rt.ext` and `rt.idp`.
+
+The core also installs, builds and runs without the folder; the CI job `core-only` in [check.yml](../../.github/workflows/check.yml) builds it that way. Either delete `ee/` or build with `YACRAG_WITHOUT_EE=1` (environment variable of `docker compose build`, build argument of [app.Dockerfile](../../docker/app.Dockerfile)). In such a build:
+
+- `AUTH_PROVIDER=entra` stops the start with a message. Keycloak and local accounts work.
+- SharePoint is missing in the source wizard; the API answers `422 ee_required`.
+- SharePoint sources that already exist stay and say so on their page. They are not synced, their documents stay searchable and nothing is deleted.
 
 ## Dependency graph
 
@@ -63,6 +78,8 @@ flowchart TD
   web[apps/web] --> shared
   agent[apps/sync-agent] --> shared
   api[apps/api] --> services
+  api & mcp & worker -. src/ee.ts .-> ee
+  ee --> connectors & auth & core & shared
   mcp[apps/mcp] --> services
   worker[apps/worker] --> services
   services --> auth & dbrag[db-rag] & dbapp[db-app] & core & connectors
@@ -135,6 +152,7 @@ Every package has `"test": "vitest run --passWithNoTests"`. Tests live in `test/
 
 - `bundle: true`, `platform: node`, `format: esm`, `target: node22`, source maps, linked legal comments.
 - All workspace packages and npm dependencies are inside the bundle. Only `pg-native`, `cloudflare:sockets`, `fsevents`, `@aws-sdk/signature-v4-crt` and `aws-crt` stay external (optional or native, never loaded).
+- `YACRAG_WITHOUT_EE=1` or a missing `ee/` folder replaces `ee/` with an empty module, see [The ee/ folder](#the-ee-folder).
 - A banner defines `require`, `__filename` and `__dirname`, because some dependencies still use them in ESM.
 
 So the runtime image needs no `node_modules` ([docker/app.Dockerfile](../../docker/app.Dockerfile)). The web app builds with `vite build` into `.output/` ([docker/web.Dockerfile](../../docker/web.Dockerfile)).

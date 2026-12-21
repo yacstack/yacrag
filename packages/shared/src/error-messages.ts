@@ -188,6 +188,7 @@ export const ERROR_MESSAGES_EN: ReadonlyArray<readonly [de: string, en: string]>
     'Quellen vom Typ {0} liegen schon im Plattformspeicher (keepCopy)',
     'Sources of type {0} are already in the platform storage (keepCopy)',
   ],
+  ['Der Quelltyp „{0}“ ist in diesem Build nicht enthalten', 'The source type “{0}” is not part of this build'],
   [
     'Der Quelltyp „{0}“ ist abgeschaltet (Einstellungen, Super-Admin)',
     'The source type “{0}” is switched off (Settings, super admin)',

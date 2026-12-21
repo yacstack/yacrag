@@ -90,6 +90,8 @@ const M = defineMessages({
     uploadDocs: 'Dokumente hochladen',
     uploadDocsHint:
       'PDF, Word, Excel, PowerPoint, Text, Markdown, CSV, HTML bis 25 MB je Datei. Eine Datei mit gleichem Namen wird ersetzt; Bilder, Audio und Video unter Medien.',
+    typeMissing:
+      'Dieser Quelltyp ist in diesem Build nicht enthalten: Die Quelle synchronisiert nicht, ihre Dokumente bleiben durchsuchbar.',
     typeDisabled:
       'Dieser Quelltyp ist abgeschaltet (Einstellungen, Super-Admin): Die Quelle synchronisiert nicht, ihre Dokumente bleiben durchsuchbar.',
     publicOnlyHint: 'Nur öffentliche Adressen, keine internen Server oder Netze.',
@@ -182,6 +184,7 @@ const M = defineMessages({
     uploadDocs: 'Upload documents',
     uploadDocsHint:
       'PDF, Word, Excel, PowerPoint, text, Markdown, CSV, HTML up to 25 MB per file. A file with the same name is replaced; pictures, audio and video under Media.',
+    typeMissing: 'This source type is not part of this build: the source does not sync, its documents stay searchable.',
     typeDisabled:
       'This source type is switched off (settings, super admin): the source does not sync, its documents stay searchable.',
     publicOnlyHint: 'Public addresses only, no internal servers or networks.',
@@ -304,7 +307,9 @@ function SourceDetailPage() {
         ) : null}
       </PageHead>
 
-      {(settings.data?.sourceTypesDisabled ?? []).includes(c.type) ? (
+      {(settings.data?.sourceTypesMissing ?? []).includes(c.type) ? (
+        <div className="notice warn">{t.typeMissing}</div>
+      ) : (settings.data?.sourceTypesDisabled ?? []).includes(c.type) ? (
         <div className="notice warn">{t.typeDisabled}</div>
       ) : null}
       {c.sync.message && ['error', 'unreachable', 'reauth_required'].includes(c.sync.status) ? (

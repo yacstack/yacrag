@@ -8,10 +8,12 @@ import {
   type SyncJob,
   type TaskJob,
 } from '@yacrag/db-rag';
+import { resolveIdp } from '@yacrag/auth';
 import { createRuntime, type Runtime } from '@yacrag/services';
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { extensions } from './ee.ts';
 import { createHandlers } from './jobs.ts';
 
 /**
@@ -88,7 +90,7 @@ export async function startWorker(rt: Runtime, opts: WorkerOptions): Promise<{ s
 async function createWorkerRuntime(config: Config): Promise<Runtime> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await createRuntime(config, { supervise: true, schedule: true, poolSize: 10 });
+      return await createRuntime(config, { supervise: true, schedule: true, poolSize: 10, ext: extensions });
     } catch (e) {
       if (attempt >= 30) throw e;
       log('warn', 'worker.waiting', { attempt, error: e as Error });
@@ -101,6 +103,7 @@ async function createWorkerRuntime(config: Config): Promise<Runtime> {
 export async function runWorker(self: URL, threadFlag: Record<string, unknown>) {
   const config = loadConfig();
   startTracing(config, 'worker');
+  resolveIdp(config, extensions.idps); // a provider this build lacks ends the start here, not after the retries
   const rt = await createWorkerRuntime(config);
   const worker = await startWorker(rt, { self, threadFlag });
 

@@ -7,8 +7,16 @@ import {
   type SourceRef,
 } from '@yacrag/core';
 import { sharepointSite } from '@yacrag/shared';
-import { ensureOk, fetchWithRetry, readBodyLimited, readJsonLimited } from './http.ts';
-import type { ConnectorLimits } from './limits.ts';
+import {
+  SubscriptionGoneError,
+  ensureOk,
+  fetchWithRetry,
+  readBodyLimited,
+  readJsonLimited,
+  type ConnectorFactory,
+  type ConnectorLimits,
+  type PushCapable,
+} from '@yacrag/connectors';
 
 export interface SharepointConfig {
   tenantId: string;
@@ -45,7 +53,7 @@ interface DriveItem {
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 
 /** Microsoft Graph maximum for drive item subscriptions is 42,300 minutes (~29.4 days); stay below it. */
-export const GRAPH_SUBSCRIPTION_DAYS = 28;
+const GRAPH_SUBSCRIPTION_DAYS = 28;
 
 export class GraphError extends Error {
   constructor(
@@ -61,9 +69,10 @@ export class GraphError extends Error {
  * SharePoint/OneDrive over Microsoft Graph with delta query (FR-CON-02). Cursor = one deltaLink per drive (JSON).
  * Delegated: an expired or revoked refresh token sets "Anmeldung erneuern", never deletes (FR-CON-03).
  */
-export class SharepointConnector implements Connector {
+export class SharepointConnector implements Connector, PushCapable {
   readonly type = 'sharepoint' as const;
   readonly mode = 'delta' as const;
+  readonly subscriptionDays = GRAPH_SUBSCRIPTION_DAYS;
   private token: { value: string; until: number } | null = null;
   private siteId: string | null = null;
   private readonly maxBytes: number;
@@ -266,7 +275,9 @@ export class SharepointConnector implements Connector {
       {
         expirationDateTime: expiresAt.toISOString(),
       },
-    );
+    ).catch((e: unknown) => {
+      throw e instanceof GraphError && e.status === 404 ? new SubscriptionGoneError(e.message) : e;
+    });
     return { expiresAt: s?.expirationDateTime ?? expiresAt.toISOString() };
   }
 
@@ -285,3 +296,12 @@ export class SharepointConnector implements Connector {
     }
   }
 }
+
+export const sharepointConnector: ConnectorFactory = (def, secrets, deps, limits) =>
+  new SharepointConnector(
+    def.id,
+    def.config as unknown as SharepointConfig,
+    secrets as unknown as SharepointSecrets,
+    (s) => deps.saveSecrets(def.id, s as unknown as Record<string, string>),
+    limits,
+  );

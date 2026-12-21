@@ -5,8 +5,8 @@ import type { LocalSession } from './local.ts';
 import type { OidcIdentity } from './oidc.ts';
 
 /**
- * Login: user row from the token, groups → memberships and roles (FR-IAM-03/06). Groups from an Entra overage are
- * resolved through Graph right away, so the first request already has the right workspaces.
+ * Login: user row from the token, groups → memberships and roles (FR-IAM-03/06). Groups that did not fit into the
+ * token are read right away, so the first request already has the right workspaces.
  */
 export async function applyLogin(db: AppDb, identity: OidcIdentity, source: GroupSource | null) {
   // A locked account stays as it is; with a new address from the IdP the lock would let go of the old one.

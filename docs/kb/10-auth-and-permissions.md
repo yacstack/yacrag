@@ -13,19 +13,21 @@ Who may do what is decided on every request from the app database (FR-IAM-07). T
 
 Code:
 
-| File                                                 | Purpose                                                                                |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| [oidc.ts](../../packages/auth/src/oidc.ts)           | OIDC login through better-auth, handoff to the own session                             |
-| [session.ts](../../packages/auth/src/session.ts)     | Signed session cookie, login throttle, `X-Forwarded-For` handling, open-redirect guard |
-| [local.ts](../../packages/auth/src/local.ts)         | Local accounts: second better-auth instance, links, passwords, sessions                |
-| [principal.ts](../../packages/auth/src/principal.ts) | The `Principal` (caller) and the role checks                                           |
-| [groups.ts](../../packages/auth/src/groups.ts)       | Reading a user's groups from Keycloak or Microsoft Graph                               |
-| [sync.ts](../../packages/auth/src/sync.ts)           | Applying groups at login and in the periodic group sync                                |
-| [keys.ts](../../packages/auth/src/keys.ts)           | Service keys and personal MCP keys                                                     |
-| [bearer.ts](../../packages/auth/src/bearer.ts)       | IdP access tokens checked against the IdP's JWKS                                       |
-| [app.ts](../../apps/api/src/app.ts)                  | Login routes, caller resolution, CSRF guard                                            |
-| [admin.ts](../../packages/services/src/admin.ts)     | Role checks for administration                                                         |
-| [seed.ts](../../packages/services/src/seed.ts)       | Default workspace and group mappings on first start                                    |
+| File                                                 | Purpose                                                                                                  |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [oidc.ts](../../packages/auth/src/oidc.ts)           | OIDC login through better-auth, handoff to the own session                                               |
+| [session.ts](../../packages/auth/src/session.ts)     | Signed session cookie, login throttle, `X-Forwarded-For` handling, open-redirect guard                   |
+| [local.ts](../../packages/auth/src/local.ts)         | Local accounts: second better-auth instance, links, passwords, sessions                                  |
+| [principal.ts](../../packages/auth/src/principal.ts) | The `Principal` (caller) and the role checks                                                             |
+| [idp.ts](../../packages/auth/src/idp.ts)             | `IdpProvider`: what differs between identity providers; Keycloak is built in                             |
+| [entra.ts](../../ee/src/entra.ts)                    | Entra ID as an `IdpProvider`, groups from Microsoft Graph; part of [ee/](02-repository.md#the-ee-folder) |
+| [groups.ts](../../packages/auth/src/groups.ts)       | Reading a user's groups from Keycloak                                                                    |
+| [sync.ts](../../packages/auth/src/sync.ts)           | Applying groups at login and in the periodic group sync                                                  |
+| [keys.ts](../../packages/auth/src/keys.ts)           | Service keys and personal MCP keys                                                                       |
+| [bearer.ts](../../packages/auth/src/bearer.ts)       | IdP access tokens checked against the IdP's JWKS                                                         |
+| [app.ts](../../apps/api/src/app.ts)                  | Login routes, caller resolution, CSRF guard                                                              |
+| [admin.ts](../../packages/services/src/admin.ts)     | Role checks for administration                                                                           |
+| [seed.ts](../../packages/services/src/seed.ts)       | Default workspace and group mappings on first start                                                      |
 
 ## Ways to authenticate
 
@@ -96,7 +98,7 @@ Steps in detail:
 
 ### Identity from the token
 
-`identityOf` in [oidc.ts](../../packages/auth/src/oidc.ts):
+`identityOf` in [oidc.ts](../../packages/auth/src/oidc.ts), with the claims each `IdpProvider` names:
 
 | Field                 | Keycloak                                                                    | Entra ID                         |
 | --------------------- | --------------------------------------------------------------------------- | -------------------------------- |

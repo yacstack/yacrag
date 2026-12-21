@@ -201,7 +201,7 @@ ILIAS: the ILIAS administrator switches WebDAV on (Administration â†’ Dateien â†
 
 ### sharepoint
 
-[sharepoint.ts](../../packages/connectors/src/sharepoint.ts). FR-CON-02, FR-CON-03.
+[sharepoint.ts](../../ee/src/sharepoint.ts). FR-CON-02, FR-CON-03. Part of the `ee/` folder; a build without it has no SharePoint sources, see [The ee/ folder](02-repository.md#the-ee-folder).
 
 | Field      | Type                                   | Meaning                                                                                                                                                                                 |
 | ---------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -432,7 +432,7 @@ export function createMcpApp(rt: Runtime, opts: McpAppOptions = {}) {
       },
     );
 
-  const bearer = opts.principalOf ? null : new BearerVerifier(rt.c, rt.app);
+  const bearer = opts.principalOf ? null : new BearerVerifier(rt.c, rt.app, rt.idp);
   const principalOf =
     opts.principalOf ??
     ((token: string) =>

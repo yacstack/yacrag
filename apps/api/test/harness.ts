@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { applyLogin, encodeSession, SESSION_COOKIE } from '@yacrag/auth';
 import { testConfig } from '@yacrag/core';
 import { PgRagBackend } from '@yacrag/db-rag';
-import { createRuntime, type Runtime } from '@yacrag/services';
+import { createRuntime, type Extensions, type Runtime } from '@yacrag/services';
 import { createHandlers } from '../../worker/src/jobs.ts';
 import { createApi, type Services } from '../src/app.ts';
+import { extensions } from '../src/ee.ts';
 
 /**
  * A whole platform for integration tests: the real runtime against the dev Postgres and S3 (`pnpm dev:db`), in
@@ -45,6 +46,8 @@ export interface HarnessOptions {
   env?: Record<string, string>;
   /** Changes the runtime before the API is built, e.g. a mailer that only collects. */
   setup?: (rt: Runtime) => void;
+  /** What the build adds to the core; default: the `ee/` folder if it is there. */
+  ext?: Extensions;
   /** App database instead of a schema in the dev Postgres; the caller creates and drops it. */
   appUrl?: string;
 }
@@ -59,7 +62,7 @@ export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> 
     LOG_LEVEL: 'error',
     ...opts.env,
   });
-  const rt = await createRuntime(c, { migrate: true });
+  const rt = await createRuntime(c, { migrate: true, ext: opts.ext ?? extensions });
   opts.setup?.(rt);
   const jobs = createHandlers(rt);
   const { app, svc } = createApi(rt);

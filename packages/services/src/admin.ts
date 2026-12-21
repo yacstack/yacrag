@@ -12,6 +12,7 @@ import {
 import {
   assertPublicUrl,
   buildConnector,
+  isPushCapable,
   normalizeDomain,
   resolveS3Source,
   type DomainRules,
@@ -60,6 +61,7 @@ import {
   type WorkspaceInput,
 } from '@yacrag/shared';
 import { ServiceError, badRequest, forbidden, notFound } from './errors.ts';
+import { missingSourceTypes } from './extensions.ts';
 import { newWebhookToken, queuePush, sourceHookUrl } from './hooks.ts';
 import { ensureDefaultKbs } from './knowledge-bases.ts';
 import { LocalAccountService } from './local-accounts.ts';
@@ -591,10 +593,12 @@ export class AdminService {
         storage: this.rt.storage,
         workDir: '/tmp/kb-delete',
         publicUrl: this.rt.c.PUBLIC_URL,
+        factories: this.rt.ext.connectors,
         platformS3: platformS3(this.rt.c),
         domains: () => this.domainRules(),
         saveSecrets: async () => undefined,
-      }) as unknown as { unsubscribe(id: string): Promise<void> };
+      });
+      if (!isPushCapable(conn)) return;
       // Graph calls retry for minutes when Microsoft is down; the delete does not wait that long.
       let timer: ReturnType<typeof setTimeout> | undefined;
       const deadline = new Promise<never>((_, reject) => {
@@ -615,8 +619,10 @@ export class AdminService {
     await this.rt.state.setPushState(c.id, null);
   }
 
-  /** Refuses a source type the super admin switched off (Einstellungen → Quelltypen). */
+  /** Refuses a source type this build does not have or the super admin switched off (Einstellungen → Quelltypen). */
   async assertTypeEnabled(type: string) {
+    if (missingSourceTypes(this.rt.ext).includes(type))
+      throw new ServiceError(422, 'ee_required', `Der Quelltyp „${type}“ ist in diesem Build nicht enthalten`);
     if ((await this.settings()).sourceTypesDisabled.includes(type))
       throw new ServiceError(
         409,
@@ -911,6 +917,7 @@ export class AdminService {
         storage: this.rt.storage,
         workDir: '/tmp/kb-test',
         publicUrl: this.rt.c.PUBLIC_URL,
+        factories: this.rt.ext.connectors,
         platformS3: platformS3(this.rt.c),
         domains: () => this.domainRules(),
         saveSecrets: async () => undefined,

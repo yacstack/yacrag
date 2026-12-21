@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GraphError, SharepointConnector } from '../src/sharepoint.ts';
+import { SubscriptionGoneError } from '@yacrag/connectors';
+import { SharepointConnector } from '../src/sharepoint.ts';
 
 /** Graph and Entra answered from a table; records every call. */
 function mockGraph(routes: Record<string, (init: RequestInit) => Response>) {
@@ -55,7 +56,7 @@ describe('SharePoint change notifications (Graph subscriptions)', () => {
     });
   });
 
-  it('renews, reports a vanished subscription as 404 and ignores 404 on delete', async () => {
+  it('renews, reports a vanished subscription and ignores 404 on delete', async () => {
     mockGraph({
       'PATCH /subscriptions/ok': () => Response.json({ expirationDateTime: '2027-02-01T00:00:00Z' }),
       'PATCH /subscriptions/gone': () =>
@@ -68,8 +69,7 @@ describe('SharePoint change notifications (Graph subscriptions)', () => {
       expiresAt: '2027-02-01T00:00:00Z',
     });
     const err = await c.renewSubscription('gone', new Date()).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(GraphError);
-    expect((err as GraphError).status).toBe(404);
+    expect(err).toBeInstanceOf(SubscriptionGoneError);
     await expect(c.unsubscribe('gone')).resolves.toBeUndefined();
     await expect(c.unsubscribe('ok')).resolves.toBeUndefined();
   });

@@ -785,18 +785,20 @@ function SettingsPage() {
           <>
             <div className="card">
               <h5>{t.sourceTypes}</h5>
-              {CONNECTOR_TYPES.map((ct) => (
-                <label key={ct.type} className="row" style={{ gap: 8, alignItems: 'center' }}>
-                  <Checkbox
-                    checked={!typesOff.includes(ct.type)}
-                    disabled={!canEditDomains}
-                    onCheckedChange={(checked) =>
-                      setTypesOff(checked === true ? typesOff.filter((x) => x !== ct.type) : [...typesOff, ct.type])
-                    }
-                  />
-                  {ct.label}
-                </label>
-              ))}
+              {CONNECTOR_TYPES.filter((ct) => !(settings.data?.sourceTypesMissing ?? []).includes(ct.type)).map(
+                (ct) => (
+                  <label key={ct.type} className="row" style={{ gap: 8, alignItems: 'center' }}>
+                    <Checkbox
+                      checked={!typesOff.includes(ct.type)}
+                      disabled={!canEditDomains}
+                      onCheckedChange={(checked) =>
+                        setTypesOff(checked === true ? typesOff.filter((x) => x !== ct.type) : [...typesOff, ct.type])
+                      }
+                    />
+                    {ct.label}
+                  </label>
+                ),
+              )}
               <div className="small muted" style={{ marginTop: 8 }}>
                 {t.sourceTypesHint}
                 {canEditDomains ? '' : ` ${t.superadminOnly}`}
