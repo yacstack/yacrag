@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1] – 2026-12-22
+
+### Changed
+
+- **Sidebar width is easier to change:** The right edge of the sidebar now shows a grip. Drag it to set the width (180 px up to a third of the window, before at most 480 px); drag it far in to fold the sidebar into the icon rail and drag the rail out to open it again, which did not work before. A double-click resets the width. Docs: [Sidebar](docs/kb/13-web-app.md#sidebar), code in [_app.tsx](apps/web/src/routes/_app.tsx).
+- **Optional commercial license for all of yacRag:** [LICENSING.md](LICENSING.md) and [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md) now say clearly that efec AG offers, on request, a commercial license for all features, the core as well as `ee/`. The free use does not change.
+
 ## [0.3.0] – 2026-12-22
 
 ### Added

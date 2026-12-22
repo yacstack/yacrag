@@ -15,7 +15,9 @@ The Enterprise Features need a commercial license only in organizations with mor
 
 Third-party components keep their own licenses. Versions before 0.3.0 were published under the yacRag License 1.2 and stay under it.
 
-Commercial licenses for the Enterprise Features, and for using the Core without the obligations of the AGPL, are available from efec AG: [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md).
+## Commercial license for all of yacRag (optional)
+
+On request, efec AG also offers a commercial license that covers all features of yacRag, the Core as well as the Enterprise Features in `ee/`. It is an option, for example if you want to use the Core without the obligations of the AGPL; the free use described above does not depend on it. Please contact us: [efec.de/products/yacrag](https://efec.de/products/yacrag). Details: [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md).
 
 ## Additional permission under section 7 of the AGPL
 

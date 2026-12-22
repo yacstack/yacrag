@@ -15,7 +15,9 @@ The core of yacRag is open source under the [GNU AGPL v3.0](LICENSE), including 
 | Development, testing, evaluation                                    | Free                            | Free                                                                     |
 | Hosting yacRag for others, selling it, building it into a product   | Free, under the AGPL            | Free per customer with up to 10 users, above that **commercial license** |
 
-You can also get a commercial license for the core if you do not want to meet the obligations of the AGPL, for example to build yacRag into a closed-source product.
+## Optional: commercial license for all features
+
+On request, we also offer a commercial license for all features of yacRag, not only those in `ee/`. It is optional and suits you, for example, if you do not want to meet the obligations of the AGPL because you build yacRag into a closed-source product. Please [contact us](#contact).
 
 ## FAQ
 

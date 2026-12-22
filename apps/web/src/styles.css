@@ -172,9 +172,6 @@ h4.title {
   background: var(--accent);
   opacity: 0.5;
 }
-.side-resizer[aria-disabled='true'] {
-  pointer-events: none;
-}
 /* Collapsed sidebar: an icon rail */
 .side.rail {
   align-items: center;

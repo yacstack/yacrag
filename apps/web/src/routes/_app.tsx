@@ -9,7 +9,7 @@ import {
   useSearch,
 } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   BookOpen,
   BookOpenCheck,
@@ -515,17 +515,20 @@ function Shell({ me }: { me: MeResponse }) {
   );
   const [sideWidth, setSideWidth] = useSidebarWidth();
   const navRef = usePanelRef();
-  // Toggling between rail and open sidebar: give the panel its fixed rail width or the stored width back.
-  const widthRef = useRef(sideWidth);
-  widthRef.current = sideWidth;
-  useEffect(() => {
-    navRef.current?.resize(collapsed ? SIDEBAR_RAIL : widthRef.current);
-  }, [collapsed, navRef]);
-  const toggleSide = () =>
-    setCollapsed((c) => {
-      localStorage.setItem('kb.sidebar', c ? 'open' : 'collapsed');
-      return !c;
-    });
+  // Only the first layout; afterwards the panel owns its size (drag, keyboard, toggle button).
+  const [initialSize] = useState(collapsed ? SIDEBAR_RAIL : sideWidth);
+  // The panel folds into the rail when dragged below its minimum and opens again when dragged out.
+  const onNavResize = (px: number) => {
+    // Not compared with the minimum: in a very small window a third of it is less than that.
+    const rail = px <= SIDEBAR_RAIL + 1;
+    if (rail === collapsed) return;
+    localStorage.setItem('kb.sidebar', rail ? 'collapsed' : 'open');
+    setCollapsed(rail);
+  };
+  const toggleSide = () => {
+    if (collapsed) navRef.current?.resize(sideWidth);
+    else navRef.current?.collapse();
+  };
   // The open sidebar group (a knowledge base ID, "" = all closed); only one is open at a time.
   const [openGroup, setOpenGroup] = useState<string | null>(() =>
     typeof localStorage !== 'undefined' ? localStorage.getItem('kb.sidebar.open') : null,
@@ -599,18 +602,22 @@ function Shell({ me }: { me: MeResponse }) {
       <ResizablePanelGroup
         orientation="horizontal"
         className={`app ${collapsed ? 'collapsed' : ''}`}
-        // Store the width once a drag ends, not on every pointer move.
-        onLayoutChanged={() => {
+        // Store the width once a drag ends. A smaller window only limits the width, it does not change the stored one.
+        onLayoutChanged={(_, { isUserInteraction }) => {
+          if (!isUserInteraction) return;
           const px = navRef.current?.getSize().inPixels;
-          if (!collapsed && px) setSideWidth(px);
+          if (px && px > SIDEBAR_RAIL + 1) setSideWidth(px);
         }}
       >
         <ResizablePanel
           id="nav"
           panelRef={navRef}
-          defaultSize={collapsed ? SIDEBAR_RAIL : sideWidth}
-          minSize={collapsed ? SIDEBAR_RAIL : SIDEBAR_MIN}
-          maxSize={collapsed ? SIDEBAR_RAIL : SIDEBAR_MAX}
+          defaultSize={initialSize}
+          collapsible
+          collapsedSize={SIDEBAR_RAIL}
+          minSize={SIDEBAR_MIN}
+          maxSize={SIDEBAR_MAX}
+          onResize={(size) => onNavResize(size.inPixels)}
           groupResizeBehavior="preserve-pixel-size"
         >
           {collapsed ? (
@@ -775,11 +782,16 @@ function Shell({ me }: { me: MeResponse }) {
           )}
         </ResizablePanel>
         <ResizableHandle
+          withHandle
           className="side-resizer"
-          disabled={collapsed}
           aria-label={t.resizeNav}
           title={t.resizeNav}
-          onDoubleClick={() => navRef.current?.resize(SIDEBAR_DEFAULT)}
+          // Our own reset: the library's would go back to the size at page load, which can be the rail.
+          disableDoubleClick
+          onDoubleClick={() => {
+            navRef.current?.resize(SIDEBAR_DEFAULT);
+            setSideWidth(SIDEBAR_DEFAULT);
+          }}
         />
         <ResizablePanel id="main" minSize={320}>
           <div className="body">

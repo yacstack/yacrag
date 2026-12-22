@@ -150,7 +150,7 @@ This is a filter, not a permission: the API decides what the person may read.
 - Above the footer: the deployed version, short commit and build time from `GET /api/build`; the tooltip adds the full commit and when the API started. Below it, and on the sign-in page, [legal-line.tsx](../../apps/web/src/components/legal-line.tsx) shows "Based on yacRag, © efec AG" and the link to the source code (`SOURCE_CODE_URL`); the license requires both.
 - Footer: avatar with initials, role label, links to "My access & MCP" and Preferences, sign out.
 - **Collapsible**: the sidebar folds into an icon rail. The state is kept in `localStorage` (`kb.sidebar`), folded groups (knowledge bases, pinned, recent) in `kb.sidebar.groups`.
-- **Resizable**: a handle on the right edge of the open sidebar sets its width (180–480 px; double-click or Home resets to 236 px, arrow keys move it in 16 px steps), kept in `kb.sidebar.width` ([sidebar-resizer.tsx](../../apps/web/src/components/sidebar-resizer.tsx)).
+- **Resizable**: a visible grip on the right edge of the sidebar sets its width (180 px up to a third of the window; dragging it further in folds the sidebar into the icon rail, dragging the rail out opens it; double-click or Home resets to 236 px, arrow keys move it in 16 px steps), kept in `kb.sidebar.width` ([sidebar-resizer.tsx](../../apps/web/src/components/sidebar-resizer.tsx)).
 
 ## Lib modules
 
