@@ -134,6 +134,15 @@ const Env = z.object({
   DOCS_WIKI_REPO_URL: opt,
 
   /**
+   * Where the source code of the running version is offered; the web app links it for everyone (AGPL section 13).
+   * Whoever runs a modified version sets the address of the modified code.
+   */
+  SOURCE_CODE_URL: z
+    .string()
+    .regex(/^https?:\/\/\S+$/, 'SOURCE_CODE_URL must be an http(s) address')
+    .default('https://github.com/yacstack/yacrag'),
+
+  /**
    * More addresses (IPs or CIDR ranges) of the platform's own server, besides what the hosts of PUBLIC_URL,
    * API_PUBLIC_URL and MCP_PUBLIC_URL resolve to. Sources of workspace admins reach them only on ports 80 and 443.
    */

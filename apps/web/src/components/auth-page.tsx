@@ -1,6 +1,7 @@
 import { useId, type ComponentProps, type FormEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { LanguageSwitch } from '@/components/language-switch';
+import { LegalLine } from '@/components/legal-line';
 import { Logo } from '@/components/logo';
 import { Button } from '@/components/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@/components/shadcn/field';
@@ -26,6 +27,9 @@ export function AuthPage({ title, children }: { title?: string; children: ReactN
         {children}
         <div style={{ marginTop: 20, display: 'flex', justifyContent: 'center' }}>
           <LanguageSwitch />
+        </div>
+        <div style={{ marginTop: 12, textAlign: 'center' }}>
+          <LegalLine />
         </div>
       </div>
     </main>

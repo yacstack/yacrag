@@ -4,7 +4,7 @@ Thank you for helping. Bug reports, ideas and pull requests are welcome.
 
 ## Contributor License Agreement
 
-yacRag is offered under the [yacRag License](LICENSE) and under commercial licenses ([LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md)). To keep that possible, every contribution falls under the [Contributor License Agreement](CLA.md). You keep the copyright in your work.
+The core of yacRag is offered under the [GNU AGPL v3.0](LICENSE), the folder [ee/](ee/) under the [yacRag Enterprise License](ee/LICENSE), and both under commercial licenses ([LICENSING.md](LICENSING.md), [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md)). To keep that possible, every contribution falls under the [Contributor License Agreement](CLA.md). You keep the copyright in your work.
 
 There is nothing to sign. By opening a pull request you accept the CLA; the pull request template asks you to tick a box to confirm it. If you contribute for your employer, make sure you may accept it on its behalf.
 
@@ -15,7 +15,7 @@ There is nothing to sign. By opening a pull request you accept the CLA; the pull
 - Add or update tests for changed behaviour.
 - Add an entry to [CHANGELOG.md](CHANGELOG.md) under `[Unreleased]`.
 - Code, identifiers and documentation are in English. The changelog is in German.
-- Code from other projects: name its origin and license in the pull request. Only licenses compatible with the yacRag License and with commercial licensing are accepted (for example MIT, BSD, Apache-2.0).
+- Code from other projects: name its origin and license in the pull request. Only licenses compatible with the AGPL v3.0 and with commercial licensing are accepted (for example MIT, BSD, Apache-2.0).
 
 ## Sensitive data
 

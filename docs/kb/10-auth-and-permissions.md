@@ -48,7 +48,7 @@ The API middleware in [app.ts](../../apps/api/src/app.ts) resolves the caller fo
 
 ## IdP login (OIDC)
 
-yacRag supports Keycloak and Microsoft Entra ID (`AUTH_PROVIDER=keycloak` or `entra`). Shibboleth is supported only through Keycloak as a broker (decision H1, FR-IAM-09); the platform itself speaks only OIDC.
+yacRag supports Keycloak and Microsoft Entra ID (`AUTH_PROVIDER=keycloak` or `entra`). Shibboleth is supported only through Keycloak as a broker (decision H1, FR-IAM-09); the platform itself speaks only OIDC. The direct sign-in with Entra ID is part of [ee/](02-repository.md#the-ee-folder) and needs a commercial license above 10 users; Keycloak, also with Entra ID behind it, is free.
 
 The OIDC round trip uses the generic OAuth plugin of better-auth, **without a database** (stateless). better-auth only performs the round trip. After it, the platform starts its own signed session. The reason, from the code comments: what the token says travels through a short **handoff row** in the app database, so the callback and the finishing step may hit different API instances.
 
@@ -151,11 +151,11 @@ The sync agent's client ID defaults to `kb-agent` (`--client`). AI clients need 
 
 - App registration with redirect URI `<PUBLIC_URL>/api/auth/callback/microsoft-entra-id`.
 - Groups claim in the token (claim name per `AUTH_GROUPS_CLAIM`, default `groups`).
-- Microsoft Graph **application** permission `GroupMember.Read.All` for the group sync and for overage resolution.
+- Microsoft Graph **application** permissions `User.Read.All` and `GroupMember.Read.All` for the group sync and for overage resolution.
 - Configuration: `AUTH_PROVIDER=entra`, `AUTH_TENANT_ID` (one tenant; `common`, `organizations` and `consumers` are refused at start), `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`. The group sync uses `AUTH_SYNC_CLIENT_ID`/`AUTH_SYNC_CLIENT_SECRET` if set, else the same app.
 - For bearer tokens the audience must be the app ID or `api://<app ID>`.
 
-Note: the architecture document lists Entra login and Graph group sync with a real tenant as not yet tested; Keycloak is tested.
+Step by step with screenshots: [Single sign-on with Entra ID](../howtos/entra-sso.md).
 
 ### Start-up checks
 
@@ -176,7 +176,7 @@ The local admin exists for the first setup, before any group mapping exists, and
 - Success sets a `kb_session` cookie for the fixed user ID `local:admin` with method `password`, valid `SESSION_HOURS`.
 - The principal has the tenant role `superadmin` and every workspace of the instance with role `admin`. It does not depend on group mappings.
 - Login page: under "Admin password", folded away when OIDC is configured, open when it is the only login.
-- `GET /api/auth/config` tells the login page what is available: `{ instanceName, edition, oidc: { provider } | null, password, accounts, signup, resetByMail }`.
+- `GET /api/auth/config` tells the login page what is available: `{ instanceName, edition, sourceCodeUrl, oidc: { provider } | null, password, accounts, signup, resetByMail }`.
 
 **Throttle.** 10 failed attempts block a client for 15 minutes (`429 throttled`). For local accounts, 30 failed attempts on one address block that address as well; the local admin is exempt from this second rule, so nobody can block the emergency access from outside. The client is read from `X-Forwarded-For` by `clientOf` in [session.ts](../../packages/auth/src/session.ts): the web app's `/api` proxy appends its direct peer, and every reverse proxy in front of it appended one entry before that. `TRUSTED_PROXY_HOPS` says how many such proxies there are (Traefik/Coolify: 1; `docker-compose.yml` sets 1 for the API). The client is the entry that many places left of the last one. Entries further left came from the caller and are ignored, so a caller cannot dodge the block with its own header. If the header is shorter (the API reached without the web app), its first entry counts. The counter lives in the memory of one API process.
 
@@ -257,7 +257,7 @@ Note: the login page also knows an error code `no_workspace` with the same text,
 Rights must follow the IdP without a new login (FR-IAM-06, target: at most 15 minutes).
 
 - **Schedule.** The worker runs the pg-boss queue `group-sync` with the cron `*/GROUP_SYNC_MINUTES * * * *`. `GROUP_SYNC_MINUTES` defaults to 15 and allows 1–59. The queue is a singleton, expires after 15 minutes and retries once.
-- **By hand.** Tenant admins start a run with `POST /api/admin/group-sync` (button "Sync now" on Administration → Users, tab "People").
+- **By hand.** Tenant admins start a run with `POST /api/admin/group-sync` (button "Sync now" on Administration → Members, tab "People").
 - **Keycloak.** Admin REST API `GET /admin/realms/<realm>/users/<id>/groups` with a client-credentials token of the sync client.
 - **Entra.** Graph `GET /users/<oid>/transitiveMemberOf/microsoft.graph.group` with an app token; covers nested groups and overage, follows paging and honours `429 Retry-After`.
 - **Who is checked.** Every user with login method `oidc`.

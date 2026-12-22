@@ -128,6 +128,7 @@ export function createApi(rt: Runtime) {
     ctx.json({
       instanceName: await svc.admin.instanceName(),
       edition: c.EDITION,
+      sourceCodeUrl: c.SOURCE_CODE_URL,
       oidc: oidc ? { provider: c.AUTH_PROVIDER } : null,
       password: Boolean(c.admin) || svc.admin.local.enabled,
       accounts: svc.admin.local.enabled,

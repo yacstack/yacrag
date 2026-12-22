@@ -1,8 +1,8 @@
 {
   "name": "yacrag",
-  "version": "0.2.10",
+  "version": "0.3.0",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "Wissensplattform mit RAG: Connectoren, hybride Suche in Postgres, Wiki, Chat und MCP.",
   "packageManager": "pnpm@10.34.9",

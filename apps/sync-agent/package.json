@@ -1,7 +1,8 @@
 {
   "name": "@yacrag/sync-agent",
-  "version": "0.2.10",
+  "version": "0.3.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",

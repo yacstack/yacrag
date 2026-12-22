@@ -1,6 +1,6 @@
 ---
 title: Single sign-on with Entra ID
-summary: Register yacRag in Microsoft Entra ID - redirect URI, client secret, groups claim, Graph permission for the group sync, optional API exposure for bearer tokens - and map Entra groups to workspaces.
+summary: Walkthrough with screenshots - register yacRag in Microsoft Entra ID (redirect URIs, client secret, groups claim, Graph permissions for the group sync), create one group per workspace, map the groups and sign in.
 tags: [yacrag, howto, entra, sso, oidc]
 language: en
 ---
@@ -9,15 +9,31 @@ language: en
 
 This guide connects an instance to Microsoft Entra ID, so people sign in with their Microsoft work account and get their workspaces from Entra groups.
 
-The architecture document lists Entra login and the Graph group sync as not yet tested with a real tenant; Keycloak is tested. Test the setup with a few accounts before you roll it out.
+The walkthrough follows the order in which you click through the Entra admin center (<https://entra.microsoft.com>). Test the setup with a few accounts before you roll it out.
+
+## How access works
+
+Entra decides who a person is and which groups they are in. yacRag maps each group to a workspace and a role. Plan one security group per workspace, plus one for the administrators:
+
+| Entra group (example) | Mapping in yacRag                         | Effect for members                          |
+| --------------------- | ----------------------------------------- | ------------------------------------------- |
+| `yacRag-Company`      | Workspace "Company", role "Member"        | See the workspace "Company"                 |
+| `yacRag-Sales`        | Workspace "Sales", role "Member"          | See the workspace "Sales", nobody else does |
+| `yacRag-Sales-Admins` | Workspace "Sales", role "Workspace admin" | Manage sources and members of "Sales"       |
+| `yacRag-Admins`       | Tenant role "Tenant admin"                | Administer the whole instance               |
+
+From then on you give and take access only in Entra, by adding people to groups or removing them. Someone without a mapped group can sign in, but sees no workspace.
+
+Use security groups, not Entra app roles: yacRag reads the groups claim and compares it with Entra in the regular group sync. It does not evaluate app roles.
 
 ## Before you start
 
 - A build with the `ee/` folder. The images from the repository's `docker-compose.yml` contain it unless they were built with `YACRAG_WITHOUT_EE=1` ([The ee/ folder](../kb/02-repository.md#the-ee-folder)).
-- Rights in Entra to create an app registration and to grant admin consent for a Microsoft Graph application permission.
+- With more than 10 users: a commercial license for the direct Entra ID sign-in ([LICENSE-COMMERCIAL.md](../../LICENSE-COMMERCIAL.md)). Public universities need none. Entra ID behind Keycloak is free.
+- Rights in Entra to create an app registration and groups, and to grant admin consent for Microsoft Graph application permissions.
 - The Directory (tenant) ID of your tenant. The platform accepts exactly one tenant; `common`, `organizations` and `consumers` are refused at start.
 - A running instance with the local admin ([Set up an instance](setup.md)).
-- The public address of the instance (`PUBLIC_URL`), here `https://kb.example.de`.
+- The public address of the instance (`PUBLIC_URL`), here `https://kb.example.com`.
 
 ## Steps
 
@@ -25,19 +41,25 @@ The architecture document lists Entra login and the Graph group sync as not yet 
 
 Entra admin center → App registrations → New registration:
 
-| Setting                 | Value                                                                        |
-| ----------------------- | ---------------------------------------------------------------------------- |
-| Name                    | any, for example "Knowledge platform"                                        |
-| Supported account types | Accounts in this organizational directory only (single tenant)               |
-| Redirect URI            | Platform "Web", `https://kb.example.de/api/auth/callback/microsoft-entra-id` |
+| Setting                 | Value                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| Name                    | any, for example "yacRag"                                                     |
+| Supported account types | Single tenant only                                                            |
+| Redirect URI            | Platform "Web", `https://kb.example.com/api/auth/callback/microsoft-entra-id` |
 
-Note the Application (client) ID and the Directory (tenant) ID from the overview.
+![Register an application: name, single tenant, Web redirect URI](entra-sso/01-register-app.jpg)
 
-Under Authentication add a second Web redirect URI `https://kb.example.de/login`. After logout the platform sends the browser to Entra's logout endpoint with `post_logout_redirect_uri=<PUBLIC_URL>/login`.
+Click "Register". Note the Application (client) ID and the Directory (tenant) ID from the overview.
+
+Under Authentication → "Add Redirect URI" add a second Web redirect URI `https://kb.example.com/login`. After logout the platform sends the browser to Entra's logout endpoint with `post_logout_redirect_uri=<PUBLIC_URL>/login`.
+
+![Authentication: both redirect URIs under the platform Web](entra-sso/02-redirect-uris.jpg)
+
+The screenshot shows a local test installation. `http://` is accepted only for `localhost`; every other address needs `https://`.
 
 ### 2. Create a client secret
 
-Certificates & secrets → New client secret. Copy the value (not the ID). Note the expiry date and renew the secret before it runs out.
+Certificates & secrets → New client secret. Copy the **value** (not the secret ID) right away; Entra shows it only once. Note the expiry date and renew the secret before it runs out, otherwise nobody can sign in with Microsoft.
 
 ### 3. Add the groups claim
 
@@ -55,20 +77,48 @@ Token configuration → Add optional claim → ID token:
 - `email`: the platform takes the address from `email`, else from `preferred_username`.
 - `xms_edov`: marks the address as verified. Without it, `SUPERADMIN_EMAILS` and invitations by e-mail do not apply to Entra accounts.
 
-### 5. Grant the Graph permission for the group sync
+If Entra offers to turn on the Microsoft Graph `email` permission, accept it. Token configuration then lists three claims:
 
-API permissions → Add a permission → Microsoft Graph → Application permissions → `GroupMember.Read.All` → Grant admin consent.
+![Token configuration with the claims email, groups and xms_edov](entra-sso/03-token-claims.jpg)
 
-The platform uses it for:
+### 5. Grant the Graph permissions for the group sync
+
+API permissions → Add a permission → Microsoft Graph → **Application permissions**. Choose both, then click "Grant admin consent":
+
+- `User.Read.All`: Graph asks for it to look up a person's groups.
+- `GroupMember.Read.All`: reads the groups themselves.
+
+With `GroupMember.Read.All` alone the sign-in works, but every group sync fails with `Graph: HTTP 403`. If you add a permission while the instance runs, restart `worker` and `api`: they keep their Graph token for up to 50 minutes, and the old token does not have the new permission.
+
+![API permissions: all permissions with the status Granted](entra-sso/04-api-permissions.jpg)
+
+`Sites.Selected` in the picture belongs to the SharePoint source and is not needed for the sign-in. `email` and `User.Read` are delegated permissions that Entra adds by itself or together with the claims.
+
+The platform uses them for:
 
 - the group sync every `GROUP_SYNC_MINUTES` (default 15): Graph `transitiveMemberOf` per user, including nested groups;
 - the overage lookup at login.
 
 The login itself asks only for `openid profile email`.
 
-To keep the Graph permission off the login app, register a second app with only `GroupMember.Read.All` and a secret, and set `AUTH_SYNC_CLIENT_ID` and `AUTH_SYNC_CLIENT_SECRET` (step 7). Without them the sync uses the login app.
+To keep the Graph permissions off the login app, register a second app with only these two permissions and a secret, and set `AUTH_SYNC_CLIENT_ID` and `AUTH_SYNC_CLIENT_SECRET` (step 8). Without them the sync uses the login app.
 
-### 6. Expose an API (only for bearer tokens)
+### 6. Create the groups
+
+Groups → All groups → New group, once per row of your plan:
+
+| Setting         | Value                                                                   |
+| --------------- | ----------------------------------------------------------------------- |
+| Group type      | Security                                                                |
+| Group name      | for example `yacRag-Sales`                                              |
+| Membership type | Assigned                                                                |
+| Members         | the people who get the workspace; other groups work too (nested groups) |
+
+![New group: type Security, name yacRag-Sales, membership type Assigned](entra-sso/05-new-group.jpg)
+
+Open each group afterwards and note its **object ID**. You need it in step 9.
+
+### 7. Expose an API (only for bearer tokens)
 
 Skip this step if only browsers use the platform. AI clients connect with personal MCP keys and need no Entra token.
 
@@ -79,7 +129,7 @@ Scripts or other apps that call the REST API or the MCP server with an Entra acc
 
 Accepted audiences are `AUTH_CLIENT_ID`, `api://<AUTH_CLIENT_ID>`, `MCP_PUBLIC_URL` and `API_PUBLIC_URL`. A token for Microsoft Graph is not accepted.
 
-### 7. Configure the instance
+### 8. Configure the instance
 
 Add to `.env` (or the Coolify environment):
 
@@ -105,19 +155,27 @@ docker compose up -d --force-recreate api worker mcp web
 
 In Coolify: redeploy.
 
-### 8. Map groups to workspaces and roles
+### 9. Map groups to workspaces and roles
 
 1. Log in as the local admin ("Admin password").
 2. Administration → Users → Groups → "Map group".
 3. Group: the Entra group's **object ID** (recommended) or its display name. Target: a workspace with role "Member" or "Workspace admin", or a tenant role.
 
+![Administration, Users, Groups: existing mappings and the form to map a group](walkthrough/24-admin-groups.jpg)
+
+The picture shows an instance with Keycloak; with Entra the field is called "Group (Entra)".
+
 Use object IDs. At login the token carries only object IDs, so a mapping by display name applies only after the next group sync (or "Sync now"). The object ID also survives a rename.
 
-The first-start variables `DEFAULT_WORKSPACE_GROUP`, `DEFAULT_WORKSPACE_ADMIN_GROUP` and `TENANT_ADMIN_GROUP` accept object IDs or names as well.
+The first-start variables `DEFAULT_WORKSPACE_GROUP`, `DEFAULT_WORKSPACE_ADMIN_GROUP` and `TENANT_ADMIN_GROUP` accept object IDs or names as well. They apply only while the instance has no workspace; afterwards add mappings here.
 
-### 9. Sign in
+### 10. Sign in
 
-People click "Sign in with Microsoft" on the login page. The stored user ID is the Entra object ID (`oid`), never the e-mail address.
+People click "Sign in with Microsoft" on the login page.
+
+![Sign-in page with the button Sign in with Microsoft](entra-sso/06-sign-in.jpg)
+
+The stored user ID is the Entra object ID (`oid`), never the e-mail address.
 
 ### Limits with Entra
 
@@ -127,22 +185,22 @@ People click "Sign in with Microsoft" on the login page. The stored user ID is t
 ## Check
 
 1. Sign in with an Entra account. The account lands in the mapped workspace.
-2. Administration → Users → People → "Sync now". The run must finish without `Graph: HTTP …` errors in the logs.
+2. Administration → Members → People → "Sync now". The run must finish without `Graph: HTTP …` errors in the logs.
 3. Remove a test account from a group in Entra, click "Sync now": the account loses the workspace.
 4. Sign out. The browser passes Microsoft's logout page and returns to `/login`.
 
 ## Troubleshooting
 
-| Symptom                                                          | Cause                                                        | Fix                                                                                         |
-| ---------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| Start fails with `AUTH_TENANT_ID must name one Entra tenant`     | Missing or `common`/`organizations`/`consumers`              | Set the tenant ID GUID                                                                      |
-| Microsoft shows `AADSTS50011` (redirect URI mismatch)            | Callback not registered or wrong platform                    | Add `<PUBLIC_URL>/api/auth/callback/microsoft-entra-id` as a Web redirect URI               |
-| Back on the login page with `oidc_failed`                        | Wrong client ID or secret, or expired secret                 | Check `AUTH_CLIENT_ID` and `AUTH_CLIENT_SECRET`; read the API log                           |
-| Login works, but "Your account is not assigned to any workspace" | Mapping by display name, groups claim missing, or no mapping | Map by object ID, or click "Sync now"; check the groups claim                               |
-| Group sync fails with `Graph: HTTP 403`                          | No admin consent for `GroupMember.Read.All`                  | Grant admin consent on the app used for the sync                                            |
-| Removing someone from a group has no effect                      | Group sync failing                                           | See the row above; check `AUTH_SYNC_CLIENT_*` if set                                        |
-| `SUPERADMIN_EMAILS` or an invitation has no effect               | Address not marked as verified                               | Add the optional claim `xms_edov` to the ID token                                           |
-| REST or MCP answers `401 invalid_token` to an Entra token        | v1 token, or token for another audience (e.g. Graph)         | Expose the API, request a token for `api://<client id>/<scope>`, set access token version 2 |
+| Symptom                                                          | Cause                                                                  | Fix                                                                                                                       |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Start fails with `AUTH_TENANT_ID must name one Entra tenant`     | Missing or `common`/`organizations`/`consumers`                        | Set the tenant ID GUID                                                                                                    |
+| Microsoft shows `AADSTS50011` (redirect URI mismatch)            | Callback not registered or wrong platform                              | Add `<PUBLIC_URL>/api/auth/callback/microsoft-entra-id` as a Web redirect URI                                             |
+| Back on the login page with `oidc_failed`                        | Wrong client ID or secret, or expired secret                           | Check `AUTH_CLIENT_ID` and `AUTH_CLIENT_SECRET`; read the API log                                                         |
+| Login works, but "Your account is not assigned to any workspace" | Mapping by display name, groups claim missing, or no mapping           | Map by object ID, or click "Sync now"; check the groups claim                                                             |
+| Group sync fails with `Graph: HTTP 403`                          | `User.Read.All` or `GroupMember.Read.All` missing, or no admin consent | Add both as application permissions on the app used for the sync and grant admin consent, then restart `worker` and `api` |
+| Removing someone from a group has no effect                      | Group sync failing                                                     | See the row above; check `AUTH_SYNC_CLIENT_*` if set                                                                      |
+| `SUPERADMIN_EMAILS` or an invitation has no effect               | Address not marked as verified                                         | Add the optional claim `xms_edov` to the ID token                                                                         |
+| REST or MCP answers `401 invalid_token` to an Entra token        | v1 token, or token for another audience (e.g. Graph)                   | Expose the API, request a token for `api://<client id>/<scope>`, set access token version 2                               |
 
 ## See also
 

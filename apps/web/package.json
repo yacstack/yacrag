@@ -1,7 +1,8 @@
 {
   "name": "@yacrag/web",
-  "version": "0.2.10",
+  "version": "0.3.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "Web-Oberfläche der Wissensplattform (TanStack Start). Spricht nur mit dem eigenen Origin; /api/* wird an die API weitergereicht.",
   "scripts": {

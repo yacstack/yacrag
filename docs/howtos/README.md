@@ -15,7 +15,7 @@ Step-by-step guides for administrators and operators who set up and run an insta
 | [Walkthrough of every screen](walkthrough.md)     | Every page of the web app with a screenshot: sign-in, chat, search, documents, media, wiki, search lab, own pages, administration and settings |
 | [Set up the database](db.md)                      | Why Postgres; RAG database, pg-boss and app database; own or managed Postgres, several tenants on one server, embedding model change, backups  |
 | [Single sign-on with Keycloak](keycloak-sso.md)   | Realm, clients, mappers, group sync and group mappings; other apps on the same Keycloak                                                        |
-| [Single sign-on with Entra ID](entra-sso.md)      | App registration, groups claim, Graph permission for group sync, group mappings                                                                |
+| [Single sign-on with Entra ID](entra-sso.md)      | Walkthrough with screenshots: app registration, groups claim, Graph permissions, one group per workspace, mappings                             |
 | [Local accounts](local-accounts.md)               | Sign-in with e-mail and password without an identity provider: SMTP, invitations, self-registration, password reset, Mailpit                   |
 | [Use yacRag in Open WebUI](openwebui.md)          | MCP connector with a key or with Keycloak, an Open WebUI tool and model for one knowledge base                                                 |
 | [Use yacRag in Claude and Codex](claude-codex.md) | claude.ai, Claude Desktop, Claude Code and Codex (CLI, IDE, app) through MCP with a personal key                                               |

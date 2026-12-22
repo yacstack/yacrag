@@ -1,8 +1,8 @@
-# yacRag Contributor License Agreement 1.0
+# yacRag Contributor License Agreement 1.1
 
 This agreement is between You and efec AG. It applies to every Contribution You submit to yacRag. Please read it before You submit a Contribution.
 
-**Why we ask for it:** yacRag is offered under the [yacRag License](LICENSE) and under commercial licenses. To keep offering Your Contribution under both, efec AG needs the rights described here. You keep the copyright in Your Contribution.
+**Why we ask for it:** yacRag is offered under the [GNU AGPL v3.0](LICENSE), parts of it under the [yacRag Enterprise License](ee/LICENSE), and under commercial licenses (see [LICENSING.md](LICENSING.md)). To keep offering Your Contribution under all of them, efec AG needs the rights described here. You keep the copyright in Your Contribution.
 
 ## 1. Definitions
 
@@ -16,7 +16,7 @@ This agreement is between You and efec AG. It applies to every Contribution You 
 
 You grant efec AG a perpetual, worldwide, non-exclusive, free of charge, irrevocable license, with the right to grant sublicenses through multiple tiers, to use, reproduce, modify, adapt, translate, prepare derivative works of, publicly display, make available, distribute and otherwise exploit Your Contributions and such derivative works, in any form and by any means, including types of use not yet known when You accept this agreement.
 
-efec AG may license Your Contributions under any terms, in particular under the yacRag License, under commercial licenses and under open source licenses.
+efec AG may license Your Contributions under any terms, in particular under the GNU AGPL, under the yacRag Enterprise License, under commercial licenses and under other open source licenses.
 
 ## 3. Patent license
 

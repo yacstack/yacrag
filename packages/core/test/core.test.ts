@@ -1,3 +1,4 @@
+import { testConfig } from '../src/config.ts';
 import { describe, expect, it } from 'vitest';
 import {
   classifyQuestions,
@@ -406,5 +407,14 @@ describe('images in HTML', () => {
     expect(imageAltText(undefined)).toBe('');
     expect(imageAltText('  a_b  *c*\n d ')).toBe('\\[Bild: a b c d\\]');
     expect(imageAltText('x'.repeat(5000)).length).toBeLessThan(220);
+  });
+});
+
+describe('SOURCE_CODE_URL', () => {
+  it('takes only http(s) addresses, because the web app links it', () => {
+    expect(testConfig({ SOURCE_CODE_URL: 'https://git.example.com/fork' }).SOURCE_CODE_URL).toBe(
+      'https://git.example.com/fork',
+    );
+    expect(() => testConfig({ SOURCE_CODE_URL: 'javascript:alert(1)' })).toThrow('SOURCE_CODE_URL');
   });
 });

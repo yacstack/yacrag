@@ -1,62 +1,65 @@
 # Commercial license
 
-yacRag is free to use inside your own organization under the [yacRag License](LICENSE): companies, public bodies, universities, nonprofits and individuals. Offering it to others needs a commercial license from efec AG.
+The core of yacRag is open source under the [GNU AGPL v3.0](LICENSE), including sign-in with Keycloak. Only two features, in [`ee/`](ee/) under the [yacRag Enterprise License](ee/LICENSE), need a commercial license from efec AG, and only in organizations with more than 10 users:
 
-## Free, no license needed
+- the SharePoint/OneDrive connector
+- the direct sign-in with Microsoft Entra ID
 
-- Your company, university or organization runs yacRag for its own staff, also in production.
-- Public universities: all of their tasks, free of charge, for staff, students and guests, including their projects (research, teaching, transfer, third-party funded, also with partners) and operation in a university data centre for one or more public universities (section 4e of the [yacRag License](LICENSE)).
-- Personal use, study, teaching, research.
-- A service provider installs, configures and supports yacRag for a customer, who runs it for its own use.
+## Who needs a license
 
-## Commercial license needed
+|                                                                     | Core, including Keycloak (AGPL) | SharePoint, direct Entra ID sign-in (`ee/`)                              |
+| ------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------ |
+| Own use, up to 10 users                                             | Free                            | Free                                                                     |
+| Own use, more than 10 users                                         | Free                            | **Commercial license**                                                   |
+| Public universities, including projects and university data centres | Free                            | Free, any number of users                                                |
+| Development, testing, evaluation                                    | Free                            | Free                                                                     |
+| Hosting yacRag for others, selling it, building it into a product   | Free, under the AGPL            | Free per customer with up to 10 users, above that **commercial license** |
 
-- You host or run yacRag for customers (SaaS, managed service, hosting on your infrastructure).
-- You sell, resell, rent or sublicense yacRag.
-- You build yacRag into a product or service that you sell.
-- You process your customers' data with yacRag as a paid service, wherever yacRag runs.
-- You want to run yacRag under your own name or brand (white label), or ship it that way, whatever the number of users.
+You can also get a commercial license for the core if you do not want to meet the obligations of the AGPL, for example to build yacRag into a closed-source product.
 
 ## FAQ
 
-**We index our own documents, and they contain information about our customers (tickets, contracts, emails). Do we need a license?**
-No. These are your own business records, processed for your own operations. This is internal use.
+**Who counts as a user?**
+Every person who accessed an instance that uses SharePoint or the direct Entra ID sign-in within the last 90 days, through the web app, the API, MCP or another system in front of it. Each person counts once, across all instances of an organization. If you host for customers, each customer is counted separately. The number counts all users of the instance, not only those who open SharePoint documents.
 
-**We offer a paid service: customers send us their documents, we index them in our yacRag and answer their questions or give them search access. Do we need a license?**
-Yes. Processing customer data as a paid service needs a commercial license (section 4c of the [yacRag License](LICENSE)), also when yacRag runs only on your internal systems and the customer never sees it.
+**We have more than 10 users but use neither SharePoint nor Entra ID. Do we need a license?**
+No. The core, including Keycloak sign-in and all other sources, is free for any number of users.
 
-**We connect our customers' systems or accounts (for example their SharePoint) to our yacRag and charge for it. Do we need a license?**
-Yes. This is processing customer data as a paid service.
+**We sign in through Keycloak, and Keycloak uses our Entra ID. Do we need a license?**
+No. Keycloak sign-in is part of the core, whatever Keycloak itself is connected to. Only the direct connection of yacRag to Entra ID is an Enterprise Feature.
 
-**We are a consultancy and set up yacRag on our customer's servers. The customer uses it for its own data. Do we need a license?**
-No. The customer runs yacRag for its own use (section 4d). You may charge for installation, configuration and support. If you host it on your own infrastructure for the customer, you need a commercial license.
-
-**We run yacRag on our infrastructure for a customer, but do not charge for yacRag itself, only for the project.**
-You need a commercial license. Hosting for a customer needs one whether or not yacRag appears on the invoice.
+**We grow from 10 to 11 users. What happens?**
+You have 30 days to get a license, reduce the number of users or stop using SharePoint and the direct Entra ID sign-in (section 5 of the [yacRag Enterprise License](ee/LICENSE)).
 
 **We are a public university. Do we need a license?**
-No. Teaching, study, research, administration and your projects are free, for staff, students, guests and project partners (section 4e). This includes third-party funded projects and projects with companies.
+No. Everything is free for any number of users, including your projects and operation in university data centres for one or more public universities (section 6 of the [yacRag Enterprise License](ee/LICENSE)). Private universities and spin-offs follow the general rules.
 
-**Our university computing centre wants to run yacRag for several public universities. Does it need a license?**
-No, as long as the data centre belongs to a public university or is a shared data centre owned by public universities, and it runs yacRag for public universities. Other data centres and commercial hosting providers running yacRag for a university need a license.
+**A commercial provider hosts yacRag for our university. Who needs a license?**
+Nobody. Use by public universities is free for any number of users, whoever operates it.
 
-**May a public university offer yacRag as a service to companies or other organizations?**
-Within a joint project, yes. Outside of its projects, offering yacRag or a service built on it to anyone other than public universities needs a commercial license. This also applies to spin-offs.
+**We want to host yacRag for our customers or sell it. Do we need a license?**
+Not for hosting or selling itself, and you may charge for it. Only customers with more than 10 users who use SharePoint or the direct Entra ID sign-in need a commercial license; either you or the customer can hold it. Customers are counted separately: ten customers with 8 users each need no license.
 
-**May we give our instance its own name, such as "Company Knowledge"?**
-Yes, through the instance and knowledge base settings, as long as "yacRag" and the attribution notices stay visible. Replacing or hiding the yacRag name, logo or notices needs a commercial license, also for small deployments.
+**What does the AGPL require when we host yacRag?**
+If you modify the core, you must offer the users of your service the source code of your modified version (section 13 of the AGPL).
 
-**Not sure whether your case needs a license?**
-Ask us before you start: https://efec.de
+**We are a consultancy and set up yacRag on our customer's servers.**
+You need no license and may charge for your work. With SharePoint or the direct Entra ID sign-in and more than 10 users, the customer needs one.
+
+**May we run yacRag under our own name?**
+Yes. Copyright notices and the attribution "Based on yacRag, © efec AG" must stay in place (see [LICENSING.md](LICENSING.md)). The names and logos of yacRag, yacStack and efec are not licensed for your own branding.
+
+**Which version does this apply to?**
+Version 0.3.0 and later. Earlier versions stay under the yacRag License 1.2 they were published with.
 
 ## What it covers
 
-Terms, price and scope (number of instances, users, white labelling, processing customer data, support) are agreed per contract. A commercial license replaces the terms of the yacRag License for the licensee.
+Terms, price and scope (number of users and instances, hosted customers, exemption from the AGPL, support) are agreed per contract. A commercial license replaces the terms above for the licensee to the extent agreed.
 
 ## Contributions
 
-Contributions from outside efec AG are welcome. By opening a pull request, its author accepts the [Contributor License Agreement](CLA.md); there is nothing to sign. See [CONTRIBUTING.md](CONTRIBUTING.md).
+By opening a pull request, its author accepts the [Contributor License Agreement](CLA.md), which allows efec AG to offer contributions under both licenses. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Contact
 
-efec AG – https://efec.de
+efec AG – https://efec.de/products/yacrag

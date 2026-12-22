@@ -59,6 +59,8 @@ Library packages have no build step. Their `package.json` exports `./src/index.t
 
 [ee/](../../ee/src) holds the two functions that sit outside the core: the SharePoint connector ([sharepoint.ts](../../ee/src/sharepoint.ts)) and the direct sign-in with Microsoft Entra ID ([entra.ts](../../ee/src/entra.ts)). Everything else, including the sign-in with Keycloak, is in `apps/` and `packages/`.
 
+The folder has its own license, the [yacRag Enterprise License](../../ee/LICENSE): free up to 10 users per organization and for public universities. Everything outside it is under the [GNU AGPL v3.0](../../LICENSE). See [LICENSING.md](../../LICENSING.md).
+
 - Dependencies point one way: `ee/` imports the core packages, no core package imports `ee/`. ESLint enforces it.
 - The core knows only interfaces: `ConnectorFactory` and `PushCapable` in [packages/connectors](../../packages/connectors/src), `IdpProvider` in [idp.ts](../../packages/auth/src/idp.ts).
 - `api`, `worker` and `mcp` each load the folder in one file, `src/ee.ts`, and pass it to `createRuntime()`. Services read it as `rt.ext` and `rt.idp`.

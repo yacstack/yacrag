@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.0] – 2026-12-22
+
+### Added
+
+- **Source code link and notice in the app:** The sidebar and the sign-in page show "Based on yacRag, © efec AG" and link the source code, as section 13 of the AGPL asks for. Whoever runs a modified version sets `SOURCE_CODE_URL` to the address of the modified code (default: the yacRag repository). Docs: [License notice](docs/kb/03-configuration.md#license-notice), code in [legal-line.tsx](apps/web/src/components/legal-line.tsx).
+- **Walkthrough for Entra ID:** [docs/howtos/entra-sso.md](docs/howtos/entra-sso.md) now shows with screenshots how to register the app, create one Entra group per workspace and map the groups.
+
+### Changed
+
+- **New license, the core is open source:** From this version on, everything outside [ee/](ee/) is under the [GNU AGPL v3.0](LICENSE), including the sign-in with Keycloak. Hosting and selling yacRag no longer need a commercial license. [LICENSING.md](LICENSING.md) says what applies to which part. Versions before 0.3.0 stay under the yacRag License 1.2.
+- **SharePoint and direct Entra ID sign-in need a license above 10 users:** The two functions in `ee/` are under the [yacRag Enterprise License](ee/LICENSE): free up to 10 users per organization, for public universities, and for development and testing. Larger organizations have 30 days to get a commercial license, or they build without `ee/`. Entra ID behind Keycloak stays free. Who needs what: [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md). Nothing is locked technically.
+
+### Fixed
+
+- **Missing permission in the Entra ID guide:** The group sync also needs the Graph application permission `User.Read.All`. With `GroupMember.Read.All` alone people can sign in, but every sync fails with `Graph: HTTP 403`, so someone removed from a group in Entra keeps the access until the next sign-in. Add the permission to the app registration, grant admin consent and restart `worker` and `api`. Steps: [entra-sso.md](docs/howtos/entra-sso.md#5-grant-the-graph-permissions-for-the-group-sync).
+- **`scripts/smoke.sh` stopped at the chat:** The check sent no workspace, which every chat needs, and waited for an end signal the stream no longer uses. It now runs to the end.
+- **Text on the sign-in button was hard to read:** "Sign in with Microsoft" and "Sign in with Keycloak" had the link color on the button color. The button now uses its own text color. Code in [styles.css](apps/web/src/styles.css).
+
 ## [0.2.10] – 2026-12-21
 
 ### Added

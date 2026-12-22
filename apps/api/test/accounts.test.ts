@@ -444,7 +444,12 @@ describe('without LOCAL_ACCOUNTS', () => {
   afterAll(() => h?.close(), 60_000);
 
   it('every route of local accounts is off and an invitation cannot ask for one', async () => {
-    expect(await h.json('GET', '/api/auth/config', { as: null })).toMatchObject({ accounts: false, password: true });
+    expect(await h.json('GET', '/api/auth/config', { as: null })).toMatchObject({
+      accounts: false,
+      password: true,
+      // Offer of the source code to everyone, also before the sign-in (AGPL section 13).
+      sourceCodeUrl: 'https://github.com/yacstack/yacrag',
+    });
     const token = 'x'.repeat(43);
     for (const [path, body] of [
       ['signup', { email: 'a@example.com' }],

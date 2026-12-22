@@ -1,8 +1,8 @@
 {
   "name": "@yacrag/ee",
-  "version": "0.2.10",
+  "version": "0.3.0",
   "private": true,
-  "license": "SEE LICENSE IN ../LICENSE",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

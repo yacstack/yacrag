@@ -250,7 +250,7 @@ docker compose up -d --build
 - **First start:** while there is no workspace, the API creates `DEFAULT_WORKSPACE` (default „Allgemein“, empty = off) and maps `DEFAULT_WORKSPACE_GROUP` (member), `DEFAULT_WORKSPACE_ADMIN_GROUP` (workspace admin) and `TENANT_ADMIN_GROUP` (tenant admin). Without these groups nobody sees the workspace until a mapping exists.
 - Behind a reverse proxy: set `PUBLIC_URL` and `API_PUBLIC_URL` to the same public address (the web app proxies `/api`), `MCP_PUBLIC_URL` to the MCP address. The proxy must append `X-Forwarded-For` (login rate limiting).
 - Keycloak: client for the web app (Authorization Code + PKCE, redirect `<PUBLIC_URL>/api/auth/callback/keycloak`, group mapper `groups`, audience mapper for its own client ID), service account client for group sync with `view-users` and `query-groups`, public client with device flow for the sync agent. AI clients need no client of their own (see MCP). Template: `docker/keycloak/realm-kb.json`.
-- Entra ID: app registration with redirect `<PUBLIC_URL>/api/auth/callback/microsoft-entra-id`, groups claim, Graph application permission `GroupMember.Read.All` for group sync.
+- Entra ID: app registration with redirect `<PUBLIC_URL>/api/auth/callback/microsoft-entra-id`, groups claim, Graph application permissions `User.Read.All` and `GroupMember.Read.All` for group sync.
 
 ### Sources of workspace admins
 
@@ -481,27 +481,28 @@ All files are served by the web app (`/yacrag-logo.svg`, `/yacrag-logo-dark.svg`
 
 ## License
 
-Source-available under the [yacRag License](LICENSE) by efec AG. It is modelled on the [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/) that n8n has used since 2022, with these additions: an explicit list of uses that need a commercial license, a rule for service providers, a rule for processing customer data, a ban on renaming and rebranding, and a governing-law clause.
+yacRag is open source under the [GNU AGPL v3.0](LICENSE), with two exceptions in the folder [ee/](ee/): the SharePoint/OneDrive connector and the direct sign-in with Microsoft Entra ID are under the [yacRag Enterprise License](ee/LICENSE). [LICENSING.md](LICENSING.md) says what applies to which part.
 
-- **Free:** use inside your own organization (companies, public bodies, universities, nonprofits), personal use, study and research. An instance may carry its own name as long as "yacRag" and the attribution notices stay visible.
-- **Public universities:** free for all of their tasks, including their projects (research, teaching, transfer, third-party funded) and operation in university data centres for one or more public universities (section 4e).
-- **Commercial license required:** hosting or SaaS for others, resale, embedding in a paid product, processing customers' data as a paid service, white label. Licenses and offers: [efec.de/products/yacrag](https://efec.de/products/yacrag). Details in [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md), including an FAQ.
+- **Free for everyone:** the core with Keycloak sign-in, local accounts and all other sources, for any number of users. This includes hosting and selling it, under the terms of the AGPL.
+- **SharePoint and direct Entra ID sign-in:** free up to 10 users per organization. Above that, a commercial license is needed: [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md).
+- **Public universities:** everything free, for any number of users.
+- **Without `ee/`:** the core installs, builds and runs alone, see [The ee/ folder](docs/kb/02-repository.md#the-ee-folder).
+
+Versions before 0.3.0 were published under the yacRag License 1.2 and stay under it.
 
 ### License FAQ
 
-| Question                                                                                                     | Answer                                                                                                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| We run yacRag for our own staff, also in production. Do we need a license?                                   | No. Internal use is free for companies, public bodies, universities and nonprofits.                                                                                                                                               |
-| We index our own documents, and they mention our customers (tickets, contracts, emails).                     | No license. These are your own business records.                                                                                                                                                                                  |
-| We are a public university. Do we need a license?                                                            | No. Teaching, study, research, administration and all projects (research, teaching, transfer, third-party funded, also with partners or against payment) are free, for staff, students, guests and project partners (section 4e). |
-| Our university data centre runs yacRag for several public universities.                                      | No license, as long as the data centre belongs to a public university or is a shared data centre owned by public universities.                                                                                                    |
-| We are a private university.                                                                                 | Internal use, teaching and research are free. Hosting for others or paid services need a license; section 4e covers public universities only.                                                                                     |
-| We are a consultancy and install yacRag on our customer's servers.                                           | No license. You may charge for installation, configuration and support (section 4d).                                                                                                                                              |
-| We host yacRag on our infrastructure for a customer.                                                         | License needed, also when yacRag itself is not on the invoice. This also applies to commercial hosting providers working for a university.                                                                                        |
-| We charge customers for indexing their documents or connecting their systems (for example their SharePoint). | License needed, also when yacRag runs only internally (section 4c).                                                                                                                                                               |
-| May our instance have its own name, such as "Company Knowledge"?                                             | Yes, in the settings, as long as "yacRag" and the attribution notices stay visible. Replacing or hiding them needs a license.                                                                                                     |
-| A university spin-off wants to use yacRag in its product.                                                    | License needed. Spin-offs are separate companies, not public universities.                                                                                                                                                        |
-| Not sure?                                                                                                    | Ask before you start: [efec.de/products/yacrag](https://efec.de/products/yacrag).                                                                                                                                                 |
+| Question                                                                         | Answer                                                                                                                                                     |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| We use neither SharePoint nor the direct Entra ID sign-in. Do we need a license? | No, for any number of users.                                                                                                                               |
+| Keycloak signs our people in with Entra ID. Do we need a license?                | No. Keycloak sign-in is part of the core, whatever Keycloak is connected to.                                                                               |
+| We use SharePoint and have more than 10 users.                                   | You need a commercial license. If you grow past 10 users, you have 30 days to get one.                                                                     |
+| Who counts as a user?                                                            | Everyone who accessed the instance in the last 90 days, through the web app, the API, MCP or a system in front of it. Each person counts once.             |
+| We are a public university.                                                      | Everything is free, including your projects and operation in a university data centre or by a hosting provider.                                            |
+| We host yacRag for customers or sell it.                                         | Free. The limit of 10 users applies to each customer separately, and only with SharePoint or the direct Entra ID sign-in.                                  |
+| We changed the code and offer yacRag over a network.                             | Offer your users the modified source code (section 13 of the AGPL) and set its address in [`SOURCE_CODE_URL`](docs/kb/03-configuration.md#license-notice). |
+| May our instance have its own name, such as "Company Knowledge"?                 | Yes. The copyright notices and "Based on yacRag, © efec AG" stay visible.                                                                                  |
+| We want to build yacRag into a closed-source product.                            | Ask for a commercial license for the core: [efec.de/products/yacrag](https://efec.de/products/yacrag).                                                     |
 
 ## Contributing
 

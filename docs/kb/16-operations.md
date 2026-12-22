@@ -88,7 +88,7 @@ Keycloak client for the web app (Authorization Code + PKCE):
 - A service-account client (`AUTH_SYNC_CLIENT_ID`) with `view-users` and `query-groups` for the group sync
 - A public client with device flow for the sync agent
 
-Entra ID: app registration with redirect `<PUBLIC_URL>/api/auth/callback/microsoft-entra-id`, groups claim, Graph application permission `GroupMember.Read.All`. Details: [Auth and permissions](10-auth-and-permissions.md). Template realm: [docker/keycloak/realm-kb.json](../../docker/keycloak/realm-kb.json).
+Entra ID: app registration with redirect `<PUBLIC_URL>/api/auth/callback/microsoft-entra-id`, groups claim, Graph application permissions `User.Read.All` and `GroupMember.Read.All`; a commercial license above 10 users ([LICENSE-COMMERCIAL.md](../../LICENSE-COMMERCIAL.md)). Details: [Auth and permissions](10-auth-and-permissions.md). Template realm: [docker/keycloak/realm-kb.json](../../docker/keycloak/realm-kb.json).
 
 ### Local accounts and mail
 

@@ -117,7 +117,8 @@ body {
   color: var(--ink);
   background: var(--page);
 }
-a {
+/* Links styled as buttons keep the button's text colour; :where() leaves the specificity at a plain `a`. */
+a:where(:not([data-slot='button'])) {
   color: var(--link, var(--accent-deep));
 }
 /* Instance look (Settings → Appearance, components/kb-branding.tsx). Fonts are only used when installed locally. */
@@ -401,6 +402,15 @@ h4.title {
   padding: 6px 10px 4px;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+.legalline {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: color-mix(in srgb, var(--ink) 72%, var(--bg));
+  padding: 0 10px 6px;
+}
+.legalline a {
+  text-decoration: underline;
 }
 .buildline b {
   font-weight: 600;

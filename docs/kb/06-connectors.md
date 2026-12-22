@@ -201,7 +201,7 @@ ILIAS: the ILIAS administrator switches WebDAV on (Administration â†’ Dateien â†
 
 ### sharepoint
 
-[sharepoint.ts](../../ee/src/sharepoint.ts). FR-CON-02, FR-CON-03. Part of the `ee/` folder; a build without it has no SharePoint sources, see [The ee/ folder](02-repository.md#the-ee-folder).
+[sharepoint.ts](../../ee/src/sharepoint.ts). FR-CON-02, FR-CON-03. Part of the `ee/` folder; a build without it has no SharePoint sources, see [The ee/ folder](02-repository.md#the-ee-folder). Organizations with more than 10 users need a commercial license for it ([LICENSE-COMMERCIAL.md](../../LICENSE-COMMERCIAL.md)).
 
 | Field      | Type                                   | Meaning                                                                                                                                                                                 |
 | ---------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

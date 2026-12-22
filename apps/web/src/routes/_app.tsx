@@ -54,6 +54,7 @@ import { useWorkspace, validateWorkspaceSearch, WorkspaceProvider, type Workspac
 import { UnsavedChangesProvider } from '@/lib/unsaved';
 import { type ChatSummary, type KnowledgeBase } from '@yacrag/shared';
 import { brandingKb, useLook } from '@/components/kb-branding';
+import { LegalLine } from '@/components/legal-line';
 import { Logo } from '@/components/logo';
 import type { BuildInfo, MeResponse } from '@/lib/types';
 
@@ -748,6 +749,7 @@ function Shell({ me }: { me: MeResponse }) {
                 </div>
               </div>
               <BuildLine />
+              <LegalLine />
               <div className="me">
                 <span className="avatar">{initials(me.name)}</span>
                 <div className="who" style={{ flex: 1 }}>

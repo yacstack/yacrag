@@ -177,6 +177,12 @@ At every start the API imports the Markdown files of `DOCS_WIKI_DIR` into a wiki
 | `DOCS_WIKI_WORKSPACE` | Workspace (by name) that holds the space                                                                             | text            | `DEFAULT_WORKSPACE`                               | no       | api     |
 | `DOCS_WIKI_REPO_URL`  | Links into the code point here, e.g. `https://github.com/<org>/<repo>/blob/prod`. Without it they become plain text. | URL             | not set (compose: the yacRag repo, branch `prod`) | no       | api     |
 
+### License notice
+
+| Variable          | Purpose                                                                                                                                                                                                              | Format / values | Default                              | Required | Used by |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ------------------------------------ | -------- | ------- |
+| `SOURCE_CODE_URL` | Address of the source code of the running version. The sidebar and the sign-in page link it for everyone, as section 13 of the AGPL asks for. Whoever runs a modified version sets the address of the modified code. | http(s) URL     | `https://github.com/yacstack/yacrag` | no       | api     |
+
 ### AI providers
 
 | Variable                      | Purpose                                                                                                                                                                                                                                         | Format / values                       | Default                                     | Required | Used by          |

@@ -59,6 +59,6 @@ n=$(curl -sf -X POST "$API/api/search" -H "authorization: Bearer $KEY2" -H conte
 [ "$n" = 0 ] || fail "Fremder Workspace sieht Treffer"
 echo "ok  Workspace-Isolation"
 
-adm -N -X POST "$API/api/chat" -d '{"message":"Wie hoch ist die Kilometerpauschale?"}' | grep -q '^event: done' || fail "Chat-Stream"
+adm -N -X POST "$API/api/chat" -d "{\"message\":\"Wie hoch ist die Kilometerpauschale?\",\"workspaceId\":\"$WS\"}" | grep '^data: {"type":"finish"' >/dev/null || fail "Chat-Stream"
 echo "ok  Chat-Stream"
 echo "Alles ok."

@@ -32,6 +32,8 @@ export interface AuthConfig {
   instanceName: string;
   /** `server` today; `local` for yacRag Local (one person, no login). */
   edition: 'server';
+  /** Source code of the running version, linked for everyone (AGPL section 13). */
+  sourceCodeUrl: string;
   oidc: { provider: string } | null;
   /** Sign-in with a password: the local admin, and local accounts with their address. */
   password: boolean;

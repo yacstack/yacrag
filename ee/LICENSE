@@ -1,0 +1,163 @@
+yacRag Enterprise License 1.0
+
+Copyright (c) 2026 efec AG. All rights reserved.
+
+This license applies to the files in this directory ("ee/") only. The
+rest of yacRag is licensed under the GNU Affero General Public License
+v3.0 with additional terms (see LICENSING.md).
+
+In short: the SharePoint connector and the direct sign-in with Microsoft
+Entra ID are free for organizations with up to 10 users and, without a
+user limit, for public universities. Larger organizations need a
+commercial license for them. Hosting and selling are free under the same
+rule. The terms below are binding, this summary is not.
+
+-----------------------------------------------------------------------
+
+1. Acceptance
+
+By using, copying, modifying or distributing the Enterprise Features,
+You accept the terms of this license. If You do not accept them, You
+may not use the Enterprise Features.
+
+2. Definitions
+
+"Enterprise Features" means the source code, object code, documentation
+and other files in the directory "ee/" of the yacRag repository, and any
+part of them, also when they are built into a larger program. They
+contain the SharePoint/OneDrive connector and the direct sign-in with
+Microsoft Entra ID, including its token verification and group
+synchronisation.
+
+"Licensor" means efec AG.
+
+"You" means the individual or legal entity exercising rights under this
+license, together with all entities that control, are controlled by, or
+are under common control with that entity. "Control" means ownership of
+substantially all the assets of an entity, or the power to direct its
+management and policies by vote, contract or otherwise. Control can be
+direct or indirect.
+
+"Instance" means a running installation of yacRag in which at least one
+Enterprise Feature is in use.
+
+"Organization" means the legal entity or individual for whose purposes
+an Instance is used, together with all entities that control, are
+controlled by, or are under common control with it. If You host or
+operate an Instance for a customer, the customer is the Organization.
+
+"User" means any natural person who accessed an Instance within the
+last 90 days, through the web interface, the API, MCP or another
+system that passes on requests or results. Users are counted per
+Organization, across all Instances used for its purposes, whoever
+operates them. Each person counts once, however many accounts, keys or
+Instances the person uses.
+
+"Production use" means any use other than development, testing and
+evaluation.
+
+"Public university" means a university, university of applied sciences,
+college of art or music or other higher education institution that is
+a public body, or that is owned or mainly funded by the state or by
+another public body, together with its faculties, institutes, central
+facilities and affiliated institutes.
+
+3. License grant
+
+Subject to the limitations below, the Licensor grants You a worldwide,
+non-exclusive, non-transferable, royalty-free license to:
+
+a) use the Enterprise Features in production, for Your own purposes or
+   for customers, for every Organization with no more than 10 Users;
+
+b) use the Enterprise Features for development, testing and evaluation,
+   without a limit on the number of Users;
+
+c) copy and modify the Enterprise Features, and distribute, sell or
+   host them, modified or unmodified, alone or as part of a product or
+   service, also for a fee. Recipients receive the Enterprise Features
+   under this license.
+
+4. Limitation
+
+Without a commercial license from the Licensor, You may not use the
+Enterprise Features in production for an Organization with more than 10
+Users. This is the only use that requires a commercial license. It is
+sufficient if either the Organization or the party that operates the
+Instance for it holds the commercial license.
+
+5. Exceeding the limit
+
+If the number of Users of an Organization rises above 10, You may
+continue to use the Enterprise Features for it for 30 days. Within this
+period You must obtain a commercial license, reduce the number of Users
+or stop using the Enterprise Features for this Organization.
+
+6. Public universities
+
+The limits in sections 3a), 4 and 5 do not apply to a public
+university. It may use the Enterprise Features free of charge and for
+any number of Users, for all of its tasks, in particular:
+
+a) teaching, study, research, administration and its central services,
+   for its staff, students, guests and other members;
+
+b) its projects, including research, teaching, transfer and third-party
+   funded projects, also together with external partners or against
+   payment. Project partners may use the Enterprise Features within the
+   project;
+
+c) operation for one or more public universities, by a public university
+   itself, by a university data centre or by any other service provider,
+   also for a fee.
+
+If a public university operates the Enterprise Features for other
+Organizations outside of its projects, the limits in sections 3 to 5
+apply to those Organizations. Spin-offs and other separate companies are
+not public universities.
+
+7. Notices
+
+Anyone who receives a copy of the Enterprise Features from You must also
+receive this license, unchanged, together with all copyright notices.
+Modified versions must state clearly that they have been modified and
+by whom. This license does not grant any right to use the Licensor's
+names, logos or trademarks beyond that.
+
+8. Patents
+
+The Licensor grants You a license, under any patent claims it can
+license, to do everything this license permits. If You assert that the
+Enterprise Features infringe a patent, Your licenses under this license
+end immediately.
+
+9. No other rights
+
+This license does not imply any rights other than those expressly
+granted. It does not restrict rights that You have in the rest of
+yacRag under the GNU Affero General Public License. The Licensor may
+offer the Enterprise Features under other terms.
+
+10. Termination
+
+If You breach this license, Your rights under it end automatically. If
+You cure the breach within 30 days after receiving notice of it from
+the Licensor, Your rights are reinstated. Any further breach after such
+a reinstatement ends Your rights automatically and permanently. Once
+Your rights have ended, You must stop all use of the Enterprise Features
+and destroy all copies of them.
+
+11. No liability
+
+As far as the law allows, the Enterprise Features come as is, without
+any warranty or condition, and the Licensor will not be liable to You
+for any damages arising out of this license or the use or nature of the
+Enterprise Features, under any kind of legal claim.
+
+12. Governing law
+
+This license is governed by the law of the country in which the
+Licensor has its registered seat, excluding its conflict-of-law rules
+and the UN Convention on Contracts for the International Sale of Goods.
+Place of jurisdiction is the Licensor's registered seat, as far as
+legally permitted.
